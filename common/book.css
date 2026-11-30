@@ -33,7 +33,14 @@
   box-shadow:0 2px 6px rgba(0,0,0,.3);filter:drop-shadow(0 2px 2px rgba(0,0,0,.35))}
 .bk-ribbon{display:flex;align-items:center;justify-content:center;height:84px;width:34px}
 
-/* page turn overlay */
+/* curling leaf (nested strips) */
+.bk-leafwrap{position:fixed;inset:0;perspective:2200px;z-index:100;transform-style:preserve-3d}
+.bk-leafshade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(30,15,5,.6),rgba(30,15,5,.15));opacity:0;pointer-events:none}
+.bk-strip{position:absolute;top:0;transform-style:preserve-3d}
+.bk-face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;background-repeat:no-repeat}
+.bk-back{transform:rotateY(180deg);background-color:#efe2c4;background-image:var(--paper-tex,none);background-size:256px 256px}
+.bk-sh{position:absolute;inset:0;background:#2a1808;opacity:0;pointer-events:none}
+/* page turn overlay (old) */
 .bk-turnwrap{position:fixed;inset:0;perspective:1800px;pointer-events:none;z-index:50}
 .bk-turn{position:absolute;inset:0;transform-origin:0 50%;background-color:var(--paper);background-image:var(--paper-tex,none);background-size:256px 256px;
   box-shadow:inset -40px 0 60px rgba(120,80,30,.25);backface-visibility:hidden}

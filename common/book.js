@@ -48,17 +48,89 @@
     if(opt.edge!==false){pathFn(ctx);ctx.lineWidth=opt.edgeW||1.2;ctx.strokeStyle=opt.edge||'rgba(255,255,255,.55)';ctx.stroke()}
   };
 
-  // ---- page turns ----
-  const wrap=document.createElement('div');wrap.className='bk-turnwrap';const leaf=document.createElement('div');leaf.className='bk-turn';wrap.appendChild(leaf);
-  function anim(from,to,ms,done){const t0=performance.now();(function step(now){const k=Math.min(1,(now-t0)/ms),e=k<.5?2*k*k:1-((-2*k+2)**2)/2;
-    leaf.style.transform=`rotateY(${from+(to-from)*e}deg)`;leaf.style.filter=`brightness(${1-Math.abs(from+(to-from)*e)/300})`;
-    if(k<1)requestAnimationFrame(step);else done&&done()})(performance.now())}
-  B.turnIn=()=>{document.body.appendChild(wrap);leaf.style.transform='rotateY(0deg)';setTimeout(()=>anim(0,-92,650,()=>wrap.remove()),60)};
-  B.turnTo=url=>{document.body.appendChild(wrap);anim(92,0,480,()=>location.href=url)};
-  // links marked data-turn use the page turn
-  document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[data-turn]');if(!a)return;e.preventDefault();B.turnTo(a.getAttribute('href'))});
-  if(!/[?&]noturn=1/.test(location.search))document.addEventListener('DOMContentLoaded',B.turnIn);
-  addEventListener('pageshow',e=>{if(e.persisted)wrap.remove()});
+  // ---- chapters (used for the title page printed on the turning leaf) ----
+  B.chapters={
+    toc:{no:'シュテルネンリングの本棚から',title:'頁あそび',sub:'ひらいた頁のなかで遊ぶ、ちいさな遊びの本',art:'book'},
+    hoshi:{no:'第一頁',title:'星つなぎ',sub:'頁の窓にひろがる星空',art:'stars'},
+    kumo:{no:'第二頁',title:'雲わたり',sub:'飛び出す絵本の夕空',art:'clouds'},
+    hotaru:{no:'第三頁',title:'ほたる舟',sub:'頁の池にうかぶ紙の舟',art:'boats'}
+  };
+  function drawArt(g,kind,cx0,cy0,r){
+    let sd=11;const rnd=()=>((sd=(sd*16807)%2147483647)/2147483647);
+    g.save();g.beginPath();g.arc(cx0,cy0,r,0,6.28);g.clip();
+    if(kind==='stars'){const bg=g.createRadialGradient(cx0,cy0,0,cx0,cy0,r);bg.addColorStop(0,'#2a2160');bg.addColorStop(1,'#0b0820');g.fillStyle=bg;g.fillRect(cx0-r,cy0-r,2*r,2*r);
+      for(let i=0;i<70;i++){g.fillStyle=`rgba(255,250,230,${rnd()*.8})`;g.fillRect(cx0-r+rnd()*2*r,cy0-r+rnd()*2*r,1.5,1.5)}
+      const pts=[[-.5,.3],[-.2,-.2],[.15,.05],[.45,-.4]].map(([x,y])=>[cx0+x*r,cy0+y*r]);g.strokeStyle='rgba(190,230,255,.9)';g.lineWidth=r*.03;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.stroke();
+      g.fillStyle='#8fd0ff';pts.forEach(([x,y])=>{g.beginPath();g.arc(x,y,r*.07,0,6.28);g.fill()});}
+    else if(kind==='clouds'){const bg=g.createLinearGradient(0,cy0-r,0,cy0+r);bg.addColorStop(0,'#6c5b9e');bg.addColorStop(.6,'#e59aa6');bg.addColorStop(1,'#fbcf9b');g.fillStyle=bg;g.fillRect(cx0-r,cy0-r,2*r,2*r);
+      g.fillStyle='#fff0c8';g.beginPath();g.arc(cx0+r*.35,cy0+r*.35,r*.3,0,6.28);g.fill();
+      g.fillStyle='#8f5f86';g.beginPath();g.moveTo(cx0-r,cy0+r);g.quadraticCurveTo(cx0-r*.3,cy0+r*.35,cx0+r*.2,cy0+r*.75);g.quadraticCurveTo(cx0+r*.6,cy0+r*.5,cx0+r,cy0+r*.7);g.lineTo(cx0+r,cy0+r);g.fill();
+      g.fillStyle='#fff8f2';[[-.55,-.05,.6],[.05,-.42,.5]].forEach(([x,y,w])=>{B.rr(g,cx0+x*r,cy0+y*r,w*r,r*.16,r*.08);g.fill()});
+      g.fillStyle='#ffd27a';g.beginPath();g.arc(cx0-r*.25,cy0-r*.17,r*.09,0,6.28);g.fill();}
+    else if(kind==='boats'){const bg=g.createLinearGradient(0,cy0-r,0,cy0+r);bg.addColorStop(0,'#1b4a58');bg.addColorStop(1,'#0a2730');g.fillStyle=bg;g.fillRect(cx0-r,cy0-r,2*r,2*r);
+      const boat=(x,y,l,col)=>{g.fillStyle=col;g.beginPath();g.moveTo(x,y-r*.09);g.lineTo(x+l-r*.12,y-r*.09);g.lineTo(x+l,y);g.lineTo(x+l-r*.12,y+r*.09);g.lineTo(x,y+r*.09);g.fill()};
+      boat(cx0-r*.6,cy0-r*.32,r*.7,'#e8574f');boat(cx0-r*.25,cy0+r*.03,r*.85,'#f2d43f');boat(cx0-r*.7,cy0+r*.4,r*.6,'#58c46a');
+      for(let i=0;i<12;i++){g.fillStyle=`rgba(255,235,140,${.4+rnd()*.5})`;g.beginPath();g.arc(cx0-r+rnd()*2*r,cy0-r+rnd()*2*r,r*.025,0,6.28);g.fill()}}
+    else{g.fillStyle='#4a2418';g.fillRect(cx0-r,cy0-r,2*r,2*r);g.fillStyle='#f3e7cc';g.beginPath();g.moveTo(cx0,cy0-r*.15);g.quadraticCurveTo(cx0-r*.35,cy0-r*.33,cx0-r*.7,cy0-r*.2);g.lineTo(cx0-r*.7,cy0+r*.4);g.quadraticCurveTo(cx0-r*.35,cy0+r*.27,cx0,cy0+r*.45);
+      g.quadraticCurveTo(cx0+r*.35,cy0+r*.27,cx0+r*.7,cy0+r*.4);g.lineTo(cx0+r*.7,cy0-r*.2);g.quadraticCurveTo(cx0+r*.35,cy0-r*.33,cx0,cy0-r*.15);g.fill();
+      g.strokeStyle='#c9a24a';g.lineWidth=r*.02;g.beginPath();g.moveTo(cx0,cy0-r*.15);g.lineTo(cx0,cy0+r*.45);g.stroke();
+      g.fillStyle='#ffe58a';for(let i=0;i<9;i++){g.beginPath();g.arc(cx0+(rnd()-.5)*r*1.3,cy0-r*.65+rnd()*r*.35,r*.03,0,6.28);g.fill()}}
+    g.restore();
+    g.lineWidth=Math.max(2,r*.03);g.strokeStyle='#c9a24a';g.beginPath();g.arc(cx0,cy0,r,0,6.28);g.stroke();
+    g.lineWidth=1;g.beginPath();g.arc(cx0,cy0,r+6,0,6.28);g.stroke();
+  }
+  // a full title page for a chapter, as an image
+  B.titlePage=(key,W,H)=>{const ch=B.chapters[key]||B.chapters.toc;const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');
+    B.paper(g,0,0,W,H);const v=g.createRadialGradient(W/2,H/2,Math.min(W,H)*.3,W/2,H/2,Math.max(W,H)*.75);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(110,70,20,.25)');g.fillStyle=v;g.fillRect(0,0,W,H);
+    g.strokeStyle='#c9a24a';g.lineWidth=1.5;B.rr(g,14,14,W-28,H-28,6);g.stroke();g.lineWidth=.8;B.rr(g,20,20,W-40,H-40,4);g.stroke();
+    const s=Math.min(W,H*.62),r=s*.24,cy=H*.36;drawArt(g,ch.art,W/2,cy,r);
+    const M='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';g.textAlign='center';
+    const f1=Math.round(s*.035)+8,f2=Math.round(s*.1)+12,f3=Math.round(s*.03)+8;
+    let y=cy+r+28+f1;g.fillStyle='#6b5238';g.font=`600 ${f1}px ${M}`;g.fillText(ch.no.split('').join(' '),W/2,y);
+    y+=f2+10;g.fillStyle='#3a2a1c';g.font=`800 ${f2}px ${M}`;g.fillText(ch.title.split('').join(' '),W/2,y);
+    y+=22;g.strokeStyle='#c9a24a';g.lineWidth=1;g.beginPath();g.moveTo(W/2-70,y);g.lineTo(W/2-12,y);g.moveTo(W/2+12,y);g.lineTo(W/2+70,y);g.stroke();
+    g.fillStyle='#c9a24a';g.beginPath();g.moveTo(W/2,y-5);g.lineTo(W/2+5,y);g.lineTo(W/2,y+5);g.lineTo(W/2-5,y);g.fill();
+    y+=f3+18;g.fillStyle='#6b5238';g.font=`600 ${f3}px ${M}`;g.fillText(ch.sub,W/2,y);
+    return c.toDataURL('image/jpeg',.85)};
+
+  // ---- the turning leaf: a page made of thin nested strips, so it can curl ----
+  const N=14;
+  function Leaf(anchor,face){
+    const W=innerWidth,H=innerHeight,w=W/N;
+    const wrap=document.createElement('div');wrap.className='bk-leafwrap';
+    const shade=document.createElement('div');shade.className='bk-leafshade';wrap.appendChild(shade);
+    let parent=wrap;const strips=[];
+    for(let k=0;k<N;k++){const s=document.createElement('div');s.className='bk-strip';
+      s.style.width=(w+.8)+'px';s.style.height=H+'px';s.style.transformOrigin=(anchor==='left'?'0':'100%')+' 50%';
+      s.style[anchor]=k?w+'px':'0';const col=anchor==='left'?k:N-1-k;
+      const f=document.createElement('div');f.className='bk-face';f.style.backgroundImage=`url(${face})`;f.style.backgroundSize=`${W}px ${H}px`;f.style.backgroundPosition=`${-col*w}px 0`;
+      const b=document.createElement('div');b.className='bk-face bk-back';
+      const sh=document.createElement('div');sh.className='bk-sh';f.appendChild(sh);const sh2=document.createElement('div');sh2.className='bk-sh';b.appendChild(sh2);
+      s.appendChild(f);s.appendChild(b);parent.appendChild(s);parent=s;strips.push({s,f,sh,sh2})}
+    function set(theta,curl){let acc=0;
+      strips.forEach((o,k)=>{const a=(k?0:theta)+curl/N;acc+=a;o.s.style.transform=`rotateY(${a}deg)`;
+        const l=.45+.55*Math.abs(Math.cos(acc*Math.PI/180));o.sh.style.opacity=o.sh2.style.opacity=((1-l)*.85).toFixed(3)});
+      shade.style.opacity=(Math.max(0,Math.sin(Math.abs(theta)*Math.PI/180))*.45).toFixed(3)}
+    return{wrap,set,setFace(url){strips.forEach(o=>o.f.style.backgroundImage=`url(${url})`)}}
+  }
+  function run(ms,fn,done){const t0=performance.now();(function step(now){const k=Math.min(1,(now-t0)/ms);fn(k);if(k<1)requestAnimationFrame(step);else done&&done()})(performance.now())}
+  const ease=k=>k<.5?4*k*k*k:1-((-2*k+2)**3)/2;
+  let busy=false;
+  // leave this page: a title page sweeps in from the right, curling, and covers the screen
+  B.turnTo=(url,key)=>{if(busy)return;busy=true;
+    const L=Leaf('right',B.titlePage(key,innerWidth,innerHeight));L.set(178,0);document.documentElement.appendChild(L.wrap);
+    run(680,k=>{const e=ease(k);L.set(178*(1-e),-90*Math.sin(Math.PI*e))},()=>{try{sessionStorage.setItem('bk-turn',key||'toc')}catch(e){}location.href=url})};
+  // arrive: the title page lies on top; after a moment it lifts from the right edge and turns away
+  let arriving=null;try{arriving=sessionStorage.getItem('bk-turn');sessionStorage.removeItem('bk-turn')}catch(e){}
+  if(arriving&&!/[?&]noturn=1/.test(location.search)){
+    const L=Leaf('left',B.titlePage(arriving,innerWidth,innerHeight));L.set(0,0);document.documentElement.appendChild(L.wrap);
+    const go=()=>{try{L.setFace(B.titlePage(arriving,innerWidth,innerHeight))}catch(e){}
+      setTimeout(()=>run(900,k=>{const e=ease(k);L.set(-178*e,-100*Math.sin(Math.PI*e))},()=>L.wrap.remove()),450)};
+    (document.fonts&&document.fonts.load?Promise.race([document.fonts.load('800 40px "Shippori Mincho"'),new Promise(r=>setTimeout(r,600))]):Promise.resolve()).then(go,go);
+  }
+  B.turnIn=()=>{};
+  document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[data-turn]');if(!a)return;e.preventDefault();B.turnTo(a.getAttribute('href'),a.dataset.ch||'toc')});
+  addEventListener('pageshow',e=>{if(e.persisted){busy=false;document.querySelectorAll('.bk-leafwrap').forEach(x=>x.remove())}});
 
   // small ornament svg (for cards)
   B.ornament='<svg class="orn" viewBox="0 0 120 10"><path d="M0 5H48M72 5H120" stroke="#c9a24a" stroke-width="1"/><path d="M60 0l4 5-4 5-4-5z" fill="#c9a24a"/><circle cx="52" cy="5" r="1.6" fill="#c9a24a"/><circle cx="68" cy="5" r="1.6" fill="#c9a24a"/></svg>';
