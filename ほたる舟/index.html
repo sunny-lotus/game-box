@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>ほたる舟</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#0d2a33;touch-action:none;
+    font-family:"Hiragino Maru Gothic ProN","Yu Gothic UI","Meiryo",sans-serif;user-select:none;-webkit-user-select:none;color:#fff}
+  canvas{display:block;width:100vw;height:100vh}
+  #panel{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:16px;
+    background:rgba(6,20,28,.78)}
+  #panel h1{margin:0;font-size:44px;letter-spacing:.2em;text-shadow:0 0 16px #ffd36a}
+  #panel p{margin:0;line-height:1.8;color:#d8ecef;max-width:420px}
+  #panel .big{font-size:22px;color:#fff}
+  button{font:inherit;font-size:20px;padding:12px 36px;border-radius:999px;border:3px solid #fff;background:#f0a83a;color:#fff;cursor:pointer;box-shadow:0 4px 0 #a86a1a}
+  button:active{transform:translateY(3px);box-shadow:0 1px 0 #a86a1a}
+  .sub{font-size:15px;padding:8px 22px;background:transparent;box-shadow:none;border-width:2px}
+  .hide{display:none!important}
+  #back{position:fixed;left:10px;bottom:10px;color:#cfe;font-size:13px;text-decoration:none;background:rgba(0,0,0,.35);padding:6px 12px;border-radius:999px}
+  #retry{position:fixed;right:10px;bottom:10px;font-size:13px;padding:6px 14px;box-shadow:none;border-width:2px;background:rgba(0,0,0,.35)}
+  #toast{position:fixed;left:50%;top:44%;transform:translate(-50%,-50%);background:rgba(0,0,0,.6);padding:8px 18px;border-radius:999px;font-size:16px;
+    pointer-events:none;opacity:0;transition:opacity .2s}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="toast"></div>
+<div id="panel">
+  <h1>ほたる舟</h1>
+  <p class="rule">夜の池に、紙の舟がぎっしり。<br>舟をタップすると、<b>矢印の向き</b>にすすんで、のりばへ行く。<br>前がふさがっている舟は動けない。</p>
+  <p class="rule">のりばの舟には、<b>同じ色</b>の灯りを持った人が乗る。<br>いっぱいになると出発。のりばは5つだけ。<br>うまい順番で、みんなを乗せよう。</p>
+  <p id="result" class="big hide"></p>
+  <button id="start">はじめる</button>
+  <button id="again" class="sub hide">この面をやりなおす</button>
+</div>
+<button id="retry">やりなおす</button>
+<a id="back" href="../index.html">ゲーム集へ</a>
+<script>
+(()=>{
+const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
+const MUTE=/[?&]mute=1/.test(location.search);
+const COL=['#e8574f','#f2a33a','#f2d43f','#58c46a','#3fa7e8','#a16be0'];
+const COLD=['#a83a35','#b8761f','#b89a1c','#3a8c49','#2876ad','#6e44a8'];
+const COLS=8,ROWS=10,SLOTS=5;
+let W,H,DPR,cs,bx,by,qTop,qH,dockY,slotW;
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cx.setTransform(DPR,0,0,DPR,0,0);
+  const topH=H*.33;qTop=10;qH=topH*.5;dockY=qTop+qH+topH*.25;
+  cs=Math.floor(Math.min((W-20)/COLS,(H-topH-56)/ROWS));bx=(W-cs*COLS)/2;by=topH+12+((H-topH-56)-cs*ROWS)/2;
+  slotW=Math.min(W/(SLOTS+1),90);
+  for(const b of boats||[])if(b.state==='board')place(b);}
+let boats=[];
+addEventListener('resize',resize);resize();
+
+let ac=null;
+function tone(f,d=.12,type='sine',v=.08,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+
+let level=1;try{level=+localStorage.getItem('hotarubune-level')||1}catch(e){}
+let queue=[],flyers=[],ripples=[],state='title',seed=1,t=0,last=0,totalP=0;
+function rnd(){seed=(seed*16807)%2147483647;return (seed-1)/2147483646}
+
+// ---------- level generation (placed in reverse of a valid removal order) ----------
+const DX=[0,1,0,-1],DY=[-1,0,1,0];
+function cellsOf(b){const r=[];for(let i=0;i<b.len;i++)r.push(b.dir%2===0?[b.x,b.y+i]:[b.x+i,b.y]);return r}
+function pathOf(b){const r=[];if(b.dir===0)for(let y=b.y-1;y>=0;y--)r.push([b.x,y]);else if(b.dir===2)for(let y=b.y+b.len;y<ROWS;y++)r.push([b.x,y]);
+  else if(b.dir===3)for(let x=b.x-1;x>=0;x--)r.push([x,b.y]);else for(let x=b.x+b.len;x<COLS;x++)r.push([x,b.y]);return r}
+function gen(lv){
+  seed=lv*7919+13;
+  const n=Math.min(26+lv*3,60),nc=Math.min(3+Math.floor((lv-1)/2),6);
+  const grid=[...Array(ROWS)].map(()=>Array(COLS).fill(null));
+  // fill from the centre outwards: inner boats are placed first (= leave last), so outer ones keep a clear way out
+  const placed=[];
+  const cells=[];for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++)cells.push({x,y,k:Math.hypot(x-(COLS-1)/2,(y-(ROWS-1)/2)*.8)+rnd()*1.6});
+  cells.sort((a,b)=>a.k-b.k);
+  for(const c of cells){if(placed.length>=n)break;if(grid[c.y][c.x])continue;
+    const opts=[];for(const len of [1,2,2,3,2])for(let dir=0;dir<4;dir++)for(let o=0;o<len;o++){
+      const b={len,dir,x:dir%2?c.x-o:c.x,y:dir%2?c.y:c.y-o};opts.push(b)}
+    for(let i=opts.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[opts[i],opts[j]]=[opts[j],opts[i]]}
+    for(const b of opts){const cs_=cellsOf(b);if(cs_.some(([x,y])=>x<0||y<0||x>=COLS||y>=ROWS||grid[y][x]))continue;
+      if(pathOf(b).some(([x,y])=>grid[y][x]))continue;
+      if(b.len===1&&rnd()<.6)continue;
+      cs_.forEach(([x,y])=>grid[y][x]=b);placed.push(b);break}}
+  const order=placed.slice().reverse();// a valid removal order
+  order.forEach(b=>{b.color=Math.floor(rnd()*nc);b.cap=b.len*4;b.seats=0;b.res=0;b.state='board';b.shake=0;b.slot=-1});
+  // queue: chunks of 4 in removal order, lightly shuffled
+  let chunks=[];order.forEach(b=>{for(let i=0;i<b.len;i++)chunks.push(b.color)});
+  for(let i=0;i<chunks.length-1;i++)if(rnd()<.35){const j=i+1+Math.floor(rnd()*Math.min(2,chunks.length-i-1));[chunks[i],chunks[j]]=[chunks[j],chunks[i]]}
+  queue=[];chunks.forEach(c=>{for(let k=0;k<4;k++)queue.push({c,hop:rnd()*6})});
+  totalP=queue.length;
+  boats=order;boats.forEach(place);
+}
+function place(b){const w=b.dir%2===0?1:b.len,h=b.dir%2===0?b.len:1;b.px=bx+(b.x+w/2)*cs;b.py=by+(b.y+h/2)*cs;b.ang=[-Math.PI/2,0,Math.PI/2,Math.PI][b.dir];
+  b.L=b.len*cs-8;b.Wd=cs-10;}
+function occ(){const g=[...Array(ROWS)].map(()=>Array(COLS).fill(null));for(const b of boats)if(b.state==='board')cellsOf(b).forEach(([x,y])=>g[y][x]=b);return g}
+function slotPos(i){return{x:W/2+(i-(SLOTS-1)/2)*slotW,y:dockY}}
+function freeSlot(){const used=new Set(boats.filter(b=>b.slot>=0&&b.state!=='gone'&&b.state!=='depart').map(b=>b.slot));for(let i=0;i<SLOTS;i++)if(!used.has(i))return i;return -1}
+
+function toast(s){const el=$('toast');el.textContent=s;el.style.opacity=1;clearTimeout(toast.t);toast.t=setTimeout(()=>el.style.opacity=0,900)}
+function tap(x,y){
+  if(state!=='play')return;
+  const gx=Math.floor((x-bx)/cs),gy=Math.floor((y-by)/cs);if(gx<0||gy<0||gx>=COLS||gy>=ROWS)return;
+  const g=occ(),b=g[gy][gx];if(!b)return;
+  const blocker=pathOf(b).find(([px,py])=>g[py][px]);
+  if(blocker){b.shake=.35;const o=g[blocker[1]][blocker[0]];o.shake=.2;tone(180,.12,'square',.04);return}
+  const s=freeSlot();if(s<0){b.shake=.35;toast('のりばがいっぱい');tone(180,.12,'square',.04);return}
+  b.slot=s;b.state='go';
+  // path: slide out of board, then sail to slot
+  const ex=b.px+DX[b.dir]*(cs*(COLS+ROWS)),ey=b.py+DY[b.dir]*(cs*(COLS+ROWS));
+  let ox=b.px,oy=b.py;
+  if(b.dir===0)oy=by-cs*.8;if(b.dir===2)oy=by+ROWS*cs+cs*.8;if(b.dir===1)ox=bx+COLS*cs+cs*.8;if(b.dir===3)ox=bx-cs*.8;
+  b.wp=[{x:b.px,y:b.py,a:b.ang},{x:ox,y:oy,a:b.ang},{x:slotPos(s).x,y:slotPos(s).y,a:-Math.PI/2}];
+  b.seg=0;b.st=0;b.L0=b.L;b.W0=b.Wd;
+  ripples.push({x:b.px,y:b.py,t:0});
+  tone(440+b.len*80,.18,'triangle',.07,0,1.5);
+}
+cv.addEventListener('pointerdown',e=>tap(e.clientX,e.clientY));
+
+function startLevel(){gen(level);flyers=[];state='play';$('panel').classList.add('hide');tone(660,.15);tone(990,.2,'sine',.06,.08)}
+$('start').onclick=()=>{if(state==='win'){level++;try{localStorage.setItem('hotarubune-level',level)}catch(e){}}startLevel()};
+$('again').onclick=startLevel;$('retry').onclick=()=>{if(state==='play')startLevel()};
+function finish(win){state=win?'win':'lose';
+  $('result').innerHTML=win?`${level}面 クリア！<br><span style="font-size:16px">${totalP}人 みんな舟に乗れた</span>`:`のりばがつまってしまった…<br><span style="font-size:16px">${level}面　のこり ${queue.length}人</span>`;
+  document.querySelectorAll(".rule").forEach(e=>e.classList.add("hide"));$("result").classList.remove("hide");$("start").textContent=win?'つぎの面へ':'もう一度';$('again').classList.toggle('hide',!win);
+  setTimeout(()=>$('panel').classList.remove('hide'),win?700:500);
+  if(win)[523,659,784,1047].forEach((f,i)=>tone(f,.3,'triangle',.08,i*.1));else tone(300,.5,'sine',.08,0,.5);}
+
+// ---------- drawing ----------
+function rr(x,y,w,h,r){cx.beginPath();cx.moveTo(x+r,y);cx.arcTo(x+w,y,x+w,y+h,r);cx.arcTo(x+w,y+h,x,y+h,r);cx.arcTo(x,y+h,x,y,r);cx.arcTo(x,y,x+w,y,r);cx.closePath()}
+function boatShape(L,Wd){const h=Wd/2,bow=Math.min(Wd*.55,L*.35);cx.beginPath();cx.moveTo(-L/2+h*.5,-h);cx.lineTo(L/2-bow,-h);cx.quadraticCurveTo(L/2,-h*.4,L/2,0);
+  cx.quadraticCurveTo(L/2,h*.4,L/2-bow,h);cx.lineTo(-L/2+h*.5,h);cx.quadraticCurveTo(-L/2,h,-L/2,h*.5);cx.lineTo(-L/2,-h*.5);cx.quadraticCurveTo(-L/2,-h,-L/2+h*.5,-h);cx.closePath()}
+function drawBoat(b,sx=0){
+  const L=b.L,Wd=b.Wd;
+  cx.save();cx.translate(b.px+sx,b.py);cx.rotate(b.ang);
+  cx.fillStyle='rgba(0,10,20,.35)';cx.save();cx.translate(3,5);boatShape(L,Wd);cx.fill();cx.restore();
+  cx.fillStyle=COLD[b.color];cx.save();cx.translate(0,3);boatShape(L,Wd);cx.fill();cx.restore();
+  cx.fillStyle=COL[b.color];boatShape(L,Wd);cx.fill();
+  // paper fold lines
+  cx.strokeStyle='rgba(255,255,255,.35)';cx.lineWidth=1.5;cx.beginPath();cx.moveTo(-L/2+Wd*.3,0);cx.lineTo(L/2-Wd*.5,0);cx.stroke();
+  cx.fillStyle='rgba(255,255,255,.18)';cx.beginPath();cx.moveTo(-L/2+4,-Wd/2+3);cx.lineTo(L/2-Wd*.6,-Wd/2+3);cx.lineTo(L/2-Wd*.8,-2);cx.lineTo(-L/2+6,-2);cx.fill();
+  // seats when docked
+  if(b.state==='dock'||b.state==='depart'||b.state==='go'&&b.seg>0){
+    const n=b.cap,per=Math.ceil(n/2),sp=(L-Wd*.8)/per;
+    for(let i=0;i<n;i++){const col=i%per,row=Math.floor(i/per);const x=-L/2+Wd*.4+sp*(col+.5),y=(row?1:-1)*Wd*.2;
+      cx.fillStyle=i<b.seats?'#fff7d0':'rgba(0,0,0,.25)';cx.beginPath();cx.arc(x,y,Math.min(sp,Wd)*.22,0,6.28);cx.fill();
+      if(i<b.seats){cx.fillStyle='rgba(255,230,140,.35)';cx.beginPath();cx.arc(x,y,Math.min(sp,Wd)*.4,0,6.28);cx.fill()}}
+  }else{
+    // arrow
+    const a=Math.min(Wd*.32,L*.3);cx.fillStyle='#fff';cx.strokeStyle='rgba(0,0,0,.2)';cx.lineWidth=1;
+    const ax=b.len===1?0:L*.08;
+    cx.beginPath();cx.moveTo(ax+a*1.1,0);cx.lineTo(ax,-a*.9);cx.lineTo(ax,-a*.35);cx.lineTo(ax-a*1.1,-a*.35);cx.lineTo(ax-a*1.1,a*.35);cx.lineTo(ax,a*.35);cx.lineTo(ax,a*.9);cx.closePath();cx.fill();cx.stroke();
+  }
+  cx.restore();
+}
+function drawPerson(x,y,c,s,glow){
+  if(glow){cx.fillStyle='rgba(255,220,120,.18)';cx.beginPath();cx.arc(x,y,s*1.6,0,6.28);cx.fill()}
+  cx.fillStyle=COLD[c];cx.beginPath();cx.ellipse(x,y+s*.35,s*.62,s*.5,0,0,6.28);cx.fill();
+  cx.fillStyle=COL[c];cx.beginPath();cx.ellipse(x,y+s*.3,s*.55,s*.45,0,0,6.28);cx.fill();
+  cx.beginPath();cx.arc(x,y-s*.35,s*.4,0,6.28);cx.fill();
+  cx.fillStyle='rgba(255,255,255,.35)';cx.beginPath();cx.arc(x-s*.12,y-s*.48,s*.14,0,6.28);cx.fill();
+  cx.fillStyle='#ffe58a';cx.beginPath();cx.arc(x+s*.55,y+s*.15,s*.18,0,6.28);cx.fill();
+}
+function qPos(i){
+  const s=Math.max(9,Math.min(16,W/34)),per=Math.floor((W-30)/(s*1.5)),row=Math.floor(i/per),col=i%per;
+  const rowsMax=Math.max(1,Math.floor(qH/(s*1.9)));if(row>=rowsMax)return null;
+  const off=(col-(per-1)/2)*s*1.5;
+  return{x:W/2+(row%2===0?off:-off),y:qTop+qH-row*s*1.9,s};
+}
+
+function update(dt){
+  for(const b of boats){if(b.shake>0)b.shake-=dt;
+    if(b.state==='go'){
+      const a=b.wp[b.seg],z=b.wp[b.seg+1],d=Math.hypot(z.x-a.x,z.y-a.y),dur=b.seg===0?Math.max(.12,d/(cs*16)):.45;
+      b.st+=dt;let k=Math.min(1,b.st/dur);const e=b.seg===0?k*k:1-(1-k)**3;
+      b.px=a.x+(z.x-a.x)*e;b.py=a.y+(z.y-a.y)*e;
+      let da=z.a-a.a;while(da>Math.PI)da-=2*Math.PI;while(da<-Math.PI)da+=2*Math.PI;b.ang=a.a+da*e;
+      if(b.seg===1){b.L=b.L0+((slotW*.0+qDockL())-b.L0)*e;b.Wd=b.W0+(slotW*.62-b.W0)*e}
+      if(k>=1){b.seg++;b.st=0;if(b.seg>=b.wp.length-1){b.state='dock';ripples.push({x:b.px,y:b.py,t:0});tone(330,.1,'sine',.05)}}
+    }else if(b.state==='depart'){b.st+=dt;b.py-=dt*(200+b.st*600);b.L*=1-dt*.6;if(b.py<-80)b.state='gone'}
+    else if(b.state==='dock'&&b.seats>=b.cap&&b.res>=b.cap){b.state='depart';b.st=0;tone(784,.15,'triangle',.07);tone(1046,.25,'triangle',.06,.1)}
+  }
+  // boarding
+  board.t=(board.t||0)-dt;
+  if(state==='play'&&queue.length&&board.t<=0){
+    const c=queue[0].c;const tgt=boats.find(b=>b.state==='dock'&&b.color===c&&b.res<b.cap);
+    if(tgt){const p0=qPos(0);queue.shift();tgt.res++;flyers.push({c,x:p0.x,y:p0.y,s:p0.s,b:tgt,t:0});board.t=.07;tone(880+tgt.res*40,.05,'sine',.04)}
+  }
+  for(const f of flyers){f.t+=dt;if(f.t>=.28&&!f.done){f.done=1;f.b.seats++}}
+  flyers=flyers.filter(f=>!f.done);
+  // end checks
+  if(state==='play'){
+    const moving=boats.some(b=>b.state==='go'||b.state==='depart')||flyers.length;
+    if(!queue.length&&!moving&&boats.every(b=>b.state==='gone'||b.state==='board'))finish(true);
+    else if(queue.length&&!moving){const c=queue[0].c;
+      const can=boats.some(b=>b.state==='dock'&&b.color===c&&b.res<b.cap);
+      if(!can&&freeSlot()<0)finish(false);
+      else if(!can&&!boats.some(b=>b.state==='board'))finish(false);}
+  }
+  for(const r of ripples)r.t+=dt;ripples=ripples.filter(r=>r.t<1);
+}
+function board(){}
+function qDockL(){return Math.min(slotW*1.1,H*.13)}
+
+function frame(now){
+  const dt=Math.min(.04,(now-(last||now))/1000);last=now;t+=dt;
+  update(dt);
+  // pond
+  const g=cx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#14303d');g.addColorStop(.33,'#1b4150');g.addColorStop(.34,'#103842');g.addColorStop(1,'#0a2730');
+  cx.fillStyle=g;cx.fillRect(0,0,W,H);
+  // bank / path for the queue
+  cx.fillStyle='#2b4a3c';rr(8,qTop-4,W-16,qH+16,18);cx.fill();
+  cx.fillStyle='#38604c';rr(8,qTop-4,W-16,qH+10,18);cx.fill();
+  // fireflies
+  for(let i=0;i<18;i++){const x=(Math.sin(i*12.9+t*.2)*.5+.5)*W,y=(Math.cos(i*7.3+t*.15)*.5+.5)*H;const a=.3+.3*Math.sin(t*2+i);
+    cx.fillStyle=`rgba(255,235,140,${a})`;cx.beginPath();cx.arc(x,y,1.8,0,6.28);cx.fill()}
+  // dock
+  cx.fillStyle='#6b4a32';rr(W/2-slotW*SLOTS/2-8,dockY-qDockL()/2-14,slotW*SLOTS+16,qDockL()+28,10);cx.fill();
+  cx.fillStyle='#0f3540';
+  for(let i=0;i<SLOTS;i++){const p=slotPos(i);rr(p.x-slotW*.38,p.y-qDockL()/2-6,slotW*.76,qDockL()+12,10);cx.fill()}
+  cx.fillStyle='#8a6444';for(let i=0;i<=SLOTS;i++){const x=W/2+(i-SLOTS/2)*slotW;cx.fillRect(x-3,dockY-qDockL()/2-14,6,qDockL()+28)}
+  // board water
+  cx.fillStyle='rgba(0,0,0,.18)';rr(bx-6,by-6,cs*COLS+12,cs*ROWS+12,14);cx.fill();
+  cx.strokeStyle='rgba(255,255,255,.05)';cx.lineWidth=1;
+  for(let x=0;x<=COLS;x++){cx.beginPath();cx.moveTo(bx+x*cs,by);cx.lineTo(bx+x*cs,by+ROWS*cs);cx.stroke()}
+  for(let y=0;y<=ROWS;y++){cx.beginPath();cx.moveTo(bx,by+y*cs);cx.lineTo(bx+COLS*cs,by+y*cs);cx.stroke()}
+  for(const r of ripples){cx.strokeStyle=`rgba(200,240,255,${.5*(1-r.t)})`;cx.lineWidth=2;cx.beginPath();cx.ellipse(r.x,r.y,10+r.t*50,6+r.t*30,0,0,6.28);cx.stroke()}
+  // boats
+  for(const b of boats)if(b.state==='board')drawBoat(b,b.shake>0?Math.sin(b.shake*60)*4:0);
+  for(const b of boats)if(b.state!=='board'&&b.state!=='gone')drawBoat(b);
+  for(const b of boats)if(b.state==='dock'){cx.fillStyle='rgba(0,0,0,.5)';rr(b.px-20,b.py+qDockL()/2+2,40,18,9);cx.fill();cx.fillStyle='#fff';cx.font='bold 12px sans-serif';cx.textAlign='center';cx.fillText(`${b.seats}/${b.cap}`,b.px,b.py+qDockL()/2+15)}
+  // queue
+  for(let i=Math.min(queue.length,400)-1;i>=0;i--){const p=qPos(i);if(!p)continue;const hop=i<3?Math.abs(Math.sin(t*6+queue[i].hop))*3:0;drawPerson(p.x,p.y-hop,queue[i].c,p.s,i===0)}
+  for(const f of flyers){const k=Math.min(1,f.t/.28),x=f.x+(f.b.px-f.x)*k,y=f.y+(f.b.py-f.y)*k-Math.sin(k*Math.PI)*40;drawPerson(x,y,f.c,f.s*(1-k*.3),true)}
+  if(state!=='title'){cx.fillStyle='#fff';cx.font='14px sans-serif';cx.textAlign='center';cx.fillText(`${level}面　のこり${queue.length}人`,W/2,H-22)}
+  requestAnimationFrame(frame);
+}
+gen(level);
+requestAnimationFrame(frame);
+window.__game={startLevel,tap,get boats(){return boats},get queue(){return queue},get state(){return state},pathOf,occ,
+  cellCenter:(x,y)=>({x:bx+(x+.5)*cs,y:by+(y+.5)*cs}),cellsOf};
+})();
+</script>
+</body>
+</html>

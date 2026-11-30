@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>サニーのゲーム箱</title>
+<style>
+  :root{--bg:#1a1530;--card:#2a2348;--ink:#f4efff;--sub:#bfb5dc;--accent:#ffcf6a}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(circle at 50% -10%,#3a2f6a,var(--bg) 60%);background-color:var(--bg);color:var(--ink);min-height:100vh;
+    font-family:"Hiragino Maru Gothic ProN","Yu Gothic UI","Meiryo",sans-serif}
+  header{text-align:center;padding:40px 16px 18px}
+  h1{margin:0;font-size:36px;letter-spacing:.15em;text-shadow:0 0 18px rgba(255,207,106,.6)}
+  header p{margin:10px 0 0;color:var(--sub)}
+  main{max-width:960px;margin:0 auto;padding:8px 16px 48px;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px}
+  a.card{display:block;text-decoration:none;color:inherit;background:var(--card);border-radius:20px;overflow:hidden;box-shadow:0 6px 0 rgba(0,0,0,.35);transition:transform .15s}
+  a.card:hover{transform:translateY(-4px)}
+  a.card:active{transform:translateY(2px)}
+  .pic{height:160px;display:block;width:100%}
+  .txt{padding:14px 16px 18px}
+  .txt h2{margin:0 0 6px;font-size:22px}
+  .txt p{margin:0;color:var(--sub);font-size:14px;line-height:1.7}
+  .tag{display:inline-block;margin-top:10px;font-size:12px;padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.1);color:var(--accent)}
+  .rec{float:right;margin-top:10px;font-size:12px;color:var(--sub)}
+  footer{text-align:center;color:var(--sub);font-size:12px;padding:0 16px 30px}
+</style>
+</head>
+<body>
+<header>
+  <h1>サニーのゲーム箱</h1>
+  <p>1回で遊べる、ちいさなゲームの集まり</p>
+</header>
+<main>
+  <a class="card" href="ほたる舟/index.html">
+    <svg class="pic" viewBox="0 0 300 160" preserveAspectRatio="xMidYMid slice">
+      <rect width="300" height="160" fill="#103842"/>
+      <rect x="0" y="0" width="300" height="46" fill="#38604c"/>
+      <g fill="#e8574f"><circle cx="40" cy="26" r="7"/><circle cx="58" cy="26" r="7"/><circle cx="76" cy="26" r="7"/></g>
+      <g fill="#f2d43f"><circle cx="94" cy="26" r="7"/><circle cx="112" cy="26" r="7"/></g>
+      <g fill="#3fa7e8"><circle cx="130" cy="26" r="7"/><circle cx="148" cy="26" r="7"/><circle cx="166" cy="26" r="7"/></g>
+      <path d="M40 70h60l14 12-14 12H40a8 8 0 0 1-8-8v-8a8 8 0 0 1 8-8z" fill="#e8574f"/>
+      <path d="M130 70h40l14 12-14 12h-40a8 8 0 0 1-8-8v-8a8 8 0 0 1 8-8z" fill="#f2d43f"/>
+      <path d="M220 130v-44l12-14 12 14v44a8 8 0 0 1-8 8h-8a8 8 0 0 1-8-8z" fill="#3fa7e8"/>
+      <path d="M50 110h80l14 12-14 12H50a8 8 0 0 1-8-8v-8a8 8 0 0 1 8-8z" fill="#58c46a"/>
+      <g fill="#fff"><path d="M78 82l10-7v4h8v6h-8v4z" transform="rotate(180 82 82) translate(-6 0)"/><path d="M158 82l-10-7v4h-8v6h8v4z" transform="scale(-1 1) translate(-306 0)"/><path d="M232 96l-7 10h4v10h6v-10h4z"/></g>
+    </svg>
+    <div class="txt"><h2>ほたる舟</h2><p>矢印の向きに舟を出して、同じ色の人を乗せるパズル。のりばは5つだけ。</p><span class="tag">パズル</span><span class="rec" data-k="hotarubune-level" data-f="いま {v}面"></span></div>
+  </a>
+  <a class="card" href="星つなぎ/index.html">
+    <svg class="pic" viewBox="0 0 300 160" preserveAspectRatio="xMidYMid slice">
+      <defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05071a"/><stop offset="1" stop-color="#241a4a"/></linearGradient></defs>
+      <rect width="300" height="160" fill="url(#g1)"/>
+      <polyline points="70,110 120,70 175,95 225,50" fill="none" stroke="#bfe6ff" stroke-width="4" stroke-linejoin="round" opacity=".9"/>
+      <g fill="#7cc8ff"><circle cx="70" cy="110" r="12"/><circle cx="120" cy="70" r="12"/><circle cx="175" cy="95" r="12"/><circle cx="225" cy="50" r="12"/></g>
+      <g fill="#ff7cc0"><circle cx="40" cy="45" r="10"/><circle cx="260" cy="120" r="10"/></g>
+      <circle cx="150" cy="135" r="10" fill="#ffd76a"/>
+    </svg>
+    <div class="txt"><h2>星つなぎ</h2><p>同じ色の星をなぞってつなぐ、60秒のスコアアタック。</p><span class="tag">さっと遊べる</span><span class="rec" data-k="hoshitsunagi-best" data-f="さいこう {v}点"></span></div>
+  </a>
+  <a class="card" href="雲わたり/index.html">
+    <svg class="pic" viewBox="0 0 300 160" preserveAspectRatio="xMidYMid slice">
+      <defs><linearGradient id="g2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6c5b9e"/><stop offset=".55" stop-color="#e59aa6"/><stop offset="1" stop-color="#fbcf9b"/></linearGradient></defs>
+      <rect width="300" height="160" fill="url(#g2)"/>
+      <circle cx="235" cy="120" r="30" fill="#fff0c8" opacity=".9"/>
+      <rect x="20" y="110" width="110" height="22" rx="11" fill="#fff8f2"/><rect x="170" y="85" width="90" height="22" rx="11" fill="#fff8f2"/>
+      <path d="M90 60q14 12 10 22q-10 10-20 0q-4-10 10-22z" fill="#ffd27a"/>
+      <circle cx="86" cy="74" r="2" fill="#5a3a3a"/><circle cx="95" cy="74" r="2" fill="#5a3a3a"/>
+      <path d="M150 40l3 7 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1z" fill="#fff6b0" stroke="#f0b040"/>
+    </svg>
+    <div class="txt"><h2>雲わたり</h2><p>夕焼けの空を、雲から雲へジャンプ。タップ1つで遊べる。</p><span class="tag">アクション</span><span class="rec" data-k="kumowatari-best" data-f="さいこう {v}m"></span></div>
+  </a>
+</main>
+<footer>どのゲームも、絵も音もこのページの中で作っています。</footer>
+<script>
+document.querySelectorAll('.rec').forEach(el=>{let v=null;try{v=localStorage.getItem(el.dataset.k)}catch(e){}if(v)el.textContent=el.dataset.f.replace('{v}',v)});
+</script>
+</body>
+</html>

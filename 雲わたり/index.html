@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>雲わたり</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#f6c9a8;touch-action:none;
+    font-family:"Hiragino Maru Gothic ProN","Yu Gothic UI","Meiryo",sans-serif;user-select:none;-webkit-user-select:none}
+  canvas{display:block;width:100vw;height:100vh}
+  #hud{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;padding:12px 16px;pointer-events:none;
+    color:#5a3a52;font-size:18px}
+  #hud b{font-size:26px}
+  #panel{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:16px;
+    background:rgba(255,235,220,.55)}
+  #panel h1{margin:0;font-size:44px;letter-spacing:.2em;color:#7a4a6a;text-shadow:0 2px 0 #fff}
+  #panel p{margin:0;line-height:1.8;color:#6a4a5a;max-width:420px}
+  #panel .big{font-size:22px;color:#5a2a4a}
+  button{font:inherit;font-size:20px;padding:12px 36px;border-radius:999px;border:3px solid #fff;background:#e98a7a;color:#fff;cursor:pointer;
+    box-shadow:0 4px 0 #b8625a}
+  button:active{transform:translateY(3px);box-shadow:0 1px 0 #b8625a}
+  .hide{display:none!important}
+  #back{position:fixed;left:12px;bottom:12px;color:#7a4a6a;font-size:14px;text-decoration:none;background:rgba(255,255,255,.6);padding:6px 12px;border-radius:999px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><div>きょり <b id="dist">0</b> m</div><div>星 <b id="star">0</b></div></div>
+<div id="panel">
+  <h1>雲わたり</h1>
+  <p>夕焼けの空を、ちいさな灯りの子が雲から雲へ。<br>画面をタップ（スペースキー）でジャンプ。<br>空中でもう一回ジャンプできる。</p>
+  <p>星をひろうと 10m ぶんのボーナス。<br>雲から落ちたらおしまい。</p>
+  <p id="result" class="big hide"></p>
+  <button id="start">はじめる</button>
+</div>
+<a id="back" href="../index.html">ゲーム集へ</a>
+<script>
+(()=>{
+const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
+const MUTE=/[?&]mute=1/.test(location.search);
+let W,H,DPR,S;
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cx.setTransform(DPR,0,0,DPR,0,0);S=Math.min(1.3,Math.max(.7,H/700));}
+addEventListener('resize',resize);resize();
+let ac=null;
+function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+
+let best=0;try{best=+localStorage.getItem('kumowatari-best')||0}catch(e){}
+const G=2200;
+let p,clouds,stars,puffs,camX,speed,playing=false,dist=0,starN=0,last=0,t=0;
+const far=[],mid=[];
+for(let i=0;i<7;i++)far.push({x:i*260+Math.random()*80,y:.2+Math.random()*.25,w:180+Math.random()*120});
+for(let i=0;i<6;i++)mid.push({x:i*320,h:.18+Math.random()*.12});
+
+function reset(){
+  p={x:120,y:0,vy:0,jumps:0,onGround:false,sq:1};
+  clouds=[];stars=[];puffs=[];camX=0;speed=230;dist=0;starN=0;
+  clouds.push({x:40,y:H*.62,w:420});
+  p.y=clouds[0].y;
+  while(clouds[clouds.length-1].x<W*2)addCloud();
+}
+function addCloud(){
+  const l=clouds[clouds.length-1];
+  const diff=Math.min(1,dist/1500);
+  const gap=(70+Math.random()*(90+110*diff))*S;
+  const w=(260-120*diff+Math.random()*140)*S;
+  let y=l.y+(Math.random()-.5)*(140+80*diff)*S;y=Math.max(H*.32,Math.min(H*.8,y));
+  const c={x:l.x+l.w+gap,y,w};clouds.push(c);
+  if(Math.random()<.6)stars.push({x:c.x-gap/2,y:Math.min(l.y,y)-90*S-Math.random()*60*S,got:false,ph:Math.random()*6});
+}
+function jump(){
+  if(!playing)return;
+  if(p.onGround||p.jumps<2){p.vy=(p.onGround?-780:-700)*S;p.jumps=p.onGround?1:2;p.onGround=false;p.sq=.7;
+    tone(p.jumps===1?520:700,.15,'triangle',.08,0,1.6);for(let i=0;i<6;i++)puffs.push({x:p.x,y:p.y,vx:(Math.random()-.5)*80,vy:Math.random()*40,t:0})}
+}
+addEventListener('pointerdown',e=>{if(e.target.tagName==='CANVAS')jump()});
+addEventListener('keydown',e=>{if(e.code==='Space'||e.code==='ArrowUp'){e.preventDefault();jump()}});
+function start(){reset();playing=true;$('panel').classList.add('hide');tone(660,.2);tone(880,.25,'sine',.08,.1)}
+function end(){
+  playing=false;const sc=Math.floor(dist);const nb=sc>best;if(nb){best=sc;try{localStorage.setItem('kumowatari-best',best)}catch(e){}}
+  $('result').innerHTML=`${sc} m　星 ${starN}<br>${nb?'新記録！':'さいこう記録 '+best+' m'}`;$('result').classList.remove('hide');
+  $('start').textContent='もう一度';$('panel').classList.remove('hide');tone(400,.5,'sine',.1,0,.4);
+}
+$('start').onclick=start;
+
+function cloudShape(x,y,w,col,shade){
+  const h=34*S;
+  cx.fillStyle=shade;rr(x,y+6*S,w,h,h/2);
+  cx.fillStyle=col;rr(x,y,w,h,h/2);
+  const n=Math.max(2,Math.floor(w/(60*S)));
+  for(let i=0;i<n;i++){const bx=x+w*(i+.5)/n,br=(20+((i*37)%17))*S;cx.beginPath();cx.arc(bx,y+4*S,br,Math.PI,0);cx.fill()}
+}
+function rr(x,y,w,h,r){cx.beginPath();cx.moveTo(x+r,y);cx.arcTo(x+w,y,x+w,y+h,r);cx.arcTo(x+w,y+h,x,y+h,r);cx.arcTo(x,y+h,x,y,r);cx.arcTo(x,y,x+w,y,r);cx.fill()}
+
+function drawKid(x,y){
+  const r=18*S,sq=p.sq;
+  cx.save();cx.translate(x,y-r*sq);cx.scale(1/sq**.5,sq);
+  const g=cx.createRadialGradient(0,0,0,0,0,r*3);g.addColorStop(0,'rgba(255,220,140,.6)');g.addColorStop(1,'rgba(255,200,120,0)');
+  cx.fillStyle=g;cx.beginPath();cx.arc(0,0,r*3,0,6.28);cx.fill();
+  cx.fillStyle='#ffd27a';cx.beginPath();cx.moveTo(0,-r*1.5);cx.quadraticCurveTo(r*1.2,-r*.4,r,r*.4);cx.quadraticCurveTo(0,r*1.2,-r,r*.4);cx.quadraticCurveTo(-r*1.2,-r*.4,0,-r*1.5);cx.fill();
+  cx.fillStyle='#fff3cf';cx.beginPath();cx.arc(-r*.2,-r*.2,r*.45,0,6.28);cx.fill();
+  cx.fillStyle='#5a3a3a';cx.beginPath();cx.arc(-r*.32,0,r*.11,0,6.28);cx.arc(r*.32,0,r*.11,0,6.28);cx.fill();
+  cx.fillStyle='rgba(255,130,120,.6)';cx.beginPath();cx.arc(-r*.55,r*.22,r*.12,0,6.28);cx.arc(r*.55,r*.22,r*.12,0,6.28);cx.fill();
+  cx.restore();
+}
+function drawStar(x,y,r,rot){cx.save();cx.translate(x,y);cx.rotate(rot);cx.beginPath();for(let i=0;i<10;i++){const a=i*Math.PI/5-Math.PI/2,q=i%2?r*.45:r;cx.lineTo(Math.cos(a)*q,Math.sin(a)*q)}cx.closePath();
+  cx.fillStyle='#fff6b0';cx.fill();cx.strokeStyle='#f0b040';cx.lineWidth=2;cx.stroke();cx.restore()}
+
+function frame(now){
+  const dt=Math.min(.04,(now-(last||now))/1000);last=now;t+=dt;
+  if(!p)reset();
+  if(playing){
+    speed=Math.min(520,230+dist*.12);
+    const dx=speed*dt;camX+=dx;dist+=dx/12;
+    p.vy+=G*S*dt;const oy=p.y;p.y+=p.vy*dt;p.onGround=false;
+    const wx=p.x+camX;
+    for(const c of clouds){if(wx>c.x+4&&wx<c.x+c.w-4&&p.vy>=0&&oy<=c.y+2&&p.y>=c.y){p.y=c.y;p.vy=0;if(!p.onGround&&p.jumps)p.sq=1.3;p.onGround=true;p.jumps=0}}
+    for(const s of stars)if(!s.got&&Math.hypot(s.x-wx,s.y-(p.y-18*S))<34*S){s.got=true;starN++;dist+=10;tone(1046,.12,'triangle',.08);tone(1568,.2,'triangle',.06,.06);
+      for(let i=0;i<10;i++){const a=Math.random()*6.28;puffs.push({x:p.x,y:p.y-18*S,vx:Math.cos(a)*150,vy:Math.sin(a)*150,t:0,gold:1})}}
+    if(p.y>H+80)end();
+    while(clouds[clouds.length-1].x-camX<W*1.6)addCloud();
+    clouds=clouds.filter(c=>c.x+c.w-camX>-100);stars=stars.filter(s=>s.x-camX>-60);
+  }
+  p.sq+=(1-p.sq)*Math.min(1,dt*12);
+  // sky
+  const sky=cx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#6c5b9e');sky.addColorStop(.45,'#e59aa6');sky.addColorStop(.8,'#fbcf9b');sky.addColorStop(1,'#ffe6b8');
+  cx.fillStyle=sky;cx.fillRect(0,0,W,H);
+  cx.fillStyle='rgba(255,240,200,.9)';cx.beginPath();cx.arc(W*.78,H*.72,Math.min(W,H)*.12,0,6.28);cx.fill();
+  cx.fillStyle='rgba(255,240,200,.25)';cx.beginPath();cx.arc(W*.78,H*.72,Math.min(W,H)*.2,0,6.28);cx.fill();
+  for(const f of far){let x=((f.x-camX*.15)%(W+400)+W+400)%(W+400)-200;cloudShape(x,f.y*H,f.w*S,'rgba(255,225,235,.22)','rgba(200,140,170,0)')}
+  cx.fillStyle='#b77ea0';cx.beginPath();cx.moveTo(0,H);
+  for(let x=0;x<=W+20;x+=20){const wx=x+camX*.35;cx.lineTo(x,H*(.86-.06*Math.sin(wx/170)-.03*Math.sin(wx/61)))}cx.lineTo(W,H);cx.fill();
+  cx.fillStyle='#8f5f86';cx.beginPath();cx.moveTo(0,H);
+  for(let x=0;x<=W+20;x+=20){const wx=x+camX*.6;cx.lineTo(x,H*(.94-.04*Math.sin(wx/120+2)))}cx.lineTo(W,H);cx.fill();
+  for(const c of clouds)cloudShape(c.x-camX,c.y,c.w,'#fff8f2','#e6b8c4');
+  for(const s of stars)if(!s.got){const y=s.y+Math.sin(t*3+s.ph)*6;cx.fillStyle='rgba(255,250,200,.35)';cx.beginPath();cx.arc(s.x-camX,y,22*S,0,6.28);cx.fill();drawStar(s.x-camX,y,13*S,t)}
+  for(const q of puffs){q.t+=dt;q.x+=q.vx*dt-(playing?speed*dt*.3:0);q.y+=q.vy*dt;const a=1-q.t/.5;if(a<=0)continue;
+    cx.fillStyle=q.gold?`rgba(255,230,120,${a})`:`rgba(255,255,255,${a*.8})`;cx.beginPath();cx.arc(q.x,q.y,(q.gold?3:6)*S*a+1,0,6.28);cx.fill()}
+  puffs=puffs.filter(q=>q.t<.5);
+  drawKid(p.x,p.y);
+  $('dist').textContent=Math.floor(dist);$('star').textContent=starN;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.__game={get p(){return p},get clouds(){return clouds},get camX(){return camX},start,jump,get dist(){return dist},get playing(){return playing}};
+})();
+</script>
+</body>
+</html>
