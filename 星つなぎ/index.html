@@ -80,7 +80,6 @@ function chainColor(){for(const s of chain)if(s.k>=0)return s.k;return null}
 function canAdd(s){
   if(chain.includes(s))return false;
   if(!chain.length)return true;
-  const l=chain[chain.length-1];if(Math.hypot(l.x-s.x,l.y-s.y)>R*6)return false;
   if(s.k===GOLD||s.k===COMET)return true;
   const c=chainColor();return c===null||c===s.k;
 }
