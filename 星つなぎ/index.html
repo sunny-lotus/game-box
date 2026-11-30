@@ -25,7 +25,7 @@
   <h1>星つなぎ</h1>
   <span class="orn-slot"></span>
   <p>頁の窓のむこうは、星の海。<br>同じ色の星を、指でなぞってつなごう。<br>3つ以上で星座になって光る。長いほど点が大きい。</p>
-  <p>金の星はどの色ともつながる。<br>白い流れ星をつなぐと、時間が<b>5秒</b>のびる。</p>
+  <p>金の星はどの色ともつながる。<br>白い流れ星をつなぐと、時間が<b>3秒</b>のびる（1回の遊びで15秒まで）。<br>ひとつの星座は<b>12こ</b>まで。</p>
   <p id="result" class="big hide"></p>
   <button id="start" class="bk-btn">はじめる</button>
 </div></div>
@@ -40,7 +40,7 @@ addEventListener('resize',resize);resize();
 
 const COLORS=[{h:200,n:'青'},{h:330,n:'桃'},{h:130,n:'緑'},{h:270,n:'紫'}];
 const GOLD=-1,COMET=-2;
-let stars=[],sparks=[],floats=[],chain=[],bgStars=[],score=0,timeLeft=60,playing=false,last=0,pointer=null,best=0,shake=0;
+const MAXCHAIN=12;let bonusLeft=15,stars=[],sparks=[],floats=[],chain=[],bgStars=[],score=0,timeLeft=60,playing=false,last=0,pointer=null,best=0,shake=0;
 try{best=+localStorage.getItem('hoshitsunagi-best')||0}catch(e){}
 for(let i=0;i<140;i++)bgStars.push({x:Math.random(),y:Math.random(),r:Math.random()*1.4+.3,t:Math.random()*6});
 
@@ -54,14 +54,14 @@ const SCALE=[523,587,659,784,880,1047,1175,1319,1568,1760,2093];
 
 function spawn(y){
   const r=Math.random();
-  const kind=r<.05?COMET:r<.12?GOLD:Math.floor(Math.random()*COLORS.length);
+  const kind=r<.05?(bonusLeft>0?COMET:GOLD):r<.12?GOLD:Math.floor(Math.random()*COLORS.length);
   stars.push({x:R+Math.random()*(W-2*R),y:y??H+R+Math.random()*40,vy:-(18+Math.random()*22)*(kind===COMET?1.8:1),
     vx:(Math.random()-.5)*10,k:kind,ph:Math.random()*6,alive:true,pop:0});
 }
 function target(){return Math.round(W*H/16000)+8}
 
 function start(){
-  stars=[];sparks=[];floats=[];chain=[];score=0;timeLeft=60;playing=true;
+  stars=[];sparks=[];floats=[];chain=[];score=0;timeLeft=60;bonusLeft=15;playing=true;
   for(let i=0;i<target();i++)spawn(Math.random()*H);
   $('panel').classList.add('hide');tone(659,.2);tone(988,.3,'sine',.1,.1);
 }
@@ -90,6 +90,7 @@ function touchAt(x,y){
   const back=chain.length>1?chain[chain.length-2]:null;
   const s=hit(x,y,o=>o===back||canAdd(o));if(!s)return;
   if(s===back){chain.pop();tone(SCALE[Math.min(chain.length-1,10)],.08,'sine',.06);return}
+  if(chain.length>=MAXCHAIN)return;
   chain.push(s);tone(SCALE[Math.min(chain.length-1,10)],.14);
 }
 function down(e){if(!playing)return;pressed=true;const p=pt(e);pointer=p;lastP=p;touchAt(p.x,p.y)}
@@ -100,7 +101,7 @@ function move(e){if(!playing||!pressed)return;const p=pt(e);pointer=p;const a=la
 function up(){pressed=false;lastP=null;if(!playing){chain=[];return}pointer=null;
   if(chain.length>=3){
     const n=chain.length,pts=n*n*10;score+=pts;
-    let comets=chain.filter(s=>s.k===COMET).length;if(comets){timeLeft+=5*comets;floats.push({x:chain[0].x,y:chain[0].y-30,t:0,s:`+${5*comets}秒`,c:'#fff'})}
+    let comets=chain.filter(s=>s.k===COMET).length;const add=Math.min(bonusLeft,3*comets);if(add>0){bonusLeft-=add;timeLeft+=add;floats.push({x:chain[0].x,y:chain[0].y-30,t:0,s:`+${add}秒`,c:"#fff"})}
     const c=chainColor();const hue=c===null?48:COLORS[c].h;
     let mx=0,my=0;chain.forEach((s,i)=>{mx+=s.x;my+=s.y;s.alive=false;s.pop=1;burst(s.x,s.y,hue,14+n)});
     floats.push({x:mx/n,y:my/n,t:0,s:'+'+pts,c:`hsl(${hue},100%,80%)`,big:n>=6});
@@ -172,7 +173,7 @@ function frame(now){
   if(chain.length){const c=chainColor(),h=c===null?48:COLORS[c].h;
     cx.strokeStyle=`hsla(${h},100%,85%,.9)`;cx.lineWidth=5;cx.lineCap='round';cx.lineJoin='round';cx.shadowColor=`hsl(${h},100%,70%)`;cx.shadowBlur=14;
     cx.beginPath();chain.forEach((s,i)=>i?cx.lineTo(s.x,s.y):cx.moveTo(s.x,s.y));if(pointer)cx.lineTo(pointer.x,pointer.y);cx.stroke();cx.shadowBlur=0;
-    if(chain.length>=3){cx.fillStyle='#fff';cx.font='bold 18px sans-serif';cx.textAlign='center';const l=chain[chain.length-1];cx.fillText(chain.length+'つ',l.x,l.y-R*1.6)}}
+    if(chain.length>=3){cx.fillStyle='#fff';cx.font='bold 18px sans-serif';cx.textAlign='center';const l=chain[chain.length-1];cx.fillText(chain.length>=MAXCHAIN?'12こ（最大）':chain.length+'つ',l.x,l.y-R*1.6)}}
   for(const s of stars)drawStar(s,t,chain.includes(s));
 
   // sparks

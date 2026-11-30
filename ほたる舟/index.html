@@ -95,7 +95,7 @@ function tone(f,d=.12,type='sine',v=.08,delay=0,slide=0){if(MUTE)return;try{ac=a
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
 
 let level=1;try{level=+localStorage.getItem('hotarubune-level')||1}catch(e){}
-let queue=[],flyers=[],ripples=[],state='title',seed=1,t=0,last=0,totalP=0;
+let stuckT=0,queue=[],flyers=[],ripples=[],state='title',seed=1,t=0,last=0,totalP=0;
 function rnd(){seed=(seed*16807)%2147483647;return (seed-1)/2147483646}
 
 // ---------- level generation (placed in reverse of a valid removal order) ----------
@@ -164,7 +164,7 @@ cv.addEventListener('pointerdown',e=>{const r=cv.getBoundingClientRect();tap(e.c
 let unlocked=level;
 $('start').textContent=unlocked>1?`つづきから（${unlocked}面）`:'はじめる';
 function saveUnlocked(){try{localStorage.setItem('hotarubune-level',unlocked)}catch(e){}}
-function startLevel(){gen(level);flyers=[];state='play';$('panel').classList.add('hide');$('select').classList.add('hide');tone(660,.15);tone(990,.2,'sine',.06,.08)}
+function startLevel(){gen(level);flyers=[];stuckT=0;state='play';$('panel').classList.add('hide');$('select').classList.add('hide');tone(660,.15);tone(990,.2,'sine',.06,.08)}
 $('start').onclick=()=>{if(state==='win'){level++;}startLevel()};
 // ---------- stage select ----------
 const KN='〇一二三四五六七八九';
@@ -263,12 +263,16 @@ function update(dt){
   flyers=flyers.filter(f=>!f.done);
   // end checks
   if(state==='play'){
-    const moving=boats.some(b=>b.state==='go'||b.state==='depart')||flyers.length;
+    // "still settling": boats sailing or leaving, people in the air, or a full boat that has not left yet
+    const moving=boats.some(b=>b.state==='go'||b.state==='depart'||(b.state==='dock'&&b.seats>=b.cap))||flyers.length;
+    let stuck=false;
     if(!queue.length&&!moving&&boats.every(b=>b.state==='gone'||b.state==='board'))finish(true);
     else if(queue.length&&!moving){const c=queue[0].c;
       const can=boats.some(b=>b.state==='dock'&&b.color===c&&b.res<b.cap);
-      if(!can&&freeSlot()<0)finish(false);
-      else if(!can&&!boats.some(b=>b.state==='board'))finish(false);}
+      stuck=!can&&(freeSlot()<0||!boats.some(b=>b.state==='board'));}
+    // only call it stuck after everything has been still for a moment
+    stuckT=stuck?stuckT+dt:0;
+    if(stuckT>.9){stuckT=0;finish(false)}
   }
   for(const r of ripples)r.t+=dt;ripples=ripples.filter(r=>r.t<1);
 }
