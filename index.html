@@ -3,76 +3,103 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>サニーのゲーム箱</title>
+<title>頁あそび</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="common/book.css">
 <style>
-  :root{--bg:#1a1530;--card:#2a2348;--ink:#f4efff;--sub:#bfb5dc;--accent:#ffcf6a}
   *{box-sizing:border-box}
-  body{margin:0;background:radial-gradient(circle at 50% -10%,#3a2f6a,var(--bg) 60%);background-color:var(--bg);color:var(--ink);min-height:100vh;
-    font-family:"Hiragino Maru Gothic ProN","Yu Gothic UI","Meiryo",sans-serif}
-  header{text-align:center;padding:40px 16px 18px}
-  h1{margin:0;font-size:36px;letter-spacing:.15em;text-shadow:0 0 18px rgba(255,207,106,.6)}
-  header p{margin:10px 0 0;color:var(--sub)}
-  main{max-width:960px;margin:0 auto;padding:8px 16px 48px;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px}
-  a.card{display:block;text-decoration:none;color:inherit;background:var(--card);border-radius:20px;overflow:hidden;box-shadow:0 6px 0 rgba(0,0,0,.35);transition:transform .15s}
-  a.card:hover{transform:translateY(-4px)}
-  a.card:active{transform:translateY(2px)}
-  .pic{height:160px;display:block;width:100%}
-  .txt{padding:14px 16px 18px}
-  .txt h2{margin:0 0 6px;font-size:22px}
-  .txt p{margin:0;color:var(--sub);font-size:14px;line-height:1.7}
-  .tag{display:inline-block;margin-top:10px;font-size:12px;padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.1);color:var(--accent)}
-  .rec{float:right;margin-top:10px;font-size:12px;color:var(--sub)}
-  footer{text-align:center;color:var(--sub);font-size:12px;padding:0 16px 30px}
+  html,body{margin:0;min-height:100%}
+  body{background:radial-gradient(ellipse at 50% 30%,#4a2e1e,var(--desk) 70%);background-color:var(--desk);color:var(--ink);font-family:var(--maru);overflow-x:hidden}
+  .bokeh{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+  .bokeh i{position:absolute;width:var(--s);height:calc(var(--s)*1.1547);background:rgba(255,214,140,.10);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);
+    filter:blur(2px);animation:float var(--d) ease-in-out infinite alternate}
+  @keyframes float{to{transform:translateY(-30px)}}
+  .stage{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:28px 12px}
+  .book{position:relative;display:flex;width:min(1000px,100%);border-radius:10px;padding:12px;background:linear-gradient(#6a3626,var(--leather2));
+    box-shadow:0 30px 60px rgba(0,0,0,.55),inset 0 0 0 2px #2a120c}
+  .page{flex:1;position:relative;padding:34px 30px 30px;min-height:560px;background-color:var(--paper);background-image:var(--paper-tex,none);background-size:256px 256px}
+  .page.l{border-radius:6px 2px 2px 6px;box-shadow:inset -30px 0 40px -20px rgba(110,70,20,.45)}
+  .page.r{border-radius:2px 6px 6px 2px;box-shadow:inset 30px 0 40px -20px rgba(110,70,20,.45)}
+  .page::before{content:"";position:absolute;inset:12px;border:1px solid rgba(201,162,74,.7);border-radius:3px;pointer-events:none}
+  .l{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+  .series{font-family:var(--mincho);letter-spacing:.35em;font-size:13px;color:var(--ink2);margin:0}
+  h1{font-family:var(--mincho);font-weight:800;font-size:54px;letter-spacing:.2em;margin:6px 0 4px;color:var(--ink)}
+  .lead{font-size:14px;line-height:1.9;color:var(--ink2);margin:6px 0 0}
+  .popup{width:100%;max-width:340px;margin-top:18px}
+  h2{font-family:var(--mincho);font-weight:800;text-align:center;letter-spacing:.5em;font-size:22px;margin:0 0 4px}
+  .toc{list-style:none;margin:16px 0 0;padding:0}
+  .toc a{display:flex;gap:14px;align-items:center;text-decoration:none;color:inherit;padding:12px 8px;border-radius:8px;transition:background .15s}
+  .toc a:hover{background:rgba(201,162,74,.14)}
+  .toc a:active{background:rgba(201,162,74,.25)}
+  .toc svg{flex:0 0 74px;height:74px;filter:drop-shadow(2px 3px 0 rgba(60,30,10,.25))}
+  .toc .t{flex:1;min-width:0}
+  .toc .n{font-family:var(--mincho);font-size:12px;letter-spacing:.25em;color:var(--ink2)}
+  .toc .name{font-family:var(--mincho);font-weight:800;font-size:22px;display:flex;align-items:baseline;gap:6px}
+  .toc .name::after{content:"";flex:1;border-bottom:2px dotted rgba(107,82,56,.45);transform:translateY(-4px)}
+  .toc .d{font-size:13px;color:var(--ink2);line-height:1.6;margin-top:2px}
+  .toc .rec{font-size:12px;color:#8a5a20;margin-top:2px;min-height:1em}
+  .foot{text-align:center;font-size:11px;color:var(--ink2);margin-top:14px;opacity:.8}
+  .pno{position:absolute;bottom:18px;left:0;right:0;text-align:center;font-family:var(--mincho);font-size:12px;color:var(--ink2)}
+  @media (max-width:760px){
+    .book{flex-direction:column;padding:8px}
+    .page{min-height:0;padding:30px 20px 34px}
+    .page.l{border-radius:6px 6px 2px 2px;box-shadow:inset 0 -30px 40px -24px rgba(110,70,20,.45)}
+    .page.r{border-radius:2px 2px 6px 6px;box-shadow:inset 0 30px 40px -24px rgba(110,70,20,.45)}
+    h1{font-size:42px}
+    .popup{max-width:260px;margin-top:10px}
+  }
 </style>
 </head>
 <body>
-<header>
-  <h1>サニーのゲーム箱</h1>
-  <p>1回で遊べる、ちいさなゲームの集まり</p>
-</header>
-<main>
-  <a class="card" href="ほたる舟/index.html">
-    <svg class="pic" viewBox="0 0 300 160" preserveAspectRatio="xMidYMid slice">
-      <rect width="300" height="160" fill="#103842"/>
-      <rect x="0" y="0" width="300" height="46" fill="#38604c"/>
-      <g fill="#e8574f"><circle cx="40" cy="26" r="7"/><circle cx="58" cy="26" r="7"/><circle cx="76" cy="26" r="7"/></g>
-      <g fill="#f2d43f"><circle cx="94" cy="26" r="7"/><circle cx="112" cy="26" r="7"/></g>
-      <g fill="#3fa7e8"><circle cx="130" cy="26" r="7"/><circle cx="148" cy="26" r="7"/><circle cx="166" cy="26" r="7"/></g>
-      <path d="M40 70h60l14 12-14 12H40a8 8 0 0 1-8-8v-8a8 8 0 0 1 8-8z" fill="#e8574f"/>
-      <path d="M130 70h40l14 12-14 12h-40a8 8 0 0 1-8-8v-8a8 8 0 0 1 8-8z" fill="#f2d43f"/>
-      <path d="M220 130v-44l12-14 12 14v44a8 8 0 0 1-8 8h-8a8 8 0 0 1-8-8z" fill="#3fa7e8"/>
-      <path d="M50 110h80l14 12-14 12H50a8 8 0 0 1-8-8v-8a8 8 0 0 1 8-8z" fill="#58c46a"/>
-      <g fill="#fff"><path d="M78 82l10-7v4h8v6h-8v4z" transform="rotate(180 82 82) translate(-6 0)"/><path d="M158 82l-10-7v4h-8v6h8v4z" transform="scale(-1 1) translate(-306 0)"/><path d="M232 96l-7 10h4v10h6v-10h4z"/></g>
-    </svg>
-    <div class="txt"><h2>ほたる舟</h2><p>矢印の向きに舟を出して、同じ色の人を乗せるパズル。のりばは5つだけ。</p><span class="tag">パズル</span><span class="rec" data-k="hotarubune-level" data-f="いま {v}面"></span></div>
-  </a>
-  <a class="card" href="星つなぎ/index.html">
-    <svg class="pic" viewBox="0 0 300 160" preserveAspectRatio="xMidYMid slice">
-      <defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05071a"/><stop offset="1" stop-color="#241a4a"/></linearGradient></defs>
-      <rect width="300" height="160" fill="url(#g1)"/>
-      <polyline points="70,110 120,70 175,95 225,50" fill="none" stroke="#bfe6ff" stroke-width="4" stroke-linejoin="round" opacity=".9"/>
-      <g fill="#7cc8ff"><circle cx="70" cy="110" r="12"/><circle cx="120" cy="70" r="12"/><circle cx="175" cy="95" r="12"/><circle cx="225" cy="50" r="12"/></g>
-      <g fill="#ff7cc0"><circle cx="40" cy="45" r="10"/><circle cx="260" cy="120" r="10"/></g>
-      <circle cx="150" cy="135" r="10" fill="#ffd76a"/>
-    </svg>
-    <div class="txt"><h2>星つなぎ</h2><p>同じ色の星をなぞってつなぐ、60秒のスコアアタック。</p><span class="tag">さっと遊べる</span><span class="rec" data-k="hoshitsunagi-best" data-f="さいこう {v}点"></span></div>
-  </a>
-  <a class="card" href="雲わたり/index.html">
-    <svg class="pic" viewBox="0 0 300 160" preserveAspectRatio="xMidYMid slice">
-      <defs><linearGradient id="g2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6c5b9e"/><stop offset=".55" stop-color="#e59aa6"/><stop offset="1" stop-color="#fbcf9b"/></linearGradient></defs>
-      <rect width="300" height="160" fill="url(#g2)"/>
-      <circle cx="235" cy="120" r="30" fill="#fff0c8" opacity=".9"/>
-      <rect x="20" y="110" width="110" height="22" rx="11" fill="#fff8f2"/><rect x="170" y="85" width="90" height="22" rx="11" fill="#fff8f2"/>
-      <path d="M90 60q14 12 10 22q-10 10-20 0q-4-10 10-22z" fill="#ffd27a"/>
-      <circle cx="86" cy="74" r="2" fill="#5a3a3a"/><circle cx="95" cy="74" r="2" fill="#5a3a3a"/>
-      <path d="M150 40l3 7 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1z" fill="#fff6b0" stroke="#f0b040"/>
-    </svg>
-    <div class="txt"><h2>雲わたり</h2><p>夕焼けの空を、雲から雲へジャンプ。タップ1つで遊べる。</p><span class="tag">アクション</span><span class="rec" data-k="kumowatari-best" data-f="さいこう {v}m"></span></div>
-  </a>
-</main>
-<footer>どのゲームも、絵も音もこのページの中で作っています。</footer>
+<div class="bokeh" id="bokeh"></div>
+<div class="stage">
+  <div class="book">
+    <section class="page l">
+      <p class="series">シュテルネンリングの本棚から</p>
+      <h1>頁あそび</h1>
+      <p class="lead">ひらいた頁のなかで遊ぶ、<br>ちいさな遊びの本。</p>
+      <svg class="popup" viewBox="0 0 340 200" aria-hidden="true">
+        <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b1640"/><stop offset="1" stop-color="#3d2f6b"/></linearGradient></defs>
+        <!-- pop-up scene standing on the page -->
+        <ellipse cx="170" cy="186" rx="150" ry="10" fill="rgba(90,60,20,.18)"/>
+        <path d="M60 180V70a110 110 0 0 1 220 0v110z" fill="url(#sky)" stroke="#c9a24a" stroke-width="2"/>
+        <g fill="#fff6c8"><circle cx="110" cy="70" r="2.5"/><circle cx="150" cy="48" r="2"/><circle cx="200" cy="62" r="3"/><circle cx="235" cy="92" r="2"/><circle cx="128" cy="104" r="1.6"/><circle cx="182" cy="96" r="1.6"/></g>
+        <polyline points="110,70 150,48 200,62 235,92" fill="none" stroke="#fff6c8" stroke-width="1" opacity=".7"/>
+        <path d="M60 180c30-30 60-34 90-20s60 10 80-6 40-14 50-4v30z" fill="#b77ea0"/>
+        <path d="M60 180c40-14 80-16 120-6s70 4 100-4v10z" fill="#8f5f86"/>
+        <g transform="translate(10 0)"><path d="M100 150h60l10 9-10 9h-60a6 6 0 0 1-6-6v-6a6 6 0 0 1 6-6z" fill="#e8574f"/><path d="M104 152l14 0-7 6z" fill="rgba(255,255,255,.4)"/></g>
+        <g><path d="M30 180l20-44 20 44z" fill="#4c6b4a"/><path d="M290 180l18-40 18 40z" fill="#4c6b4a"/></g>
+        <rect x="60" y="178" width="220" height="4" fill="#c9a24a" opacity=".6"/>
+      </svg>
+      <span class="pno">一</span>
+    </section>
+    <section class="page r">
+      <h2>目　次</h2>
+      <span class="orn-slot"></span>
+      <ol class="toc">
+        <li><a href="星つなぎ/index.html" data-turn>
+          <svg viewBox="0 0 74 74"><rect x="3" y="3" width="68" height="68" rx="8" fill="#16123a" stroke="#c9a24a" stroke-width="2"/><polyline points="16,52 30,30 46,42 58,18" fill="none" stroke="#bfe6ff" stroke-width="2.5"/><g fill="#7cc8ff"><circle cx="16" cy="52" r="5"/><circle cx="30" cy="30" r="5"/><circle cx="46" cy="42" r="5"/><circle cx="58" cy="18" r="5"/></g><circle cx="20" cy="18" r="3" fill="#ff8cc8"/><circle cx="56" cy="58" r="3" fill="#ffd76a"/></svg>
+          <div class="t"><div class="n">第一頁</div><div class="name">星つなぎ</div><div class="d">頁の窓にひろがる星空。同じ色の星をなぞってつなぐ。</div><div class="rec" data-k="hoshitsunagi-best" data-f="さいこう {v} 点"></div></div></a></li>
+        <li><a href="雲わたり/index.html" data-turn>
+          <svg viewBox="0 0 74 74"><rect x="3" y="3" width="68" height="68" rx="8" fill="#e9a6a8" stroke="#c9a24a" stroke-width="2"/><circle cx="54" cy="52" r="12" fill="#fff0c8"/><rect x="8" y="50" width="34" height="10" rx="5" fill="#fff8f2"/><rect x="40" y="34" width="26" height="9" rx="4.5" fill="#fff8f2"/><path d="M26 26q7 6 5 11q-5 5-10 0q-2-5 5-11z" fill="#ffd27a"/></svg>
+          <div class="t"><div class="n">第二頁</div><div class="name">雲わたり</div><div class="d">飛び出す絵本の夕空を、紙の雲から雲へ。</div><div class="rec" data-k="kumowatari-best" data-f="さいこう {v} m"></div></div></a></li>
+        <li><a href="ほたる舟/index.html" data-turn>
+          <svg viewBox="0 0 74 74"><rect x="3" y="3" width="68" height="68" rx="8" fill="#123a44" stroke="#c9a24a" stroke-width="2"/><path d="M12 22h28l7 6-7 6H12a4 4 0 0 1-4-4v-4a4 4 0 0 1 4-4z" fill="#e8574f"/><path d="M22 42h30l7 6-7 6H22a4 4 0 0 1-4-4v-4a4 4 0 0 1 4-4z" fill="#f2d43f"/><path d="M58 30v-12l5-6 5 6v12a3 3 0 0 1-3 3h-4a3 3 0 0 1-3-3z" fill="#3fa7e8"/><circle cx="16" cy="62" r="2" fill="#ffe58a"/><circle cx="40" cy="64" r="2" fill="#ffe58a"/></svg>
+          <div class="t"><div class="n">第三頁</div><div class="name">ほたる舟</div><div class="d">頁の池にうかぶ紙の舟。矢印の向きに出して、同じ色の人をのせる。</div><div class="rec" data-k="hotarubune-level" data-f="いま {v} 面"></div></div></a></li>
+      </ol>
+      <p class="foot">絵も音も、この本のなかで作っています。</p>
+      <span class="pno">二</span>
+    </section>
+  </div>
+</div>
+<script src="common/book.js"></script>
 <script>
 document.querySelectorAll('.rec').forEach(el=>{let v=null;try{v=localStorage.getItem(el.dataset.k)}catch(e){}if(v)el.textContent=el.dataset.f.replace('{v}',v)});
+const bk=document.getElementById('bokeh');
+for(let i=0;i<14;i++){const e=document.createElement('i');e.style.setProperty('--s',(30+Math.random()*80)+'px');e.style.setProperty('--d',(4+Math.random()*5)+'s');
+  e.style.left=Math.random()*100+'%';e.style.top=Math.random()*100+'%';e.style.animationDelay=(-Math.random()*5)+'s';bk.appendChild(e)}
 </script>
 </body>
 </html>

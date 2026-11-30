@@ -4,38 +4,35 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>ほたる舟</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../common/book.css">
+<script src="../common/book.js"></script>
 <style>
-  html,body{margin:0;height:100%;overflow:hidden;background:#0d2a33;touch-action:none;
-    font-family:"Hiragino Maru Gothic ProN","Yu Gothic UI","Meiryo",sans-serif;user-select:none;-webkit-user-select:none;color:#fff}
+  html,body{margin:0;height:100%;overflow:hidden;background:#e8d9b8;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none;color:var(--ink)}
   canvas{display:block;position:fixed;left:0;top:0}
-  #panel{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:16px;
-    background:rgba(6,20,28,.78)}
-  #panel h1{margin:0;font-size:44px;letter-spacing:.2em;text-shadow:0 0 16px #ffd36a}
-  #panel p{margin:0;line-height:1.8;color:#d8ecef;max-width:420px}
-  #panel .big{font-size:22px;color:#fff}
-  button{font:inherit;font-size:20px;padding:12px 36px;border-radius:999px;border:3px solid #fff;background:#f0a83a;color:#fff;cursor:pointer;box-shadow:0 4px 0 #a86a1a}
-  button:active{transform:translateY(3px);box-shadow:0 1px 0 #a86a1a}
-  .sub{font-size:15px;padding:8px 22px;background:transparent;box-shadow:none;border-width:2px}
-  .hide{display:none!important}
-  #back{position:fixed;left:10px;bottom:10px;color:#cfe;font-size:13px;text-decoration:none;background:rgba(0,0,0,.35);padding:6px 12px;border-radius:999px}
-  #retry{position:fixed;right:10px;bottom:10px;font-size:13px;padding:6px 14px;box-shadow:none;border-width:2px;background:rgba(0,0,0,.35)}
-  #toast{position:fixed;left:50%;top:44%;transform:translate(-50%,-50%);background:rgba(0,0,0,.6);padding:8px 18px;border-radius:999px;font-size:16px;
+  .bk-ribbon{left:auto;right:12px;height:70px}
+  #retry{position:fixed;right:12px;bottom:8px;margin:0}
+  #toast{position:fixed;left:50%;top:44%;transform:translate(-50%,-50%);background:rgba(40,25,15,.75);color:#fff3d0;padding:8px 18px;border-radius:999px;font-size:16px;
     pointer-events:none;opacity:0;transition:opacity .2s}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="toast"></div>
-<div id="panel">
+<a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
+<div id="panel" class="bk-panel"><div class="bk-card">
+  <p class="chap">第 三 頁</p>
   <h1>ほたる舟</h1>
-  <p class="rule">夜の池に、紙の舟がぎっしり。<br>舟をタップすると、<b>矢印の向き</b>にすすんで、のりばへ行く。<br>前がふさがっている舟は動けない。</p>
-  <p class="rule">のりばの舟には、<b>同じ色</b>の灯りを持った人が乗る。<br>いっぱいになると出発。のりばは5つだけ。<br>うまい順番で、みんなを乗せよう。</p>
+  <span class="orn-slot"></span>
+  <p class="rule">頁の窓の下は、夜の池。紙の舟がぎっしり。<br>舟をタップすると、<b>矢印の向き</b>にすすんで、のりばへ行く。<br>前がふさがっている舟は動けない。</p>
+  <p class="rule">のりばの舟には、<b>同じ色</b>の灯りを持った人が乗る。<br>いっぱいになると出発。のりばは5つだけ。</p>
   <p id="result" class="big hide"></p>
-  <button id="start">はじめる</button>
-  <button id="again" class="sub hide">この面をやりなおす</button>
-</div>
-<button id="retry">やりなおす</button>
-<a id="back" href="../index.html">ゲーム集へ</a>
+  <button id="start" class="bk-btn">はじめる</button><br>
+  <button id="again" class="bk-btn sub hide">この面をやりなおす</button>
+</div></div>
+<button id="retry" class="bk-btn sub">やりなおす</button>
 <script>
 (()=>{
 const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
@@ -162,7 +159,7 @@ function drawPerson(x,y,c,s,glow){
   cx.fillStyle='#ffe58a';cx.beginPath();cx.arc(x+s*.55,y+s*.15,s*.18,0,6.28);cx.fill();
 }
 function qPos(i){
-  const s=Math.max(9,Math.min(16,W/34)),per=Math.floor((W-30)/(s*1.5)),row=Math.floor(i/per),col=i%per;
+  const s=Math.max(9,Math.min(16,W/34)),per=Math.floor((W-120)/(s*1.5)),row=Math.floor(i/per),col=i%per;
   const rowsMax=Math.max(1,Math.floor(qH/(s*1.9)));if(row>=rowsMax)return null;
   const off=(col-(per-1)/2)*s*1.5;
   return{x:W/2+(row%2===0?off:-off),y:qTop+qH-row*s*1.9,s};
@@ -205,14 +202,13 @@ function qDockL(){return Math.min(slotW*1.1,H*.13)}
 function frame(now){
   const dt=Math.min(.04,(now-(last||now))/1000);last=now;t+=dt;
   update(dt);
-  // pond
-  const g=cx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#14303d');g.addColorStop(.33,'#1b4150');g.addColorStop(.34,'#103842');g.addColorStop(1,'#0a2730');
+  // the page, with a window cut into it that looks down onto the night pond
+  const win={x:10,y:dockY-qDockL()/2-24,w:W-20,h:0,r:16};win.h=H-50-win.y;
+  Book.windowBegin(cx,W,H,win);
+  const g=cx.createLinearGradient(0,win.y,0,H);g.addColorStop(0,'#1b4a58');g.addColorStop(1,'#0a2730');
   cx.fillStyle=g;cx.fillRect(0,0,W,H);
-  // bank / path for the queue
-  cx.fillStyle='#2b4a3c';rr(8,qTop-4,W-16,qH+16,18);cx.fill();
-  cx.fillStyle='#38604c';rr(8,qTop-4,W-16,qH+10,18);cx.fill();
-  // fireflies
-  for(let i=0;i<18;i++){const x=(Math.sin(i*12.9+t*.2)*.5+.5)*W,y=(Math.cos(i*7.3+t*.15)*.5+.5)*H;const a=.3+.3*Math.sin(t*2+i);
+  cx.save();cx.globalCompositeOperation='overlay';cx.globalAlpha=.25;cx.fillStyle=Book.paperPattern(cx);cx.fillRect(0,0,W,H);cx.restore();
+  for(let i=0;i<18;i++){const x=(Math.sin(i*12.9+t*.2)*.5+.5)*W,y=win.y+(Math.cos(i*7.3+t*.15)*.5+.5)*win.h;const a=.3+.3*Math.sin(t*2+i);
     cx.fillStyle=`rgba(255,235,140,${a})`;cx.beginPath();cx.arc(x,y,1.8,0,6.28);cx.fill()}
   // dock
   cx.fillStyle='#6b4a32';rr(W/2-slotW*SLOTS/2-8,dockY-qDockL()/2-14,slotW*SLOTS+16,qDockL()+28,10);cx.fill();
@@ -227,12 +223,13 @@ function frame(now){
   for(const r of ripples){cx.strokeStyle=`rgba(200,240,255,${.5*(1-r.t)})`;cx.lineWidth=2;cx.beginPath();cx.ellipse(r.x,r.y,10+r.t*50,6+r.t*30,0,0,6.28);cx.stroke()}
   // boats
   for(const b of boats)if(b.state==='board')drawBoat(b,b.shake>0?Math.sin(b.shake*60)*4:0);
-  for(const b of boats)if(b.state!=='board'&&b.state!=='gone')drawBoat(b);
+  Book.windowEnd(cx,win);
+  for(const b of boats)if(b.state!=="board"&&b.state!=="gone")drawBoat(b);
   for(const b of boats)if(b.state==='dock'){cx.fillStyle='rgba(0,0,0,.5)';rr(b.px-20,b.py+qDockL()/2+2,40,18,9);cx.fill();cx.fillStyle='#fff';cx.font='bold 12px sans-serif';cx.textAlign='center';cx.fillText(`${b.seats}/${b.cap}`,b.px,b.py+qDockL()/2+15)}
   // queue
   for(let i=Math.min(queue.length,400)-1;i>=0;i--){const p=qPos(i);if(!p)continue;const hop=i<3?Math.abs(Math.sin(t*6+queue[i].hop))*3:0;drawPerson(p.x,p.y-hop,queue[i].c,p.s,i===0)}
   for(const f of flyers){const k=Math.min(1,f.t/.28),x=f.x+(f.b.px-f.x)*k,y=f.y+(f.b.py-f.y)*k-Math.sin(k*Math.PI)*40;drawPerson(x,y,f.c,f.s*(1-k*.3),true)}
-  if(state!=='title'){cx.fillStyle='#fff';cx.font='14px sans-serif';cx.textAlign='center';cx.fillText(`${level}面　のこり${queue.length}人`,W/2,H-22)}
+  if(state!=='title'){cx.fillStyle='#3a2a1c';cx.font='bold 15px "Shippori Mincho",serif';cx.textAlign='left';cx.fillText(`${level}面　のこり${queue.length}人`,16,H-18)}
   requestAnimationFrame(frame);
 }
 gen(level);

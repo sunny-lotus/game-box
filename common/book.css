@@ -1,0 +1,40 @@
+/* 頁あそび — shared "book world" look */
+:root{
+  --paper:#f3e7cc; --paper2:#e8d6b0; --ink:#3a2a1c; --ink2:#6b5238; --gold:#c9a24a; --gold2:#8a6a24;
+  --leather:#5a2f22; --leather2:#3a1d15; --desk:#2a1a12;
+  --mincho:"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho","YuMincho",serif;
+  --maru:"Hiragino Maru Gothic ProN","Yu Gothic UI","Meiryo",sans-serif;
+}
+.bk-paper{background-color:var(--paper);background-image:var(--paper-tex,none);background-size:256px 256px}
+
+/* parchment card used for title / result panels */
+.bk-panel{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(20,12,8,.55);z-index:20}
+.bk-card{position:relative;max-width:440px;width:100%;padding:28px 22px 24px;text-align:center;color:var(--ink);
+  background-color:var(--paper);background-image:var(--paper-tex,none);background-size:256px 256px;
+  border-radius:6px 14px 14px 6px;box-shadow:0 2px 0 var(--paper2),0 14px 30px rgba(0,0,0,.45),inset 0 0 40px rgba(140,100,40,.18);
+  font-family:var(--maru)}
+.bk-card::before{content:"";position:absolute;inset:8px;border:1.5px solid var(--gold);border-radius:4px 10px 10px 4px;pointer-events:none;opacity:.8}
+.bk-card .chap{font-family:var(--mincho);font-size:14px;letter-spacing:.3em;color:var(--ink2);margin:0}
+.bk-card h1{font-family:var(--mincho);font-weight:800;font-size:40px;letter-spacing:.18em;margin:4px 0 10px;color:var(--ink)}
+.bk-card p{margin:0 0 12px;line-height:1.85;font-size:15px;color:var(--ink2)}
+.bk-card p b{color:var(--ink)}
+.bk-card .big{font-family:var(--mincho);font-size:22px;color:var(--ink);font-weight:700}
+.bk-card .orn{display:block;margin:4px auto 12px;width:120px;height:10px}
+.bk-btn{font-family:var(--mincho);font-weight:700;font-size:19px;letter-spacing:.15em;padding:11px 34px;border-radius:999px;cursor:pointer;
+  color:#fff7e0;background:linear-gradient(#7a3d2a,#5a2a1c);border:2px solid var(--gold);box-shadow:0 4px 0 #3a1a10}
+.bk-btn:active{transform:translateY(3px);box-shadow:0 1px 0 #3a1a10}
+.bk-btn.sub{font-size:14px;padding:7px 20px;background:transparent;color:var(--ink2);border-color:var(--ink2);box-shadow:none;margin-top:8px}
+.hide{display:none!important}
+
+/* bookmark ribbon back to the contents */
+.bk-ribbon{position:fixed;left:14px;top:0;z-index:15;width:46px;padding:8px 0 18px;text-align:center;text-decoration:none;
+  font-family:var(--mincho);font-weight:700;font-size:12px;line-height:1.25;color:#fff3d0;writing-mode:vertical-rl;letter-spacing:.15em;
+  background:linear-gradient(90deg,#8e2f2a,#b0443a 50%,#8e2f2a);clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 12px),0 100%);
+  box-shadow:0 2px 6px rgba(0,0,0,.3);filter:drop-shadow(0 2px 2px rgba(0,0,0,.35))}
+.bk-ribbon{display:flex;align-items:center;justify-content:center;height:84px;width:34px}
+
+/* page turn overlay */
+.bk-turnwrap{position:fixed;inset:0;perspective:1800px;pointer-events:none;z-index:50}
+.bk-turn{position:absolute;inset:0;transform-origin:0 50%;background-color:var(--paper);background-image:var(--paper-tex,none);background-size:256px 256px;
+  box-shadow:inset -40px 0 60px rgba(120,80,30,.25);backface-visibility:hidden}
+.bk-turn::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.18),rgba(0,0,0,0) 12%,rgba(0,0,0,0) 85%,rgba(0,0,0,.12))}

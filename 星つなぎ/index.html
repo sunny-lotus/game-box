@@ -4,35 +4,31 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>星つなぎ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../common/book.css">
+<script src="../common/book.js"></script>
 <style>
-  html,body{margin:0;height:100%;background:#070a1c;overflow:hidden;touch-action:none;
-    font-family:"Hiragino Maru Gothic ProN","Yu Gothic UI","Meiryo",sans-serif;color:#eef;user-select:none;-webkit-user-select:none}
+  html,body{margin:0;height:100%;background:#e8d9b8;overflow:hidden;touch-action:none;font-family:var(--maru);color:var(--ink);user-select:none;-webkit-user-select:none}
   canvas{display:block;position:fixed;left:0;top:0}
-  #hud{position:fixed;left:0;right:0;top:0;display:flex;justify-content:space-between;padding:12px 16px;pointer-events:none;
-    font-size:18px;text-shadow:0 0 8px #6af}
-  #hud b{font-size:26px;color:#fff}
-  #panel{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
-    background:radial-gradient(circle at 50% 45%,rgba(30,40,90,.55),rgba(5,6,20,.85));text-align:center;padding:16px}
-  #panel h1{margin:0;font-size:44px;letter-spacing:.2em;color:#fff;text-shadow:0 0 18px #8cf,0 0 40px #46f}
-  #panel p{margin:0;line-height:1.8;font-size:16px;color:#cde;max-width:420px}
-  #panel .big{font-size:22px;color:#fff}
-  button{font:inherit;font-size:20px;padding:12px 36px;border-radius:999px;border:2px solid #9cf;background:rgba(80,120,255,.25);
-    color:#fff;cursor:pointer;box-shadow:0 0 16px rgba(120,170,255,.6)}
-  button:active{transform:scale(.96)}
-  .hide{display:none!important}
+  #hud{position:fixed;left:60px;right:14px;top:0;height:58px;display:flex;align-items:center;justify-content:space-between;pointer-events:none;font-family:var(--mincho);font-size:15px;color:var(--ink2)}
+  #hud b{font-size:26px;color:var(--ink);font-weight:800;margin:0 2px}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="hud"><div>スコア <b id="score">0</b></div><div>のこり <b id="time">60</b> 秒</div></div>
-<div id="panel">
+<a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
+<div id="hud"><div>星座の点 <b id="score">0</b></div><div>のこり <b id="time">60</b> 秒</div></div>
+<div id="panel" class="bk-panel"><div class="bk-card">
+  <p class="chap">第 一 頁</p>
   <h1>星つなぎ</h1>
-  <p>同じ色の星を、指やマウスでなぞってつなごう。<br>3つ以上つなぐと星座になって光る。<br>長くつなぐほど、点が大きくふえる。</p>
-  <p>金色の星はどの色ともつながる。<br>白い流れ星をつなぐと、時間が<b>5秒</b>のびる。</p>
+  <span class="orn-slot"></span>
+  <p>頁の窓のむこうは、星の海。<br>同じ色の星を、指でなぞってつなごう。<br>3つ以上で星座になって光る。長いほど点が大きい。</p>
+  <p>金の星はどの色ともつながる。<br>白い流れ星をつなぐと、時間が<b>5秒</b>のびる。</p>
   <p id="result" class="big hide"></p>
-  <button id="start">はじめる</button>
-</div>
-<a href="../index.html" style="position:fixed;left:10px;bottom:10px;color:#cde;font-size:13px;text-decoration:none;background:rgba(0,0,0,.35);padding:6px 12px;border-radius:999px">ゲーム集へ</a>
+  <button id="start" class="bk-btn">はじめる</button>
+</div></div>
 <script>
 (()=>{
 const cv=document.getElementById('c'),cx=cv.getContext('2d');
@@ -130,15 +126,25 @@ function drawStar(s,t,sel){
     cx.fillStyle=tg;cx.beginPath();cx.moveTo(s.x-r*.35,s.y+r*.5);cx.lineTo(s.x+r*.35,s.y+r*.5);cx.lineTo(s.x,s.y+r*2.6);cx.closePath();cx.fill()}
 }
 
+let neb=null;
+function nebula(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');
+  const bg=g.createLinearGradient(0,0,w,h);bg.addColorStop(0,'#070618');bg.addColorStop(.5,'#120f38');bg.addColorStop(1,'#1c1236');g.fillStyle=bg;g.fillRect(0,0,w,h);
+  const blobs=[[.2,.25,'rgba(120,80,220,.32)'],[.75,.35,'rgba(220,90,160,.22)'],[.55,.75,'rgba(70,140,230,.28)'],[.15,.8,'rgba(80,200,200,.14)'],[.85,.85,'rgba(150,90,230,.2)']];
+  for(const [x,y,col] of blobs){const r=Math.max(w,h)*.45,rg=g.createRadialGradient(x*w,y*h,0,x*w,y*h,r);rg.addColorStop(0,col);rg.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=rg;g.fillRect(0,0,w,h)}
+  // milky way band
+  g.save();g.translate(w/2,h/2);g.rotate(-.5);const mw=g.createLinearGradient(0,-h*.18,0,h*.18);mw.addColorStop(0,'rgba(255,240,220,0)');mw.addColorStop(.5,'rgba(255,240,220,.1)');mw.addColorStop(1,'rgba(255,240,220,0)');
+  g.fillStyle=mw;g.fillRect(-w*1.2,-h*.18,w*2.4,h*.36);g.restore();
+  for(let i=0;i<500;i++){const a=Math.random();g.fillStyle=`rgba(255,250,235,${a*.5})`;g.fillRect(Math.random()*w,Math.random()*h,a*1.3,a*1.3)}
+  return{c,w,h}}
 function frame(now){
   const dt=Math.min(.05,(now-(last||now))/1000);last=now;const t=now/1000;
-  // bg
-  const bg=cx.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#05071a');bg.addColorStop(.6,'#0f1640');bg.addColorStop(1,'#241a4a');
-  cx.fillStyle=bg;cx.fillRect(0,0,W,H);
+  // the page, with a window cut into it that looks into space
+  const win={x:12,y:58,w:W-24,h:H-70,r:16};
+  Book.windowBegin(cx,W,H,win);
+  if(!neb||neb.w!==W||neb.h!==H)neb=nebula(W,H);
+  cx.drawImage(neb.c,0,0,W,H);
   cx.save();if(shake>0){cx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);shake*=.88;if(shake<.3)shake=0}
-  for(const b of bgStars){cx.fillStyle=`rgba(220,230,255,${.35+.35*Math.sin(t*1.5+b.t)})`;cx.fillRect(b.x*W,b.y*H,b.r,b.r)}
-  // hills silhouette
-  cx.fillStyle='#090b22';cx.beginPath();cx.moveTo(0,H);for(let x=0;x<=W;x+=20)cx.lineTo(x,H-40-Math.sin(x/140)*18-Math.sin(x/53)*8);cx.lineTo(W,H);cx.fill();
+  for(const b of bgStars){cx.fillStyle=`rgba(230,235,255,${.35+.35*Math.sin(t*1.5+b.t)})`;cx.fillRect(b.x*W,b.y*H,b.r,b.r)}
 
   if(playing){timeLeft-=dt;if(timeLeft<=0){timeLeft=0;end()}}
   // stars update
@@ -169,9 +175,10 @@ function frame(now){
     cx.fillText(f.s,f.x,f.y-f.t*50);cx.globalAlpha=1}
   floats=floats.filter(f=>f.t<1.1);
   cx.restore();
+  Book.windowEnd(cx,win);
 
   $('score').textContent=score;$('time').textContent=Math.ceil(timeLeft);
-  $('time').style.color=timeLeft<10&&playing?'#f99':'#fff';
+  $('time').style.color=timeLeft<10&&playing?'#b8322a':'';
   requestAnimationFrame(frame);
 }
 for(let i=0;i<target();i++)spawn(Math.random()*H);
