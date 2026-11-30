@@ -53,7 +53,8 @@
     toc:{no:'シュテルネンリングの本棚から',title:'頁あそび',sub:'ひらいた頁のなかで遊ぶ、ちいさな遊びの本',art:'book'},
     hoshi:{no:'第一頁',title:'星つなぎ',sub:'頁の窓にひろがる星空',art:'stars'},
     kumo:{no:'第二頁',title:'雲わたり',sub:'飛び出す絵本の夕空',art:'clouds'},
-    hotaru:{no:'第三頁',title:'ほたる舟',sub:'頁の池にうかぶ紙の舟',art:'boats'}
+    hotaru:{no:'第三頁',title:'ほたる舟',sub:'頁の池にうかぶ紙の舟',art:'boats'},
+    kami:{no:'第四頁',title:'紙の行進',sub:'墨のけものから頁をまもる',art:'march'}
   };
   function drawArt(g,kind,cx0,cy0,r){
     let sd=11;const rnd=()=>((sd=(sd*16807)%2147483647)/2147483647);
@@ -71,6 +72,11 @@
       const boat=(x,y,l,col)=>{g.fillStyle=col;g.beginPath();g.moveTo(x,y-r*.09);g.lineTo(x+l-r*.12,y-r*.09);g.lineTo(x+l,y);g.lineTo(x+l-r*.12,y+r*.09);g.lineTo(x,y+r*.09);g.fill()};
       boat(cx0-r*.6,cy0-r*.32,r*.7,'#e8574f');boat(cx0-r*.25,cy0+r*.03,r*.85,'#f2d43f');boat(cx0-r*.7,cy0+r*.4,r*.6,'#58c46a');
       for(let i=0;i<12;i++){g.fillStyle=`rgba(255,235,140,${.4+rnd()*.5})`;g.beginPath();g.arc(cx0-r+rnd()*2*r,cy0-r+rnd()*2*r,r*.025,0,6.28);g.fill()}}
+    else if(kind==='march'){const bg=g.createLinearGradient(0,cy0-r,0,cy0+r);bg.addColorStop(0,'#3a4f86');bg.addColorStop(1,'#16224a');g.fillStyle=bg;g.fillRect(cx0-r,cy0-r,2*r,2*r);
+      g.fillStyle='#efe3c6';g.beginPath();g.moveTo(cx0-r*.12,cy0-r);g.lineTo(cx0+r*.12,cy0-r);g.lineTo(cx0+r*.75,cy0+r);g.lineTo(cx0-r*.75,cy0+r);g.fill();
+      g.strokeStyle='rgba(90,130,200,.5)';g.lineWidth=1;for(let i=1;i<8;i++){const y=cy0-r+2*r*(i/8)**1.6,hw=r*.12+(r*.63)*((y-cy0+r)/(2*r));g.beginPath();g.moveTo(cx0-hw,y);g.lineTo(cx0+hw,y);g.stroke()}
+      g.fillStyle='#1f1a30';g.beginPath();g.ellipse(cx0,cy0-r*.35,r*.16,r*.2,0,0,6.28);g.fill();g.fillStyle='#fff8ea';g.beginPath();g.arc(cx0-r*.06,cy0-r*.36,r*.04,0,6.28);g.arc(cx0+r*.06,cy0-r*.36,r*.04,0,6.28);g.fill();
+      for(let i=0;i<11;i++){const a=i*2.4,q=r*.06*Math.sqrt(i+.5);const x=cx0+Math.cos(a)*q*1.6,y=cy0+r*.55+Math.sin(a)*q;g.fillStyle='#3d78c0';g.beginPath();g.moveTo(x,y-r*.07);g.lineTo(x+r*.045,y+r*.06);g.lineTo(x-r*.045,y+r*.06);g.fill();g.fillStyle='#2f5d9a';g.beginPath();g.arc(x,y-r*.07,r*.03,0,6.28);g.fill()}}
     else{g.fillStyle='#4a2418';g.fillRect(cx0-r,cy0-r,2*r,2*r);g.fillStyle='#f3e7cc';g.beginPath();g.moveTo(cx0,cy0-r*.15);g.quadraticCurveTo(cx0-r*.35,cy0-r*.33,cx0-r*.7,cy0-r*.2);g.lineTo(cx0-r*.7,cy0+r*.4);g.quadraticCurveTo(cx0-r*.35,cy0+r*.27,cx0,cy0+r*.45);
       g.quadraticCurveTo(cx0+r*.35,cy0+r*.27,cx0+r*.7,cy0+r*.4);g.lineTo(cx0+r*.7,cy0-r*.2);g.quadraticCurveTo(cx0+r*.35,cy0-r*.33,cx0,cy0-r*.15);g.fill();
       g.strokeStyle='#c9a24a';g.lineWidth=r*.02;g.beginPath();g.moveTo(cx0,cy0-r*.15);g.lineTo(cx0,cy0+r*.45);g.stroke();
