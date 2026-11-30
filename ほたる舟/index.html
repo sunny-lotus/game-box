@@ -7,7 +7,7 @@
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#0d2a33;touch-action:none;
     font-family:"Hiragino Maru Gothic ProN","Yu Gothic UI","Meiryo",sans-serif;user-select:none;-webkit-user-select:none;color:#fff}
-  canvas{display:block;width:100vw;height:100vh}
+  canvas{display:block;position:fixed;left:0;top:0}
   #panel{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:16px;
     background:rgba(6,20,28,.78)}
   #panel h1{margin:0;font-size:44px;letter-spacing:.2em;text-shadow:0 0 16px #ffd36a}
@@ -44,7 +44,7 @@ const COL=['#e8574f','#f2a33a','#f2d43f','#58c46a','#3fa7e8','#a16be0'];
 const COLD=['#a83a35','#b8761f','#b89a1c','#3a8c49','#2876ad','#6e44a8'];
 const COLS=8,ROWS=10,SLOTS=5;
 let W,H,DPR,cs,bx,by,qTop,qH,dockY,slotW;
-function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cx.setTransform(DPR,0,0,DPR,0,0);
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+"px";cv.style.height=H+"px";cx.setTransform(DPR,0,0,DPR,0,0);
   const topH=H*.33;qTop=10;qH=topH*.5;dockY=qTop+qH+topH*.25;
   cs=Math.floor(Math.min((W-20)/COLS,(H-topH-56)/ROWS));bx=(W-cs*COLS)/2;by=topH+12+((H-topH-56)-cs*ROWS)/2;
   slotW=Math.min(W/(SLOTS+1),90);
@@ -115,7 +115,7 @@ function tap(x,y){
   ripples.push({x:b.px,y:b.py,t:0});
   tone(440+b.len*80,.18,'triangle',.07,0,1.5);
 }
-cv.addEventListener('pointerdown',e=>tap(e.clientX,e.clientY));
+cv.addEventListener('pointerdown',e=>{const r=cv.getBoundingClientRect();tap(e.clientX-r.left,e.clientY-r.top)});
 
 function startLevel(){gen(level);flyers=[];state='play';$('panel').classList.add('hide');tone(660,.15);tone(990,.2,'sine',.06,.08)}
 $('start').onclick=()=>{if(state==='win'){level++;try{localStorage.setItem('hotarubune-level',level)}catch(e){}}startLevel()};
