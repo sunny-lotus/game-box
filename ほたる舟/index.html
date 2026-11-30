@@ -97,8 +97,14 @@ function freeSlot(){const used=new Set(boats.filter(b=>b.slot>=0&&b.state!=='gon
 function toast(s){const el=$('toast');el.textContent=s;el.style.opacity=1;clearTimeout(toast.t);toast.t=setTimeout(()=>el.style.opacity=0,900)}
 function tap(x,y){
   if(state!=='play')return;
-  const gx=Math.floor((x-bx)/cs),gy=Math.floor((y-by)/cs);if(gx<0||gy<0||gx>=COLS||gy>=ROWS)return;
-  const g=occ(),b=g[gy][gx];if(!b)return;
+  // a fingertip lands a little below where the eye aims, so look slightly higher,
+  // then pick the boat whose drawn body is closest to that point
+  const ty=y-cs*.18;let b=null,bd=cs*.45;
+  for(const o of boats){if(o.state!=='board')continue;
+    const hw=(o.dir%2===0?o.Wd:o.L)/2,hh=(o.dir%2===0?o.L:o.Wd)/2;
+    const dx=Math.max(0,Math.abs(x-o.px)-hw),dy=Math.max(0,Math.abs(ty-o.py)-hh),d=Math.hypot(dx,dy)-(dx===0&&dy===0?1e3-Math.hypot(x-o.px,ty-o.py):0);
+    if(d<bd){bd=d;b=o}}
+  if(!b)return;const g=occ();
   const blocker=pathOf(b).find(([px,py])=>g[py][px]);
   if(blocker){b.shake=.35;const o=g[blocker[1]][blocker[0]];o.shake=.2;tone(180,.12,'square',.04);return}
   const s=freeSlot();if(s<0){b.shake=.35;toast('のりばがいっぱい');tone(180,.12,'square',.04);return}

@@ -75,21 +75,30 @@ function end(){
 }
 $('start').onclick=start;
 
-function hit(x,y){let b=null,bd=(R*1.25)**2;for(const s of stars){if(!s.alive)continue;const d=(s.x-x)**2+(s.y-y)**2;if(d<bd){bd=d;b=s}}return b}
+function hit(x,y,ok){let b=null,bd=(R*1.5)**2;for(const s of stars){if(!s.alive||(ok&&!ok(s)))continue;const d=(s.x-x)**2+(s.y-y)**2;if(d<bd){bd=d;b=s}}return b}
 function chainColor(){for(const s of chain)if(s.k>=0)return s.k;return null}
 function canAdd(s){
   if(chain.includes(s))return false;
   if(!chain.length)return true;
-  const l=chain[chain.length-1];if(Math.hypot(l.x-s.x,l.y-s.y)>R*4.2)return false;
+  const l=chain[chain.length-1];if(Math.hypot(l.x-s.x,l.y-s.y)>R*6)return false;
   if(s.k===GOLD||s.k===COMET)return true;
   const c=chainColor();return c===null||c===s.k;
 }
-function down(e){if(!playing)return;const p=pt(e);pointer=p;const s=hit(p.x,p.y);if(s){chain=[s];tone(SCALE[0],.12)}}
-function move(e){if(!playing)return;const p=pt(e);pointer=p;if(!chain.length)return;const s=hit(p.x,p.y);
-  if(!s)return;
-  if(chain.length>1&&s===chain[chain.length-2]){chain.pop();tone(SCALE[Math.min(chain.length-1,10)],.08,'sine',.06);return}
-  if(canAdd(s)){chain.push(s);tone(SCALE[Math.min(chain.length-1,10)],.14)}}
-function up(){if(!playing){chain=[];return}pointer=null;
+let pressed=false,lastP=null;
+// look at one point: start a chain, step back, or add the best matching star there
+function touchAt(x,y){
+  if(!chain.length){const s=hit(x,y);if(s){chain=[s];tone(SCALE[0],.12)}return}
+  const back=chain.length>1?chain[chain.length-2]:null;
+  const s=hit(x,y,o=>o===back||canAdd(o));if(!s)return;
+  if(s===back){chain.pop();tone(SCALE[Math.min(chain.length-1,10)],.08,'sine',.06);return}
+  chain.push(s);tone(SCALE[Math.min(chain.length-1,10)],.14);
+}
+function down(e){if(!playing)return;pressed=true;const p=pt(e);pointer=p;lastP=p;touchAt(p.x,p.y)}
+// a quick swipe skips over stars between two move events, so check every point along the way
+function move(e){if(!playing||!pressed)return;const p=pt(e);pointer=p;const a=lastP||p;lastP=p;
+  const d=Math.hypot(p.x-a.x,p.y-a.y),n=Math.max(1,Math.ceil(d/(R*.4)));
+  for(let i=1;i<=n;i++)touchAt(a.x+(p.x-a.x)*i/n,a.y+(p.y-a.y)*i/n)}
+function up(){pressed=false;lastP=null;if(!playing){chain=[];return}pointer=null;
   if(chain.length>=3){
     const n=chain.length,pts=n*n*10;score+=pts;
     let comets=chain.filter(s=>s.k===COMET).length;if(comets){timeLeft+=5*comets;floats.push({x:chain[0].x,y:chain[0].y-30,t:0,s:`+${5*comets}秒`,c:'#fff'})}
@@ -99,7 +108,7 @@ function up(){if(!playing){chain=[];return}pointer=null;
     if(n>=6)shake=8;
     for(let i=0;i<Math.min(n,6);i++)tone(SCALE[Math.min(i+4,10)],.4,'triangle',.08,i*.05);
     lines.push({pts:chain.map(s=>({x:s.x,y:s.y})),t:0,hue});
-  }else if(chain.length)tone(220,.15,'sine',.05);
+  }else if(chain.length){tone(220,.15,'sine',.05);if(chain.length===2){const l=chain[1];floats.push({x:l.x,y:l.y-R*1.4,t:0,s:'3つ以上で星座',c:'#cfe0ff'})}}
   chain=[];}
 const lines=[];
 function pt(e){const t=e.touches?e.touches[0]||e.changedTouches[0]:e;return{x:t.clientX,y:t.clientY}}
