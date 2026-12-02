@@ -54,7 +54,8 @@
     hoshi:{no:'第一頁',title:'星つなぎ',sub:'頁の窓にひろがる星空',art:'stars'},
     kumo:{no:'第二頁',title:'雲わたり',sub:'飛び出す絵本の夕空',art:'clouds'},
     hotaru:{no:'第三頁',title:'ほたる舟',sub:'頁の池にうかぶ紙の舟',art:'boats'},
-    kami:{no:'第四頁',title:'紙の行進',sub:'墨のけものから頁をまもる',art:'march'}
+    kami:{no:'第四頁',title:'紙の行進',sub:'墨のけものから頁をまもる',art:'march'},
+    hon:{no:'第五頁',title:'本つみ',sub:'書庫の灯りの下で、本をつむ',art:'books'}
   };
   function drawArt(g,kind,cx0,cy0,r){
     let sd=11;const rnd=()=>((sd=(sd*16807)%2147483647)/2147483647);
@@ -72,6 +73,11 @@
       const boat=(x,y,l,col)=>{g.fillStyle=col;g.beginPath();g.moveTo(x,y-r*.09);g.lineTo(x+l-r*.12,y-r*.09);g.lineTo(x+l,y);g.lineTo(x+l-r*.12,y+r*.09);g.lineTo(x,y+r*.09);g.fill()};
       boat(cx0-r*.6,cy0-r*.32,r*.7,'#e8574f');boat(cx0-r*.25,cy0+r*.03,r*.85,'#f2d43f');boat(cx0-r*.7,cy0+r*.4,r*.6,'#58c46a');
       for(let i=0;i<12;i++){g.fillStyle=`rgba(255,235,140,${.4+rnd()*.5})`;g.beginPath();g.arc(cx0-r+rnd()*2*r,cy0-r+rnd()*2*r,r*.025,0,6.28);g.fill()}}
+    else if(kind==='books'){const bg=g.createLinearGradient(0,cy0-r,0,cy0+r);bg.addColorStop(0,'#2b1c2e');bg.addColorStop(1,'#7a5040');g.fillStyle=bg;g.fillRect(cx0-r,cy0-r,2*r,2*r);
+      const lg=g.createRadialGradient(cx0,cy0-r,0,cx0,cy0-r,r*1.6);lg.addColorStop(0,'rgba(255,214,140,.45)');lg.addColorStop(1,'rgba(255,214,140,0)');g.fillStyle=lg;g.fillRect(cx0-r,cy0-r,2*r,2*r);
+      g.fillStyle='#6a3e22';g.fillRect(cx0-r,cy0+r*.62,2*r,r);
+      const cols=['#8e2f2a','#2f5d9a','#4c6b4a','#b0843a','#6b3f7a','#b0643a'];const bh=r*.15;
+      for(let i=0;i<6;i++){const w=r*(1-.08*i)*(1-.05*(i%2)),x=cx0-w/2+(i%2?1:-1)*r*.04,y=cy0+r*.62-(i+1)*bh;g.fillStyle=cols[i];g.fillRect(x,y,w,bh-1);g.fillStyle='#d9b45a';g.fillRect(x+r*.06,y+1,r*.03,bh-3);g.fillRect(x+w-r*.09,y+1,r*.03,bh-3);g.fillStyle='#f3e7cc';g.fillRect(cx0-r*.12,y+bh*.32,r*.24,bh*.36)}}
     else if(kind==='march'){const bg=g.createLinearGradient(0,cy0-r,0,cy0+r);bg.addColorStop(0,'#3a4f86');bg.addColorStop(1,'#16224a');g.fillStyle=bg;g.fillRect(cx0-r,cy0-r,2*r,2*r);
       g.fillStyle='#efe3c6';g.beginPath();g.moveTo(cx0-r*.12,cy0-r);g.lineTo(cx0+r*.12,cy0-r);g.lineTo(cx0+r*.75,cy0+r);g.lineTo(cx0-r*.75,cy0+r);g.fill();
       g.strokeStyle='rgba(90,130,200,.5)';g.lineWidth=1;for(let i=1;i<8;i++){const y=cy0-r+2*r*(i/8)**1.6,hw=r*.12+(r*.63)*((y-cy0+r)/(2*r));g.beginPath();g.moveTo(cx0-hw,y);g.lineTo(cx0+hw,y);g.stroke()}
