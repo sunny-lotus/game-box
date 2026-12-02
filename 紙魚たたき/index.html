@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>紙魚たたき</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../common/book.css">
+<script src="../common/book.js"></script>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  canvas{display:block;position:fixed;left:0;top:0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
+<div id="panel" class="bk-panel"><div class="bk-card">
+  <p class="chap">第 十 六 頁</p>
+  <h1>紙魚たたき</h1>
+  <span class="orn-slot"></span>
+  <p id="rules">本を食べる虫、<b>紙魚（しみ）</b>が頁の穴から顔を出す。<br>出てきたら<b>タップ</b>でおいかえそう。<br>金色の<b>ふみの精</b>はたたかないで。<br>45びょう、頁をまもりきれたら勝ち。</p>
+  <p id="result" class="big hide"></p>
+  <button id="start" class="bk-btn">はじめる</button>
+</div></div>
+<script>
+(()=>{
+const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
+const MUTE=/[?&]mute=1/.test(location.search);
+const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
+const TIME=45,LIFE=5;
+let W,H,DPR,win,holes=[],HR;
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
+  win={x:16,y:16,w:W-32,h:H-32,r:16};const gw=Math.min(win.w-30,420),gh=Math.min(win.h-190,gw*1.6);HR=Math.min(gw/3,gh/3)*.42;
+  const old=holes;holes=[];for(let r=0;r<3;r++)for(let c=0;c<3;c++){const o=old[r*3+c]||{who:null,up:0,t:0,state:'idle',bite:0};o.x=W/2+(c-1)*gw/3;o.y=win.y+110+Math.max(0,(win.h-130-gh)/2)+gh/6+r*gh/3;holes.push(o)}}
+addEventListener('resize',resize);resize();
+let ac=null;
+function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+let best=0;try{best=+localStorage.getItem('shimi-best')||0}catch(e){}
+let mode='title',score=0,life=LIFE,left=TIME,spawnT=0,t=0,last=0,endT=0,combo=0,pops=[],stars=[],won=false;
+// a hole's creature rises (up 0→1), waits, then hides; a 紙魚 that hides untouched takes a bite of the page
+function spawn(){const free=holes.filter(h=>h.state==='idle');if(!free.length)return;const h=free[Math.floor(Math.random()*free.length)];
+  const prog=1-left/TIME;h.who=Math.random()<.16+prog*.08?'sei':'shimi';h.state='rise';h.up=0;h.stay=Math.max(.55,1.25-prog*.7)+(h.who==='sei'?.3:0);h.hit=0}
+function reset(){score=0;life=LIFE;left=TIME;spawnT=.5;combo=0;pops=[];stars=[];won=false;endT=0;holes.forEach(h=>{h.state='idle';h.up=0;h.bite=0;h.who=null})}
+function whack(i){if(mode!=='run')return false;const h=holes[i];if(!h||h.up<.35||(h.state!=='rise'&&h.state!=='wait'))return false;
+  h.state='hit';h.hit=0;
+  if(h.who==='shimi'){combo++;const add=1+(combo>=5?1:0);score+=add;pops.push({x:h.x,y:h.y-HR*1.2,txt:combo>=5?`+${add} れんぞく${combo}`:'+1',t:0,c:'#fff3d0'});tone(520+Math.min(10,combo)*30,.08,'square',.05);tone(260,.1,'sine',.07)}
+  else{combo=0;life--;pops.push({x:h.x,y:h.y-HR*1.2,txt:'いたっ',t:0,c:'#ffb0a0'});tone(300,.25,'triangle',.07,0,.6);for(let k=0;k<8;k++){const a=k/8*6.28;stars.push({x:h.x,y:h.y-HR*.6,vx:Math.cos(a)*120,vy:Math.sin(a)*120,t:0})}if(life<=0)lose()}
+  return true}
+function lose(){mode='lose';endT=0;tone(260,.6,'sine',.08,0,.5)}
+cv.addEventListener('pointerdown',e=>{let bi=-1,bd=1e9;holes.forEach((h,i)=>{const d=Math.hypot(e.clientX-h.x,e.clientY-(h.y-HR*.5));if(d<bd){bd=d;bi=i}});if(bd<HR*1.5)whack(bi)});
+addEventListener('keydown',e=>{const m='Numpad7 Numpad8 Numpad9 Numpad4 Numpad5 Numpad6 Numpad1 Numpad2 Numpad3'.split(' ').indexOf(e.code);if(m>=0)whack(m)});
+function start(){reset();mode='run';$('panel').classList.add('hide');tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
+$('start').onclick=start;
+function showEnd(){const nb=won&&score>best;if(nb){best=score;try{localStorage.setItem('shimi-best',best)}catch(e){}}
+  $('rules').classList.add('hide');$('result').innerHTML=won?`頁をまもりきった！<br><span style="font-size:15px">${score} ぴき おいかえした　${nb?'新記録！':'さいこう '+best+' ぴき'}</span>`:`頁を食べられてしまった…<br><span style="font-size:15px">${score} ぴき おいかえした</span>`;
+  $('result').classList.remove('hide');$('start').textContent='もう一度';$('panel').classList.remove('hide');mode='title'}
+function update(dt){for(const p of pops)p.t+=dt;pops=pops.filter(p=>p.t<.8);for(const s of stars){s.t+=dt;s.x+=s.vx*dt;s.y+=s.vy*dt}stars=stars.filter(s=>s.t<.5);
+  if(mode==='run'){left-=dt;if(left<=0){left=0;won=true;mode='win';endT=0;tone(523,.15,'triangle',.08);tone(659,.15,'triangle',.08,.12);tone(784,.15,'triangle',.08,.24);tone(1046,.4,'triangle',.08,.36)}
+    spawnT-=dt;if(spawnT<=0){spawn();const prog=1-left/TIME;spawnT=Math.max(.32,.85-prog*.5)*(.7+Math.random()*.6)}}
+  for(const h of holes){
+    if(h.state==='rise'){h.up=Math.min(1,h.up+dt*7);if(h.up>=1)h.state='wait'}
+    else if(h.state==='wait'){h.stay-=dt;if(h.stay<=0)h.state='hide'}
+    else if(h.state==='hide'){h.up-=dt*6;if(h.up<=0){h.up=0;h.state='idle';
+      if(h.who==='shimi'&&mode==='run'){life--;combo=0;h.bite=Math.min(4,h.bite+1);pops.push({x:h.x,y:h.y-HR,txt:'かじられた',t:0,c:'#ffb0a0'});tone(200,.15,'sawtooth',.04);if(life<=0)lose()}}}
+    else if(h.state==='hit'){h.hit+=dt;h.up=Math.max(0,1-h.hit*5);if(h.hit>.3){h.state='idle';h.up=0}}}
+  if(mode==='lose'||mode==='win'){endT+=dt;if(endT>1.2)showEnd()}}
+// ---------- drawing ----------
+function drawShimi(x,y,s,hit){cx.save();cx.translate(x,y);if(hit)cx.scale(1.15,.75);
+  // silver body made of paper scales
+  Book.cutout(cx,p=>{p.beginPath();p.moveTo(0,-s*1.05);p.quadraticCurveTo(s*.62,-s*.9,s*.55,0);p.lineTo(s*.5,s*.5);p.lineTo(-s*.5,s*.5);p.lineTo(-s*.55,0);p.quadraticCurveTo(-s*.62,-s*.9,0,-s*1.05);p.closePath()},'#a9b2c0',{shadow:3,grain:.4,edge:'rgba(255,255,255,.7)',edgeW:1.2});
+  cx.strokeStyle='rgba(80,90,110,.45)';cx.lineWidth=1.2;for(let k=0;k<3;k++){cx.beginPath();cx.moveTo(-s*.5,-s*.2+k*s*.22);cx.quadraticCurveTo(0,-s*.1+k*s*.22,s*.5,-s*.2+k*s*.22);cx.stroke()}
+  cx.strokeStyle='#5a6070';cx.lineWidth=1.5;cx.beginPath();cx.moveTo(-s*.15,-s*.98);cx.quadraticCurveTo(-s*.5,-s*1.6,-s*.8,-s*1.5);cx.moveTo(s*.15,-s*.98);cx.quadraticCurveTo(s*.5,-s*1.6,s*.8,-s*1.5);cx.stroke();
+  if(hit){cx.strokeStyle='#3a3040';cx.lineWidth=2;for(const e of[-1,1]){cx.beginPath();cx.moveTo(e*s*.24-s*.08,-s*.62);cx.lineTo(e*s*.24+s*.08,-s*.5);cx.moveTo(e*s*.24+s*.08,-s*.62);cx.lineTo(e*s*.24-s*.08,-s*.5);cx.stroke()}}
+  else{cx.fillStyle='#2a2430';cx.beginPath();cx.arc(-s*.22,-s*.55,s*.08,0,6.28);cx.arc(s*.22,-s*.55,s*.08,0,6.28);cx.fill()}
+  cx.restore()}
+function drawSei(x,y,s,hit){cx.save();cx.translate(x,y);const g=cx.createRadialGradient(0,-s*.4,0,0,-s*.4,s*1.6);g.addColorStop(0,'rgba(255,230,140,.55)');g.addColorStop(1,'rgba(255,230,140,0)');cx.fillStyle=g;cx.beginPath();cx.arc(0,-s*.4,s*1.6,0,6.28);cx.fill();
+  Book.cutout(cx,p=>{p.beginPath();p.moveTo(0,-s*1.1);p.quadraticCurveTo(s*.75,-s*.6,s*.55,s*.5);p.lineTo(-s*.55,s*.5);p.quadraticCurveTo(-s*.75,-s*.6,0,-s*1.1);p.closePath()},hit?'#d0a060':'#f2c84a',{shadow:3,grain:.35,edge:'rgba(255,255,255,.85)',edgeW:1.5});
+  // a tiny open book held up in front
+  cx.fillStyle='#fff6e0';cx.beginPath();cx.moveTo(0,-s*.05);cx.lineTo(-s*.42,-s*.18);cx.lineTo(-s*.42,s*.22);cx.lineTo(0,s*.32);cx.lineTo(s*.42,s*.22);cx.lineTo(s*.42,-s*.18);cx.closePath();cx.fill();cx.strokeStyle='#c9a24a';cx.lineWidth=1;cx.stroke();
+  cx.fillStyle='#5a3a22';cx.beginPath();cx.arc(-s*.2,-s*.5,s*.07,0,6.28);cx.arc(s*.2,-s*.5,s*.07,0,6.28);cx.fill();cx.restore()}
+function draw(){Book.windowBegin(cx,W,H,win);
+  cx.fillStyle='#efe2c4';cx.fillRect(win.x,win.y,win.w,win.h);cx.save();cx.globalAlpha=.55;cx.globalCompositeOperation='multiply';cx.fillStyle=Book.paperPattern(cx);cx.fillRect(win.x,win.y,win.w,win.h);cx.restore();
+  // faint printed lines of text on the page
+  cx.fillStyle="rgba(90,70,50,.08)";for(let y=win.y+118;y<win.y+win.h-20;y+=22)for(let x=win.x+24;x<win.x+win.w-24;x+=13)if(Math.sin(x*.7+y*.3)>-.5)cx.fillRect(x,y,9,3);
+  for(const h of holes){const r=HR;
+    // the torn hole, a little bigger for every bite taken
+    const br=r*(1+h.bite*.12);cx.save();cx.beginPath();for(let k=0;k<18;k++){const a=k/18*6.28,q=br*(1+.08*Math.sin(k*3.3+h.x)+(k%3?0:.05*h.bite));cx.lineTo(h.x+Math.cos(a)*q,h.y+Math.sin(a)*q*.55)}cx.closePath();
+    cx.fillStyle='#2a1a12';cx.fill();cx.strokeStyle='rgba(120,90,50,.6)';cx.lineWidth=2;cx.stroke();cx.clip();
+    // creature, clipped above the hole's lower lip
+    cx.restore();
+    if(h.up>0){cx.save();cx.beginPath();cx.rect(h.x-r*2,h.y-r*3,r*4,r*3);cx.ellipse(h.x,h.y,br,br*.55,0,0,Math.PI);cx.clip();
+      const y=h.y+r*.5-h.up*r*1.05;(h.who==='sei'?drawSei:drawShimi)(h.x,y,r*.8,h.state==='hit');cx.restore()}
+    // lip in front
+    cx.strokeStyle='rgba(239,226,196,.9)';cx.lineWidth=3;cx.beginPath();cx.ellipse(h.x,h.y,br,br*.55,0,.15,Math.PI-.15);cx.stroke()}
+  for(const s of stars){cx.fillStyle=`rgba(255,220,120,${1-s.t/.5})`;cx.beginPath();cx.arc(s.x,s.y,3,0,6.28);cx.fill()}
+  for(const p of pops){cx.globalAlpha=1-p.t/.8;cx.fillStyle=p.c;cx.strokeStyle='rgba(60,30,10,.7)';cx.lineWidth=3;cx.font=`800 18px ${MINCHO}`;cx.textAlign='center';cx.strokeText(p.txt,p.x,p.y-p.t*30);cx.fillText(p.txt,p.x,p.y-p.t*30);cx.globalAlpha=1}
+  Book.windowEnd(cx,win);
+  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 28px ${MINCHO}`;cx.fillStyle='#3a2a1c';cx.fillText(score,W/2,win.y+36);
+  // time as a burning candle bar, pages left as little paper leaves
+  const bw=Math.min(240,win.w*.6),bx=W/2-bw/2,by=win.y+62;cx.fillStyle='rgba(60,40,20,.2)';Book.rr(cx,bx,by,bw,8,4);cx.fill();cx.fillStyle='#c9a24a';Book.rr(cx,bx,by,bw*left/TIME,8,4);cx.fill();
+  for(let i=0;i<LIFE;i++){const x=W/2-(LIFE-1)*13+i*26,y=win.y+90;cx.fillStyle=i<life?'#fff8e6':'rgba(120,90,60,.25)';cx.strokeStyle='#8a6a40';cx.lineWidth=1;cx.beginPath();cx.moveTo(x-8,y-6);cx.lineTo(x+6,y-6);cx.lineTo(x+8,y-3);cx.lineTo(x+8,y+7);cx.lineTo(x-8,y+7);cx.closePath();cx.fill();cx.stroke()}}
+function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+window.__game={start,whack,step:update,get holes(){return holes},get mode(){return mode},get score(){return score},get life(){return life},get left(){return left}};
+})();
+</script>
+</body>
+</html>
