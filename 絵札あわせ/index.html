@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>絵札あわせ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../common/book.css">
+<script src="../common/book.js"></script>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  canvas{display:block;position:fixed;left:0;top:0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
+<div id="panel" class="bk-panel"><div class="bk-card">
+  <p class="chap">第 十 七 頁</p>
+  <h1>絵札あわせ</h1>
+  <span class="orn-slot"></span>
+  <p id="rules">伏せた絵札を2まいずつ<b>めくって</b>、おなじ絵をそろえよう。<br>まちがえるたびに、ろうそくが1本きえる。<br>ぜんぶきえる前に、そろえきったら勝ち。</p>
+  <p id="result" class="big hide"></p>
+  <button id="start" class="bk-btn">はじめる</button>
+</div></div>
+<script>
+(()=>{
+const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
+const MUTE=/[?&]mute=1/.test(location.search);
+const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
+const MOTIFS=[['star','星','#d8a93a'],['moon','月','#c9a24a'],['key','鍵','#8a6a24'],['lamp','灯','#e07a3a'],['quill','筆','#5a6a8a'],['bell','鈴','#d8a93a'],
+  ['flower','花','#d86a8a'],['bird','鳥','#4a80b8'],['ship','舟','#8e2f2a'],['leaf','葉','#4c7a48'],['crown','冠','#c9a24a'],['heart','心','#c84a4a']];
+let W,H,DPR,win,cols,rows,cw,ch,gx,gy;
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
+  win={x:16,y:16,w:W-32,h:H-32,r:16};layout()}
+function layout(){if(!cols)return;const gap=8,aw=win.w-28,ah=win.h-150;cw=Math.min((aw-gap*(cols-1))/cols,((ah-gap*(rows-1))/rows)/1.35,90);ch=cw*1.35;
+  gx=W/2-(cols*cw+(cols-1)*gap)/2;gy=win.y+110+Math.max(0,(ah-(rows*ch+(rows-1)*gap))/2);cards.forEach((c,i)=>{c.x=gx+(i%cols)*(cw+gap);c.y=gy+Math.floor(i/cols)*(ch+gap)})}
+let ac=null;
+function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+let level=1;try{level=Math.max(1,+localStorage.getItem('efuda-level')||1)}catch(e){}
+let mode='title',cards=[],open=[],lives=0,lives0=0,waitT=0,t=0,last=0,endT=0,matched=0,sparks=[];
+const SIZES=[[3,4],[4,4],[4,5],[4,6]];
+function deal(){const[c,r]=SIZES[Math.min(SIZES.length-1,level-1)];cols=c;rows=r;const pairs=c*r/2;
+  const pool=MOTIFS.slice().sort(()=>Math.random()-.5).slice(0,pairs);let list=[];pool.forEach((m,i)=>{list.push(i,i)});list.sort(()=>Math.random()-.5);
+  cards=list.map(k=>({k,m:pool[k],up:false,done:false,flip:0,shake:0}));open=[];matched=0;lives=lives0=pairs+Math.max(3,6-level);waitT=0;sparks=[];layout()}
+function flipCard(i){if(mode!=='run'||waitT>0)return false;const c=cards[i];if(!c||c.up||c.done||open.length>=2)return false;
+  c.up=true;open.push(i);tone(700,.05,'triangle',.05);
+  if(open.length===2){const[a,b]=open.map(j=>cards[j]);
+    if(a.k===b.k){a.done=b.done=true;matched++;open=[];tone(784,.12,'triangle',.07,.1);tone(1046,.18,'triangle',.06,.18);
+      for(const cc of[a,b])for(let k=0;k<10;k++){const an=Math.random()*6.28;sparks.push({x:cc.x+cw/2,y:cc.y+ch/2,vx:Math.cos(an)*120,vy:Math.sin(an)*120,t:0})}
+      if(matched===cards.length/2){mode='win';endT=0;tone(523,.15,'triangle',.08,.3);tone(659,.15,'triangle',.08,.42);tone(784,.3,'triangle',.08,.54)}}
+    else{lives--;waitT=.85;a.shake=b.shake=.4;tone(260,.2,'triangle',.06,.15,.7);if(lives<=0){mode='lose';endT=0}}}
+  return true}
+cv.addEventListener('pointerdown',e=>{const i=cards.findIndex(c=>e.clientX>c.x&&e.clientX<c.x+cw&&e.clientY>c.y&&e.clientY<c.y+ch);if(i>=0)flipCard(i)});
+function begin(){deal();mode='peek';waitT=0;endT=0;$('panel').classList.add('hide');cards.forEach(c=>c.up=true);tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
+$('start').onclick=begin;
+function showEnd(win){$('rules').classList.add('hide');$('result').classList.remove('hide');
+  if(win){try{localStorage.setItem('efuda-level',level+1)}catch(e){}$('result').innerHTML=`${level} 頁目 そろった！<br><span style="font-size:15px">のこりのろうそく ${lives} 本</span>`;level++;$('start').textContent=`つぎへ（${level}頁目）`}
+  else{$('result').innerHTML=`ろうそくがきえてしまった…<br><span style="font-size:15px">${matched} 組そろえた</span>`;$('start').textContent='もう一度'}
+  $('panel').classList.remove('hide');mode='title'}
+function update(dt){for(const c of cards){c.flip+=((c.up||c.done?1:0)-c.flip)*Math.min(1,dt*14);c.shake=Math.max(0,c.shake-dt)}
+  for(const s of sparks){s.t+=dt;s.x+=s.vx*dt;s.y+=s.vy*dt}sparks=sparks.filter(s=>s.t<.6);
+  // a short look at all cards before they turn face down
+  if(mode==='peek'){endT+=dt;if(endT>Math.max(1,2.4-level*.3)){cards.forEach(c=>c.up=false);mode='run';endT=0}}
+  if(waitT>0&&mode==='run'){waitT-=dt;if(waitT<=0){open.forEach(j=>cards[j].up=false);open=[]}}
+  if(mode==='win'||mode==='lose'){endT+=dt;if(endT>1.3)showEnd(mode==='win')}}
+// ---------- drawing ----------
+function motif(kind,x,y,s,col){cx.save();cx.translate(x,y);cx.fillStyle=col;cx.strokeStyle=col;cx.lineWidth=s*.08;cx.lineCap='round';cx.lineJoin='round';cx.beginPath();
+  if(kind==='star'){for(let i=0;i<10;i++){const a=i*Math.PI/5-Math.PI/2,q=i%2?s*.42:s;cx.lineTo(Math.cos(a)*q,Math.sin(a)*q)}cx.fill()}
+  else if(kind==='moon'){cx.arc(0,0,s*.85,.7,2*Math.PI-.7);cx.arc(s*.4,-s*.1,s*.62,2*Math.PI-1.2,1.3,true);cx.fill()}
+  else if(kind==='key'){cx.arc(-s*.45,0,s*.35,0,6.28);cx.moveTo(-s*.1,0);cx.lineTo(s*.85,0);cx.moveTo(s*.55,0);cx.lineTo(s*.55,s*.3);cx.moveTo(s*.8,0);cx.lineTo(s*.8,s*.25);cx.stroke()}
+  else if(kind==='lamp'){cx.moveTo(0,-s*.9);cx.quadraticCurveTo(s*.45,-s*.3,0,s*.15);cx.quadraticCurveTo(-s*.45,-s*.3,0,-s*.9);cx.fill();cx.fillStyle='#8a6a24';cx.fillRect(-s*.55,s*.25,s*1.1,s*.25);cx.fillRect(-s*.15,s*.5,s*.3,s*.35)}
+  else if(kind==='quill'){cx.moveTo(-s*.7,s*.8);cx.quadraticCurveTo(0,0,s*.75,-s*.85);cx.quadraticCurveTo(s*.4,s*.1,-s*.45,s*.55);cx.closePath();cx.fill();cx.strokeStyle='#3a2a1c';cx.lineWidth=s*.05;cx.beginPath();cx.moveTo(-s*.8,s*.9);cx.lineTo(s*.6,-s*.65);cx.stroke()}
+  else if(kind==='bell'){cx.moveTo(0,-s*.8);cx.quadraticCurveTo(-s*.6,-s*.7,-s*.6,0);cx.lineTo(-s*.85,s*.5);cx.lineTo(s*.85,s*.5);cx.lineTo(s*.6,0);cx.quadraticCurveTo(s*.6,-s*.7,0,-s*.8);cx.fill();cx.beginPath();cx.arc(0,s*.65,s*.15,0,6.28);cx.fill()}
+  else if(kind==='flower'){for(let i=0;i<5;i++){const a=i/5*6.28;cx.moveTo(0,0);cx.arc(Math.cos(a)*s*.45,Math.sin(a)*s*.45,s*.38,0,6.28)}cx.fill();cx.fillStyle='#fff3c0';cx.beginPath();cx.arc(0,0,s*.22,0,6.28);cx.fill()}
+  else if(kind==='bird'){cx.moveTo(-s*.9,0);cx.quadraticCurveTo(-s*.3,-s*.6,s*.2,-s*.2);cx.lineTo(s*.9,-s*.5);cx.lineTo(s*.5,s*.1);cx.quadraticCurveTo(0,s*.6,-s*.9,0);cx.fill()}
+  else if(kind==='ship'){cx.moveTo(-s*.9,s*.2);cx.lineTo(s*.9,s*.2);cx.lineTo(s*.55,s*.65);cx.lineTo(-s*.55,s*.65);cx.closePath();cx.fill();cx.beginPath();cx.moveTo(0,s*.15);cx.lineTo(0,-s*.85);cx.lineTo(s*.6,s*.05);cx.closePath();cx.fill()}
+  else if(kind==='leaf'){cx.moveTo(0,-s*.9);cx.quadraticCurveTo(s*.8,-s*.1,0,s*.9);cx.quadraticCurveTo(-s*.8,-s*.1,0,-s*.9);cx.fill();cx.strokeStyle='rgba(255,255,255,.6)';cx.lineWidth=s*.05;cx.beginPath();cx.moveTo(0,-s*.7);cx.lineTo(0,s*.8);cx.stroke()}
+  else if(kind==='crown'){cx.moveTo(-s*.8,s*.5);cx.lineTo(-s*.8,-s*.4);cx.lineTo(-s*.4,0);cx.lineTo(0,-s*.6);cx.lineTo(s*.4,0);cx.lineTo(s*.8,-s*.4);cx.lineTo(s*.8,s*.5);cx.closePath();cx.fill()}
+  else if(kind==='heart'){cx.moveTo(0,s*.8);cx.bezierCurveTo(-s*1.2,-s*.1,-s*.55,-s*1,0,-s*.4);cx.bezierCurveTo(s*.55,-s*1,s*1.2,-s*.1,0,s*.8);cx.fill()}
+  cx.restore()}
+function drawCard(c){const f=c.flip,sx=Math.abs(Math.cos(f*Math.PI)),face=f>.5,shake=c.shake>0?Math.sin(c.shake*60)*4:0;
+  cx.save();cx.translate(c.x+cw/2+shake,c.y+ch/2);cx.scale(Math.max(.02,sx),1);
+  if(face){Book.cutout(cx,p=>Book.rr(p,-cw/2,-ch/2,cw,ch,6),c.done?'#fff4d6':'#f3e7cc',{shadow:3,grain:.45,edge:'rgba(201,162,74,.9)',edgeW:1.5});
+    cx.strokeStyle='rgba(201,162,74,.7)';cx.lineWidth=1;Book.rr(cx,-cw/2+4,-ch/2+4,cw-8,ch-8,4);cx.stroke();
+    motif(c.m[0],0,-ch*.08,cw*.3,c.m[2]);cx.fillStyle='#6b5238';cx.font=`800 ${Math.round(cw*.2)}px ${MINCHO}`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText(c.m[1],0,ch*.32)}
+  else{Book.cutout(cx,p=>Book.rr(p,-cw/2,-ch/2,cw,ch,6),'#2a3a6a',{shadow:3,grain:.4,edge:'#c9a24a',edgeW:1.5});
+    cx.strokeStyle='rgba(201,162,74,.8)';cx.lineWidth=1;Book.rr(cx,-cw/2+5,-ch/2+5,cw-10,ch-10,4);cx.stroke();
+    cx.fillStyle='rgba(201,162,74,.85)';cx.beginPath();for(let i=0;i<8;i++){const a=i*Math.PI/4,q=i%2?cw*.07:cw*.18;cx.lineTo(Math.cos(a)*q,Math.sin(a)*q)}cx.fill();
+    cx.fillStyle='rgba(255,240,200,.5)';for(const[px,py]of[[-.28,-.32],[.28,-.32],[-.28,.32],[.28,.32]]){cx.beginPath();cx.arc(px*cw,py*ch,1.6,0,6.28);cx.fill()}}
+  if(c.done&&face){cx.fillStyle='rgba(255,230,140,.18)';Book.rr(cx,-cw/2,-ch/2,cw,ch,6);cx.fill()}
+  cx.restore()}
+function draw(){Book.windowBegin(cx,W,H,win);
+  const bg=cx.createLinearGradient(0,win.y,0,win.y+win.h);bg.addColorStop(0,'#4a2e22');bg.addColorStop(1,'#6a4430');cx.fillStyle=bg;cx.fillRect(win.x,win.y,win.w,win.h);
+  cx.save();cx.globalAlpha=.3;cx.globalCompositeOperation='multiply';cx.fillStyle=Book.paperPattern(cx);cx.fillRect(win.x,win.y,win.w,win.h);cx.restore();
+  // a felt cloth the cards are laid on
+  if(cards.length){Book.cutout(cx,p=>Book.rr(p,gx-12,gy-12,cols*cw+(cols-1)*8+24,rows*ch+(rows-1)*8+24,10),'#3a5a4a',{shadow:5,grain:.5,edge:'rgba(201,162,74,.6)'});cards.forEach(drawCard)}
+  for(const s of sparks){cx.fillStyle=`rgba(255,230,140,${1-s.t/.6})`;cx.beginPath();cx.arc(s.x,s.y,2.5,0,6.28);cx.fill()}
+  Book.windowEnd(cx,win);
+  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 26px ${MINCHO}`;cx.fillStyle='#fff3d0';cx.fillText(`${level} 頁目`,W/2,win.y+34);
+  if(mode==='peek'){cx.font=`600 14px ${MINCHO}`;cx.fillStyle='rgba(255,240,200,.9)';cx.fillText('よく見て、おぼえて…',W/2,win.y+62)}
+  // candles
+  for(let i=0;i<lives0;i++){const x=W/2-(lives0-1)*10+i*20,y=win.y+86;cx.fillStyle='#f3e7cc';cx.fillRect(x-3,y-6,6,14);if(i<lives){const fl=1+.15*Math.sin(t*12+i);cx.fillStyle='#ffc860';cx.beginPath();cx.ellipse(x,y-11,3*fl,6*fl,0,0,6.28);cx.fill()}}}
+function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
+addEventListener('resize',resize);resize();$('start').textContent=`はじめる（${level}頁目）`;requestAnimationFrame(frame);
+window.__game={begin,flipCard,step:update,get cards(){return cards},get mode(){return mode},get lives(){return lives},get level(){return level},set level(v){level=v}};
+})();
+</script>
+</body>
+</html>
