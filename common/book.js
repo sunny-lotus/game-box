@@ -64,7 +64,8 @@
     himo:{no:'第十一頁',title:'しおりひも',sub:'原稿用紙の上で、字をあつめる',art:'ribbon'},
     kairo:{no:'第十二頁',title:'ひかりの回路',sub:'札を回して、星に光をとどける',art:'circuit'},
     suzu:{no:'第十三頁',title:'鈴のきおく',sub:'夜の庭で鳴る鈴を、おぼえる',art:'bells'},
-    kiru:{no:'第十四頁',title:'紙きり',sub:'まいあがる切り紙を、指で切る',art:'cuts'}
+    kiru:{no:'第十四頁',title:'紙きり',sub:'まいあがる切り紙を、指で切る',art:'cuts'},
+    golf:{no:'第十五頁',title:'紙玉ころがし',sub:'まるめた紙玉を、インク壺へ',art:'golf'}
   };
   function drawArt(g,kind,cx0,cy0,r){
     let sd=11;const rnd=()=>((sd=(sd*16807)%2147483647)/2147483647);
@@ -82,6 +83,11 @@
       const boat=(x,y,l,col)=>{g.fillStyle=col;g.beginPath();g.moveTo(x,y-r*.09);g.lineTo(x+l-r*.12,y-r*.09);g.lineTo(x+l,y);g.lineTo(x+l-r*.12,y+r*.09);g.lineTo(x,y+r*.09);g.fill()};
       boat(cx0-r*.6,cy0-r*.32,r*.7,'#e8574f');boat(cx0-r*.25,cy0+r*.03,r*.85,'#f2d43f');boat(cx0-r*.7,cy0+r*.4,r*.6,'#58c46a');
       for(let i=0;i<12;i++){g.fillStyle=`rgba(255,235,140,${.4+rnd()*.5})`;g.beginPath();g.arc(cx0-r+rnd()*2*r,cy0-r+rnd()*2*r,r*.025,0,6.28);g.fill()}}
+    else if(kind==='golf'){g.fillStyle='#5a3a24';g.fillRect(cx0-r,cy0-r,2*r,2*r);g.fillStyle='#5c7a5a';g.fillRect(cx0-r*.7,cy0-r*.85,r*1.4,r*1.7);
+      g.fillStyle='#1f1a30';g.beginPath();g.arc(cx0+r*.25,cy0-r*.45,r*.12,0,6.28);g.fill();g.strokeStyle='#c9a24a';g.lineWidth=r*.025;g.stroke();
+      g.fillStyle='#8e2f2a';g.fillRect(cx0-r*.55,cy0-r*.05,r*.6,r*.14);g.fillStyle='#c49560';g.fillRect(cx0+r*.15,cy0+r*.25,r*.07,r*.4);
+      g.setLineDash([r*.04,r*.06]);g.strokeStyle='rgba(255,240,200,.8)';g.beginPath();g.moveTo(cx0-r*.2,cy0+r*.6);g.quadraticCurveTo(cx0-r*.1,cy0+r*.1,cx0+r*.22,cy0-r*.38);g.stroke();g.setLineDash([]);
+      g.fillStyle='#f6ecd6';g.beginPath();g.arc(cx0-r*.2,cy0+r*.62,r*.08,0,6.28);g.fill()}
     else if(kind==='cuts'){const bg=g.createLinearGradient(0,cy0-r,0,cy0+r);bg.addColorStop(0,'#3a3060');bg.addColorStop(.7,'#c27a7a');bg.addColorStop(1,'#e8b088');g.fillStyle=bg;g.fillRect(cx0-r,cy0-r,2*r,2*r);
       g.fillStyle='#f3e7cc';g.beginPath();g.moveTo(cx0-r,cy0+r);g.lineTo(cx0-r,cy0+r*.7);g.quadraticCurveTo(cx0-r*.3,cy0+r*.55,cx0,cy0+r*.72);g.quadraticCurveTo(cx0+r*.3,cy0+r*.55,cx0+r,cy0+r*.7);g.lineTo(cx0+r,cy0+r);g.fill();
       const star=(x,y,q,c)=>{g.fillStyle=c;g.beginPath();for(let i=0;i<10;i++){const a=i*Math.PI/5-Math.PI/2,rr=i%2?q*.45:q;g.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr)}g.fill()};

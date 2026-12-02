@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>紙玉ころがし</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../common/book.css">
+<script src="../common/book.js"></script>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  canvas{display:block;position:fixed;left:0;top:0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
+<div id="panel" class="bk-panel"><div class="bk-card">
+  <p class="chap">第 十 五 頁</p>
+  <h1>紙玉ころがし</h1>
+  <span class="orn-slot"></span>
+  <p id="rules">まるめた紙玉を、机の上のインク壺へ。<br>画面を<b>うしろへ引いて</b>はなすと、紙玉がころがる。<br>決まった回数のうちに入れられなかったら、おしまい。</p>
+  <p id="result" class="big hide"></p>
+  <button id="start" class="bk-btn">はじめる</button>
+</div></div>
+<script>
+(()=>{
+const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
+const MUTE=/[?&]mute=1/.test(location.search);
+const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
+let W,H,DPR,win,F,K;
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
+  win={x:16,y:16,w:W-32,h:H-32,r:16};const fw=Math.min(win.w-24,440),fh=Math.min(win.h-130,fw*1.75);F={x:W/2-fw/2,y:win.y+92,w:fw,h:fh};K=fw/360}
+addEventListener('resize',resize);resize();
+let ac=null;
+function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+let best=0;try{best=+localStorage.getItem('kamidama-best')||0}catch(e){}
+// positions are stored in field units (0..360 wide, 0..630 tall) and scaled when drawn
+const FW=360,FH=630,BR=9,CR=15,FRICTION=1.25;
+let mode='title',hole=1,ball,cup,obs=[],strokes=0,limit=3,aim=null,t=0,last=0,endT=0,sinkT=0,trailPts=[];
+const S=()=>Math.min(F.w/FW,F.h/FH);const OX=()=>W/2-FW*S()/2;
+function rngFor(seed){let s=(seed*7919+509)%2147483647||1;return()=>((s=(s*16807)%2147483647)/2147483647)}
+const OBK=[{c:'#8e2f2a',label:'本'},{c:'#2f5d9a',label:'本'},{c:'#4c6b4a',label:'本'},{c:'#c49560',label:'定規'},{c:'#e8d6b0',label:'消しゴム'}];
+function makeHole(){const R=rngFor(hole);R();ball={x:FW/2+(R()-.5)*120,y:FH-60,vx:0,vy:0};cup={x:40+R()*(FW-80),y:70+R()*110};obs=[];
+  const n=Math.min(5,1+Math.floor(hole/2));
+  for(let i=0,tries=0;i<n&&tries<200;tries++){const kind=OBK[Math.floor(R()*OBK.length)];let w,h;
+    if(kind.label==='定規'){if(R()<.5){w=150+R()*80;h=16}else{w=16;h=120+R()*80}}else if(kind.label==='消しゴム'){w=40;h=26}else{if(R()<.5){w=110+R()*60;h=34}else{w=34;h=100+R()*50}}
+    const x=R()*(FW-w),y=150+R()*(FH-330);const o={x,y,w,h,...kind};
+    const far=(px,py,m)=>px<o.x-m||px>o.x+o.w+m||py<o.y-m||py>o.y+o.h+m;
+    if(!far(ball.x,ball.y,40)||!far(cup.x,cup.y,40))continue;if(obs.some(q=>!(o.x>q.x+q.w+30||o.x+o.w<q.x-30||o.y>q.y+q.h+30||o.y+o.h<q.y-30)))continue;obs.push(o);i++}
+  // par: one stroke more for each obstacle that sits between the ball and the cup
+  const blocks=obs.filter(o=>segRect(ball.x,ball.y,cup.x,cup.y,o)).length;limit=3+blocks;strokes=0;aim=null;trailPts=[]}
+function segRect(ax,ay,bx,by,o){for(let k=0;k<=40;k++){const x=ax+(bx-ax)*k/40,y=ay+(by-ay)*k/40;if(x>o.x-BR&&x<o.x+o.w+BR&&y>o.y-BR&&y<o.y+o.h+BR)return true}return false}
+const moving=()=>Math.hypot(ball.vx,ball.vy)>6;
+function shoot(vx,vy){if(mode!=='run'||moving()||strokes>=limit)return false;ball.vx=vx;ball.vy=vy;strokes++;tone(300,.08,'triangle',.07);tone(200,.1,'sine',.05,.02);return true}
+// input: pull back from anywhere, like a slingshot
+
+cv.addEventListener('pointerdown',e=>{if(mode!=='run'||moving())return;aim={x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY}});
+addEventListener('pointermove',e=>{if(aim){aim.x=e.clientX;aim.y=e.clientY}});
+addEventListener('pointerup',()=>{if(!aim)return;const v=pullVec();aim=null;if(v.len>8)shoot(v.vx,v.vy)});
+function pullVec(){const dx=(aim.x0-aim.x)/S(),dy=(aim.y0-aim.y)/S(),len=Math.min(160,Math.hypot(dx,dy));const a=Math.atan2(dy,dx),sp=len*5.4;return{vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,len,a}}
+function start(){hole=1;$('panel').classList.add('hide');makeHole();mode='run';tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
+$('start').onclick=start;
+function showEnd(){const sc=hole-1,nb=sc>best;if(nb){best=sc;try{localStorage.setItem('kamidama-best',best)}catch(e){}}
+  $('rules').classList.add('hide');$('result').innerHTML=`${sc} 番まで入れた<br><span style="font-size:15px">${nb?'新記録！':'さいこう '+best+' 番'}</span>`;$('result').classList.remove('hide');
+  $('start').textContent='もう一度';$('panel').classList.remove('hide');mode='title'}
+function physics(dt){const sub=6,h=dt/sub;
+  for(let s=0;s<sub;s++){ball.x+=ball.vx*h;ball.y+=ball.vy*h;
+    if(ball.x<BR){ball.x=BR;ball.vx=Math.abs(ball.vx)*.8;bump()}if(ball.x>FW-BR){ball.x=FW-BR;ball.vx=-Math.abs(ball.vx)*.8;bump()}
+    if(ball.y<BR){ball.y=BR;ball.vy=Math.abs(ball.vy)*.8;bump()}if(ball.y>FH-BR){ball.y=FH-BR;ball.vy=-Math.abs(ball.vy)*.8;bump()}
+    for(const o of obs){const nx=Math.max(o.x,Math.min(ball.x,o.x+o.w)),ny=Math.max(o.y,Math.min(ball.y,o.y+o.h)),dx=ball.x-nx,dy=ball.y-ny,d=Math.hypot(dx,dy);
+      if(d<BR&&d>0){const ux=dx/d,uy=dy/d,vn=ball.vx*ux+ball.vy*uy;ball.x=nx+ux*BR;ball.y=ny+uy*BR;if(vn<0){ball.vx-=1.8*vn*ux;ball.vy-=1.8*vn*uy;bump()}}
+      else if(d===0){ball.y=o.y-BR;ball.vy=-Math.abs(ball.vy)}}
+    // the inkwell: a slow ball drops in, a fast one rolls over the lip
+    const dc=Math.hypot(ball.x-cup.x,ball.y-cup.y),sp=Math.hypot(ball.vx,ball.vy);
+    if(dc<CR&&sp<520){mode='sink';sinkT=0;ball.vx=ball.vy=0;tone(392,.12,'triangle',.08);tone(523,.12,'triangle',.08,.1);tone(784,.3,'triangle',.08,.2);return}
+    else if(dc<CR+BR*.6&&sp>=520){ball.vx+=(ball.x-cup.x)*2*h;ball.vy+=(ball.y-cup.y)*2*h}}
+  const f=Math.exp(-FRICTION*dt);ball.vx*=f;ball.vy*=f;if(Math.hypot(ball.vx,ball.vy)<6){ball.vx=ball.vy=0}}
+let bumpT=0;function bump(){if(bumpT<=0){tone(500,.04,'square',.03);bumpT=.08}}
+function update(dt){bumpT-=dt;
+  if(mode==='run'){const was=moving();physics(dt);if(moving()){trailPts.push([ball.x,ball.y]);if(trailPts.length>24)trailPts.shift()}else if(trailPts.length)trailPts.shift();
+    if(mode==='run'&&was&&!moving()&&strokes>=limit){mode='lose';endT=0;tone(300,.5,'sine',.08,0,.5)}}
+  if(mode==='sink'){sinkT+=dt;if(sinkT>1.1){hole++;makeHole();mode='run'}}
+  if(mode==='lose'){endT+=dt;if(endT>1)showEnd()}}
+// ---------- drawing ----------
+function draw(){Book.windowBegin(cx,W,H,win);
+  cx.fillStyle='#5a3a24';cx.fillRect(win.x,win.y,win.w,win.h);
+  cx.save();cx.globalAlpha=.25;cx.strokeStyle='#2a160c';cx.lineWidth=1;for(let y=win.y;y<win.y+win.h;y+=7){cx.beginPath();cx.moveTo(win.x,y+Math.sin(y)*2);cx.bezierCurveTo(win.x+win.w*.3,y+4,win.x+win.w*.6,y-3,win.x+win.w,y+2);cx.stroke()}cx.restore();
+  const s=S();cx.save();cx.translate(OX(),F.y);cx.scale(s,s);
+  // the blotter sheet the game is played on
+  Book.cutout(cx,p=>Book.rr(p,0,0,FW,FH,8),'#5c7a5a',{shadow:6/s,grain:.5,edge:'#c9a24a',edgeW:2/s});
+  cx.strokeStyle='rgba(255,255,255,.08)';cx.lineWidth=1;for(let y=30;y<FH;y+=30){cx.beginPath();cx.moveTo(10,y);cx.lineTo(FW-10,y);cx.stroke()}
+  // inkwell
+  const cg=cx.createRadialGradient(cup.x,cup.y,2,cup.x,cup.y,CR+6);cg.addColorStop(0,'#05040a');cg.addColorStop(.7,'#1f1a30');cg.addColorStop(1,'rgba(31,26,48,0)');cx.fillStyle=cg;cx.beginPath();cx.arc(cup.x,cup.y,CR+6,0,6.28);cx.fill();
+  cx.strokeStyle='#c9a24a';cx.lineWidth=2.5;cx.beginPath();cx.arc(cup.x,cup.y,CR+1,0,6.28);cx.stroke();
+  // a feather quill standing beside it as a flag
+  cx.strokeStyle='#5a3a22';cx.lineWidth=2;cx.beginPath();cx.moveTo(cup.x+CR*.6,cup.y-CR*.3);cx.lineTo(cup.x+CR*1.4,cup.y-CR*3.2);cx.stroke();cx.fillStyle='#f6ecd6';cx.beginPath();cx.ellipse(cup.x+CR*1.5,cup.y-CR*3.4,5,14,.25,0,6.28);cx.fill();
+  for(const o of obs){Book.cutout(cx,p=>Book.rr(p,o.x,o.y,o.w,o.h,o.label==='消しゴム'?6:3),o.c,{shadow:5/s,grain:.45,edge:'rgba(255,255,255,.45)'});
+    if(o.label==='本'){cx.fillStyle='#d9b45a';const v=o.h>o.w;if(v){cx.fillRect(o.x+3,o.y+6,o.w-6,3);cx.fillRect(o.x+3,o.y+o.h-9,o.w-6,3)}else{cx.fillRect(o.x+6,o.y+3,3,o.h-6);cx.fillRect(o.x+o.w-9,o.y+3,3,o.h-6)}}
+    if(o.label==='定規'){cx.strokeStyle='rgba(60,30,10,.6)';cx.lineWidth=1;const v=o.h>o.w,L=v?o.h:o.w;for(let k=4,i=0;k<L-2;k+=6,i++){cx.beginPath();if(v){cx.moveTo(o.x,o.y+k);cx.lineTo(o.x+(i%5?5:9),o.y+k)}else{cx.moveTo(o.x+k,o.y);cx.lineTo(o.x+k,o.y+(i%5?5:9))}cx.stroke()}}}
+  // rolling trail
+  for(let i=0;i<trailPts.length;i++){cx.fillStyle=`rgba(255,250,230,${i/trailPts.length*.25})`;cx.beginPath();cx.arc(trailPts[i][0],trailPts[i][1],BR*.6,0,6.28);cx.fill()}
+  // aim guide
+  if(aim){const v=pullVec();if(v.len>8){const n=Math.round(v.len/12);for(let i=1;i<=n;i++){const d=i*14;cx.fillStyle=`rgba(255,240,200,${.8-i/n*.6})`;cx.beginPath();cx.arc(ball.x+Math.cos(v.a)*d,ball.y+Math.sin(v.a)*d,2.5,0,6.28);cx.fill()}
+    cx.strokeStyle=v.len>130?'#e07050':'#f4c24a';cx.lineWidth=3;cx.beginPath();cx.arc(ball.x,ball.y,BR+6,v.a-v.len/160*Math.PI,v.a+v.len/160*Math.PI);cx.stroke()}}
+  // paper ball
+  if(mode!=='sink'||sinkT<.35){const sc=mode==='sink'?1-sinkT/.35:1;cx.save();cx.translate(mode==='sink'?cup.x+(ball.x-cup.x)*sc:ball.x,mode==='sink'?cup.y+(ball.y-cup.y)*sc:ball.y);cx.scale(sc,sc);
+    cx.fillStyle='rgba(0,0,0,.3)';cx.beginPath();cx.ellipse(2,3,BR,BR*.8,0,0,6.28);cx.fill();
+    cx.fillStyle='#f6ecd6';cx.beginPath();for(let i=0;i<10;i++){const a=i/10*6.28,r=BR*(.86+.14*Math.sin(i*2.7));cx.lineTo(Math.cos(a)*r,Math.sin(a)*r)}cx.closePath();cx.fill();
+    cx.strokeStyle='rgba(120,90,50,.55)';cx.lineWidth=.8;cx.beginPath();cx.moveTo(-BR*.5,-BR*.2);cx.lineTo(BR*.1,BR*.1);cx.lineTo(BR*.5,-BR*.3);cx.moveTo(-BR*.2,BR*.5);cx.lineTo(BR*.2,BR*.15);cx.stroke();cx.restore()}
+  cx.restore();
+  Book.windowEnd(cx,win);
+  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 26px ${MINCHO}`;cx.fillStyle='#fff3d0';cx.fillText(`${hole} 番`,W/2,win.y+34);
+  // strokes left, as little paper balls
+  for(let i=0;i<limit;i++){const x=W/2-(limit-1)*11+i*22,y=win.y+64;cx.fillStyle=i<limit-strokes?'#f6ecd6':'rgba(246,236,214,.2)';cx.beginPath();cx.arc(x,y,6,0,6.28);cx.fill()}}
+function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
+makeHole();requestAnimationFrame(frame);
+window.__game={start,shoot,step:update,get ball(){return ball},get cup(){return cup},get obs(){return obs},get mode(){return mode},get hole(){return hole},set hole(v){hole=v;makeHole();mode="run";$("panel").classList.add("hide")},get strokes(){return strokes},get limit(){return limit},moving};
+})();
+</script>
+</body>
+</html>
