@@ -63,7 +63,8 @@
     kiri:{no:'第十頁',title:'切り紙くずし',sub:'灯りの玉で、切り紙をはがす',art:'paperwall'},
     himo:{no:'第十一頁',title:'しおりひも',sub:'原稿用紙の上で、字をあつめる',art:'ribbon'},
     kairo:{no:'第十二頁',title:'ひかりの回路',sub:'札を回して、星に光をとどける',art:'circuit'},
-    suzu:{no:'第十三頁',title:'鈴のきおく',sub:'夜の庭で鳴る鈴を、おぼえる',art:'bells'}
+    suzu:{no:'第十三頁',title:'鈴のきおく',sub:'夜の庭で鳴る鈴を、おぼえる',art:'bells'},
+    kiru:{no:'第十四頁',title:'紙きり',sub:'まいあがる切り紙を、指で切る',art:'cuts'}
   };
   function drawArt(g,kind,cx0,cy0,r){
     let sd=11;const rnd=()=>((sd=(sd*16807)%2147483647)/2147483647);
@@ -81,6 +82,11 @@
       const boat=(x,y,l,col)=>{g.fillStyle=col;g.beginPath();g.moveTo(x,y-r*.09);g.lineTo(x+l-r*.12,y-r*.09);g.lineTo(x+l,y);g.lineTo(x+l-r*.12,y+r*.09);g.lineTo(x,y+r*.09);g.fill()};
       boat(cx0-r*.6,cy0-r*.32,r*.7,'#e8574f');boat(cx0-r*.25,cy0+r*.03,r*.85,'#f2d43f');boat(cx0-r*.7,cy0+r*.4,r*.6,'#58c46a');
       for(let i=0;i<12;i++){g.fillStyle=`rgba(255,235,140,${.4+rnd()*.5})`;g.beginPath();g.arc(cx0-r+rnd()*2*r,cy0-r+rnd()*2*r,r*.025,0,6.28);g.fill()}}
+    else if(kind==='cuts'){const bg=g.createLinearGradient(0,cy0-r,0,cy0+r);bg.addColorStop(0,'#3a3060');bg.addColorStop(.7,'#c27a7a');bg.addColorStop(1,'#e8b088');g.fillStyle=bg;g.fillRect(cx0-r,cy0-r,2*r,2*r);
+      g.fillStyle='#f3e7cc';g.beginPath();g.moveTo(cx0-r,cy0+r);g.lineTo(cx0-r,cy0+r*.7);g.quadraticCurveTo(cx0-r*.3,cy0+r*.55,cx0,cy0+r*.72);g.quadraticCurveTo(cx0+r*.3,cy0+r*.55,cx0+r,cy0+r*.7);g.lineTo(cx0+r,cy0+r);g.fill();
+      const star=(x,y,q,c)=>{g.fillStyle=c;g.beginPath();for(let i=0;i<10;i++){const a=i*Math.PI/5-Math.PI/2,rr=i%2?q*.45:q;g.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr)}g.fill()};
+      star(cx0-r*.35,cy0-r*.25,r*.2,'#f2c84a');g.fillStyle='#e88aa0';g.beginPath();g.arc(cx0+r*.35,cy0-r*.05,r*.15,0,6.28);g.fill();
+      g.strokeStyle='#fffaf0';g.lineWidth=r*.03;g.lineCap='round';g.beginPath();g.moveTo(cx0-r*.75,cy0+r*.15);g.lineTo(cx0+r*.7,cy0-r*.55);g.stroke()}
     else if(kind==='bells'){const bg=g.createLinearGradient(0,cy0-r,0,cy0+r);bg.addColorStop(0,'#141c3a');bg.addColorStop(1,'#243a3e');g.fillStyle=bg;g.fillRect(cx0-r,cy0-r,2*r,2*r);
       g.fillStyle='#4a3424';g.fillRect(cx0-r,cy0-r*.55,2*r,r*.08);
       [['#e8b84a',-.5,-.05],['#e07a8a',.5,-.05],['#6aa0d8',-.25,.45],['#7ac08a',.25,.45]].forEach(([c,x,y])=>{const bx=cx0+x*r,byy=cy0+y*r,s=r*.17;g.strokeStyle='rgba(230,210,170,.7)';g.lineWidth=1;g.beginPath();g.moveTo(bx,cy0-r*.5);g.lineTo(bx,byy-s);g.stroke();
