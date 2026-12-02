@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>頁かさね</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../common/book.css">
+<script src="../common/book.js"></script>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  canvas{display:block;position:fixed;left:0;top:0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
+<div id="panel" class="bk-panel"><div class="bk-card">
+  <p class="chap">第 二 十 頁</p>
+  <h1>頁かさね</h1>
+  <span class="orn-slot"></span>
+  <p id="rules">上下左右に<b>なでる</b>（矢印キー）と、紙の束がいっせいにすべる。<br>おなじ頁数の束がぶつかると、かさなって倍になる。<br>2048頁かさねて、一冊の本にしよう。うごけなくなったらおしまい。</p>
+  <p id="result" class="big hide"></p>
+  <button id="start" class="bk-btn">はじめる</button>
+</div></div>
+<script>
+(()=>{
+const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
+const MUTE=/[?&]mute=1/.test(location.search);
+const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
+const N=4;
+const COL={2:'#f6ecd6',4:'#f0dfb8',8:'#f2c48a',16:'#e8a070',32:'#e07a6a',64:'#c85a5a',128:'#e8c86a',256:'#d8b04a',512:'#c99a3a',1024:'#8aa8d8',2048:'#6a7ad0'};
+let W,H,DPR,win,cs,gx,gy,gap;
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
+  win={x:16,y:16,w:W-32,h:H-32,r:16};const size=Math.min(win.w-28,win.h-220,440);gap=size*.03;cs=(size-gap*(N+1))/N;gx=W/2-size/2;gy=win.y+130+Math.max(0,(win.h-220-size)/2)}
+addEventListener('resize',resize);resize();
+let ac=null;
+function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+let best=0;try{best=+localStorage.getItem('pagekasane-best')||0}catch(e){}
+let mode='title',tiles=[],score=0,target=2048,t=0,last=0,endT=0,idc=0,won=false,biggest=2;
+const at=(r,c)=>tiles.find(x=>!x.gone&&x.r===r&&x.c===c);
+function addRandom(){const free=[];for(let r=0;r<N;r++)for(let c=0;c<N;c++)if(!at(r,c))free.push([r,c]);if(!free.length)return;const[r,c]=free[Math.floor(Math.random()*free.length)];
+  tiles.push({id:idc++,v:Math.random()<.9?2:4,r,c,pr:r,pc:c,born:0,pop:0})}
+function reset(){tiles=[];score=0;won=false;biggest=2;endT=0;addRandom();addRandom()}
+function move(dr,dc){if(mode!=='run')return false;tiles=tiles.filter(x=>!x.gone);tiles.forEach(x=>{x.pr=x.r;x.pc=x.c;x.merged=false});
+  let moved=false,gain=0;const order=[];for(let i=0;i<N;i++)order.push(i);if(dr>0||dc>0)order.reverse();
+  for(const a of order)for(const b of order){const r=dr?a:b,c=dc?a:b;const tl=at(r,c);if(!tl)continue;
+    let nr=r,nc=c;while(true){const tr=nr+dr,tc=nc+dc;if(tr<0||tc<0||tr>=N||tc>=N)break;const o=at(tr,tc);
+      if(!o){nr=tr;nc=tc;continue}
+      if(o.v===tl.v&&!o.merged&&!tl.merged){nr=tr;nc=tc;o.gone=true;o.r=tr;o.c=tc;tl.v*=2;tl.merged=true;tl.pop=1;gain+=tl.v;break}
+      break}
+    if(nr!==r||nc!==c){tl.r=nr;tl.c=nc;moved=true}}
+  if(!moved)return false;score+=gain;tiles.forEach(x=>x.anim=0);
+  const top=Math.max(...tiles.filter(x=>!x.gone).map(x=>x.v));if(top>biggest){biggest=top;tone(392*Math.pow(2,Math.log2(top)/6),.2,'triangle',.08)}
+  if(gain)tone(500+Math.min(600,gain*2),.08,'triangle',.06);else tone(300,.04,'sine',.04);
+  addRandom();
+  if(!won&&biggest>=target){won=true;mode='win';endT=0;tone(523,.15,'triangle',.08);tone(659,.15,'triangle',.08,.12);tone(784,.15,'triangle',.08,.24);tone(1046,.5,'triangle',.08,.36)}
+  else if(!canMove()){mode='lose';endT=0;tone(300,.5,'sine',.08,0,.5)}
+  return true}
+function canMove(){const live=tiles.filter(x=>!x.gone);if(live.length<N*N)return true;for(const x of live)for(const[dr,dc]of[[0,1],[1,0]]){const o=at(x.r+dr,x.c+dc);if(o&&o.v===x.v)return true}return false}
+let sw=null;
+cv.addEventListener('pointerdown',e=>{sw={x:e.clientX,y:e.clientY}});
+addEventListener('pointermove',e=>{if(!sw)return;const dx=e.clientX-sw.x,dy=e.clientY-sw.y;if(Math.hypot(dx,dy)<30)return;if(Math.abs(dx)>Math.abs(dy))move(0,Math.sign(dx));else move(Math.sign(dy),0);sw=null});
+addEventListener('pointerup',()=>sw=null);
+addEventListener('keydown',e=>{const m={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]}[e.code];if(m){e.preventDefault();move(...m)}});
+function start(){if(mode!=='keep')reset();mode='run';$('panel').classList.add('hide');tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
+$('start').onclick=start;
+function showEnd(){const nb=score>best;if(nb){best=score;try{localStorage.setItem('pagekasane-best',best)}catch(e){}}
+  $('rules').classList.add('hide');$('result').classList.remove('hide');
+  if(mode==='win'){$('result').innerHTML=`${target}頁、一冊の本になった！<br><span style="font-size:15px">${score} 点　このまま続けてもいいよ</span>`;$('start').textContent='続ける';mode='keep'}
+  else{$('result').innerHTML=`${score} 点<br><span style="font-size:15px">いちばん厚い束 ${biggest}頁　${nb?'新記録！':'さいこう '+best+' 点'}</span>`;$('start').textContent='もう一度';mode='title'}
+  $('panel').classList.remove('hide')}
+function update(dt){for(const x of tiles){x.anim=Math.min(1,(x.anim??1)+dt*9);x.born=Math.min(1,x.born+dt*6);x.pop=Math.max(0,x.pop-dt*4)}
+  if(mode==='win'||mode==='lose'){endT+=dt;if(endT>1)showEnd()}}
+// ---------- drawing ----------
+function cellXY(r,c){return[gx+gap+c*(cs+gap),gy+gap+r*(cs+gap)]}
+function drawTile(x){const k=x.anim??1,e=1-(1-k)**3;const[ax,ay]=cellXY(x.pr,x.pc),[bx,by]=cellXY(x.r,x.c);let px=ax+(bx-ax)*e,py=ay+(by-ay)*e;
+  const s=(x.gone?1:x.born)*(1+x.pop*.12);if(x.gone&&k>=1)return;
+  cx.save();cx.translate(px+cs/2,py+cs/2);cx.scale(s,s);
+  const layers=Math.min(6,Math.log2(x.v));// a thicker stack for more pages
+  for(let i=layers-1;i>=1;i--){cx.fillStyle=i%2?'#e2d2ae':'#efe2c4';Book.rr(cx,-cs/2+i*1.4,-cs/2+i*1.8,cs-2,cs-2,6);cx.fill()}
+  Book.cutout(cx,p=>Book.rr(p,-cs/2,-cs/2,cs-2,cs-2,6),COL[x.v]||'#4a5ab8',{shadow:2,grain:.45,edge:'rgba(255,255,255,.6)'});
+  if(x.v>=128){cx.strokeStyle='rgba(255,250,220,.8)';cx.lineWidth=1.5;Book.rr(cx,-cs/2+5,-cs/2+5,cs-12,cs-12,4);cx.stroke()}
+  const str=String(x.v),fs=cs*(str.length<=2?.42:str.length===3?.34:.27);cx.fillStyle=x.v>=1024?'#fff8e6':'#3a2a1c';cx.font=`800 ${Math.round(fs)}px ${MINCHO}`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText(str,-1,-cs*.06);
+  cx.font=`600 ${Math.round(cs*.14)}px ${MINCHO}`;cx.fillStyle=x.v>=1024?'rgba(255,248,230,.8)':'rgba(58,42,28,.65)';cx.fillText('頁',-1,cs*.26);cx.restore()}
+function draw(){Book.windowBegin(cx,W,H,win);cx.fillStyle='#4a2e22';cx.fillRect(win.x,win.y,win.w,win.h);
+  const size=cs*N+gap*(N+1);Book.cutout(cx,p=>Book.rr(p,gx,gy,size,size,12),'#7a5236',{shadow:6,grain:.5,edge:'rgba(201,162,74,.7)',edgeW:1.5});
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++){const[x,y]=cellXY(r,c);cx.fillStyle='rgba(30,15,5,.3)';Book.rr(cx,x,y,cs-2,cs-2,6);cx.fill()}
+  tiles.filter(x=>x.gone).forEach(drawTile);tiles.filter(x=>!x.gone).forEach(drawTile);
+  Book.windowEnd(cx,win);
+  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 30px ${MINCHO}`;cx.fillStyle='#fff3d0';cx.fillText(score,W/2,win.y+40);
+  cx.font=`600 13px ${MINCHO}`;cx.fillStyle='rgba(255,240,200,.85)';cx.fillText(`いちばん厚い束 ${biggest}頁　さいこう ${best}`,W/2,win.y+70)}
+function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
+reset();requestAnimationFrame(frame);
+window.__game={start,move,step:update,get tiles(){return tiles.filter(x=>!x.gone)},get mode(){return mode},get score(){return score},get biggest(){return biggest},set target(v){target=v}};
+})();
+</script>
+</body>
+</html>
