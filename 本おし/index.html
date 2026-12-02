@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>本おし</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../common/book.css">
+<script src="../common/book.js"></script>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  canvas{display:block;position:fixed;left:0;top:0}
+  #tools{position:fixed;left:0;right:0;bottom:28px;display:flex;justify-content:center;gap:10px;z-index:5}
+  #tools .bk-btn.sub{background:#f3e7cc;margin:0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
+<div id="tools"><button id="undo" class="bk-btn sub">ひとつもどす</button><button id="redo" class="bk-btn sub">はじめから</button></div>
+<div id="panel" class="bk-panel"><div class="bk-card">
+  <p class="chap">第 二 十 一 頁</p>
+  <h1>本おし</h1>
+  <span class="orn-slot"></span>
+  <p id="rules">灯りの子が、ちらばった本を光る場所へおしてもどす。<br>上下左右に<b>なでる</b>（矢印キー）と1マス進む。本はおせるけど、ひっぱれない。<br>ろうそくがもえつきる前に、ぜんぶもどそう。</p>
+  <p id="result" class="big hide"></p>
+  <button id="start" class="bk-btn">はじめる</button>
+</div></div>
+<script>
+(()=>{
+const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
+const MUTE=/[?&]mute=1/.test(location.search);
+const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
+// # shelf wall, . glowing spot, $ book, * book on spot, @ lantern child, + child on spot
+const LEVELS=[
+["#######","#     #","# @$ .#","#     #","#######"],
+["#######","#.    #","#  $  #","# $@ .#","#     #","#######"],
+["#######","#.   .#","# $#$ #","#  @  #","#######"],
+["########","#  #   #","# $  $ #","#. ## .#","#  $ @ #","#   .  #","########"],
+["#########","#   .   #","# #$#$# #","#  .@.  #","# #$#$# #","#   .   #","#########"],
+["########","#  .   #","# $##$ #","#. @  .#","# $##$ #","#   .  #","########"],
+["#########","#.  #   #","#.$ $ # #","## # $  #","#.  @   #","#########"],
+["########","#   #  #","# $   .#","#  #$  #","#@ # . #","########"]];
+const COLS=['#8e2f2a','#2f5d9a','#4c6b4a','#b0843a','#6b3f7a','#2f6b6b'];
+let W,H,DPR,win,cs,gx,gy,LW=7,LH=5;
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
+  win={x:16,y:16,w:W-32,h:H-32,r:16};layout()}
+function layout(){cs=Math.floor(Math.min((win.w-20)/LW,(win.h-200)/LH,64));gx=Math.round(W/2-cs*LW/2);gy=Math.round(win.y+110+Math.max(0,(win.h-200-cs*LH)/2))}
+let ac=null;
+function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+let level=1;try{level=Math.max(1,Math.min(LEVELS.length,+localStorage.getItem('honoshi-level')||1))}catch(e){}
+let mode='title',walls,goals,boxes,pl,hist=[],steps=0,limit=0,opt=0,t=0,last=0,endT=0,face=1,anim=0,from=null;
+function parse(lv){const m=LEVELS[lv-1];LH=m.length;LW=Math.max(...m.map(r=>r.length));walls=new Set();goals=new Set();boxes=[];pl=null;
+  m.forEach((row,y)=>[...row].forEach((ch,x)=>{const k=y*LW+x;if(ch==='#')walls.add(k);if('.*+'.includes(ch))goals.add(k);if('$*'.includes(ch))boxes.push({k,col:COLS[boxes.length%COLS.length]});if('@+'.includes(ch))pl=k}));layout()}
+// breadth-first solver: shortest number of steps, used to set the candle length
+function solve(){const start=boxes.map(b=>b.k).sort((a,b)=>a-b);const key=(p,bs)=>p+'|'+bs.join(',');const seen=new Set([key(pl,start)]);let q=[[pl,start]],d=0;
+  while(q.length&&d<400){const nq=[];for(const[p,bs]of q){if(bs.every(b=>goals.has(b)))return d;const bset=new Set(bs);
+    for(const dd of[1,-1,LW,-LW]){const np=p+dd;if(walls.has(np))continue;let nb=bs;if(bset.has(np)){const nn=np+dd;if(walls.has(nn)||bset.has(nn))continue;nb=bs.map(b=>b===np?nn:b).sort((a,b)=>a-b)}
+      const k=key(np,nb);if(seen.has(k))continue;seen.add(k);nq.push([np,nb])}if(seen.size>400000)return -1}q=nq;d++}return -1}
+function load(){parse(level);hist=[];steps=0;opt=solve();limit=opt>0?opt+Math.max(12,Math.round(opt*.8)):200;anim=1;from=null}
+function step(dx,dy){if(mode!=='run'||anim<1)return false;const dd=dx+dy*LW,np=pl+dd;if(dx)face=dx;if(walls.has(np))return false;
+  const b=boxes.find(b=>b.k===np);if(b){const nn=np+dd;if(walls.has(nn)||boxes.some(o=>o.k===nn)){tone(200,.05,'square',.03);return false}}
+  hist.push({pl,boxes:boxes.map(b=>({...b})),steps});from={pl,b:b?{bk:b.k,ref:b}:null};
+  if(b){b.k=np+dd;tone(goals.has(b.k)?880:330,goals.has(b.k)?.15:.07,'triangle',.07)}else tone(520,.03,'triangle',.03);
+  pl=np;steps++;anim=0;
+  if(boxes.every(b=>goals.has(b.k))){mode='win';endT=0;tone(523,.15,'triangle',.08,.1);tone(659,.15,'triangle',.08,.22);tone(784,.3,'triangle',.08,.34)}
+  else if(steps>=limit){mode='lose';endT=0;tone(300,.5,'sine',.08,0,.5)}
+  return true}
+let sw=null;
+cv.addEventListener('pointerdown',e=>{sw={x:e.clientX,y:e.clientY}});
+addEventListener('pointermove',e=>{if(!sw)return;const dx=e.clientX-sw.x,dy=e.clientY-sw.y;if(Math.hypot(dx,dy)<24)return;if(Math.abs(dx)>Math.abs(dy))step(Math.sign(dx),0);else step(0,Math.sign(dy));sw={x:e.clientX,y:e.clientY}});
+addEventListener('pointerup',()=>sw=null);
+addEventListener('keydown',e=>{const m={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.code];if(m){e.preventDefault();step(...m)}});
+$('undo').onclick=()=>{if(mode!=='run'||!hist.length)return;const h=hist.pop();pl=h.pl;boxes=h.boxes;steps=h.steps;anim=1;from=null};
+$('redo').onclick=()=>{if(mode!=='run')return;load()};
+function begin(){load();mode='run';$('panel').classList.add('hide');tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
+$('start').onclick=begin;
+function showEnd(win){$('rules').classList.add('hide');$('result').classList.remove('hide');
+  if(win){const last=level>=LEVELS.length;try{localStorage.setItem('honoshi-level',Math.min(LEVELS.length,level+1))}catch(e){}
+    $('result').innerHTML=last?`${level} 頁目 ぜんぶもどした！<br><span style="font-size:15px">この本はおしまい。おつかれさま</span>`:`${level} 頁目 もどせた！<br><span style="font-size:15px">${steps} 歩（いちばん少ないと ${opt} 歩）</span>`;
+    if(!last)level++;$('start').textContent=last?'もう一度':`つぎへ（${level}頁目）`}
+  else{$('result').innerHTML=`ろうそくがもえつきた…<br><span style="font-size:15px">「はじめから」でもう一度</span>`;$('start').textContent='もう一度'}
+  $('panel').classList.remove('hide');mode='title'}
+function update(dt){anim=Math.min(1,anim+dt*12);if(mode==='win'||mode==='lose'){endT+=dt;if(endT>1)showEnd(mode==='win')}}
+// ---------- drawing ----------
+const XY=k=>[gx+(k%LW)*cs,gy+Math.floor(k/LW)*cs];
+function lerpXY(a,b,k){const[ax,ay]=XY(a),[bx,by]=XY(b);return[ax+(bx-ax)*k,ay+(by-ay)*k]}
+function draw(){Book.windowBegin(cx,W,H,win);cx.fillStyle='#3a2418';cx.fillRect(win.x,win.y,win.w,win.h);
+  if(walls){for(let y=0;y<LH;y++)for(let x=0;x<LW;x++){const k=y*LW+x,[px,py]=XY(k);
+      if(walls.has(k)){cx.fillStyle='#5a3420';cx.fillRect(px,py,cs,cs);// shelf with book spines
+        for(let i=0;i<4;i++){cx.fillStyle=COLS[(x*3+y*5+i)%COLS.length];cx.globalAlpha=.75;cx.fillRect(px+3+i*(cs-6)/4,py+cs*.18+((x+i)%2)*3,(cs-6)/4-1.5,cs*.62-((x+i)%2)*3)}cx.globalAlpha=1;
+        cx.fillStyle='#7a4a2a';cx.fillRect(px,py+cs*.82,cs,cs*.18);cx.fillRect(px,py,cs,cs*.1)}
+      else{cx.fillStyle=(x+y)%2?'#efe2c4':'#e8d9b8';cx.fillRect(px,py,cs,cs)}
+      if(goals.has(k)){const g=cx.createRadialGradient(px+cs/2,py+cs/2,0,px+cs/2,py+cs/2,cs*.5);g.addColorStop(0,`rgba(255,220,120,${.55+.15*Math.sin(t*3+k)})`);g.addColorStop(1,'rgba(255,220,120,0)');cx.fillStyle=g;cx.fillRect(px,py,cs,cs);
+        cx.strokeStyle='#c9a24a';cx.lineWidth=1.5;cx.setLineDash([4,3]);cx.strokeRect(px+cs*.15,py+cs*.15,cs*.7,cs*.7);cx.setLineDash([])}}
+    // books
+    const k=1-(1-anim)**2;
+    for(const b of boxes){let[px,py]=XY(b.k);if(from&&from.b&&from.b.ref===b&&anim<1)[px,py]=lerpXY(from.b.bk,b.k,k);const on=goals.has(b.k);
+      Book.cutout(cx,p=>Book.rr(p,px+cs*.1,py+cs*.14,cs*.8,cs*.72,4),b.col,{shadow:3,grain:.45,edge:on?'#ffe58a':'rgba(255,255,255,.5)',edgeW:on?2.5:1.2});
+      cx.fillStyle='#d9b45a';cx.fillRect(px+cs*.2,py+cs*.14,cs*.06,cs*.72);cx.fillRect(px+cs*.74,py+cs*.14,cs*.06,cs*.72);cx.fillStyle='#f3e7cc';cx.fillRect(px+cs*.36,py+cs*.38,cs*.28,cs*.22)}
+    // lantern child
+    let[qx,qy]=XY(pl);if(from&&anim<1)[qx,qy]=lerpXY(from.pl,pl,k);const r=cs*.28,cxp=qx+cs/2,cyp=qy+cs*.55,bob=Math.sin(t*5)*1.5;
+    const gl=cx.createRadialGradient(cxp,cyp,0,cxp,cyp,cs*.9);gl.addColorStop(0,'rgba(255,220,140,.45)');gl.addColorStop(1,'rgba(255,220,140,0)');cx.fillStyle=gl;cx.beginPath();cx.arc(cxp,cyp,cs*.9,0,6.28);cx.fill();
+    cx.save();cx.translate(cxp,cyp+bob);cx.scale(face,1);cx.fillStyle='#ffd27a';cx.beginPath();cx.moveTo(0,-r*1.5);cx.quadraticCurveTo(r*1.2,-r*.4,r,r*.4);cx.quadraticCurveTo(0,r*1.2,-r,r*.4);cx.quadraticCurveTo(-r*1.2,-r*.4,0,-r*1.5);cx.fill();
+    cx.fillStyle='#fff3cf';cx.beginPath();cx.arc(r*.1,-r*.15,r*.48,0,6.28);cx.fill();cx.fillStyle='#5a3a3a';cx.beginPath();cx.arc(-r*.1,0,r*.1,0,6.28);cx.arc(r*.42,0,r*.1,0,6.28);cx.fill();cx.restore()}
+  Book.windowEnd(cx,win);
+  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 26px ${MINCHO}`;cx.fillStyle='#fff3d0';cx.fillText(`${level} 頁目`,W/2,win.y+34);
+  if(limit){const left=Math.max(0,limit-steps),bw=Math.min(220,win.w*.55),bx=W/2-bw/2,by=win.y+62;cx.fillStyle='rgba(0,0,0,.35)';Book.rr(cx,bx,by,bw,10,5);cx.fill();
+    cx.fillStyle=left/limit<.2?'#e07050':'#f3e7cc';Book.rr(cx,bx,by,bw*left/limit,10,5);cx.fill();cx.fillStyle='#ffc860';cx.beginPath();cx.ellipse(bx+bw*left/limit,by-4,4,7,0,0,6.28);cx.fill();
+    cx.font=`600 12px ${MINCHO}`;cx.fillStyle='rgba(255,240,200,.85)';cx.fillText(`ろうそく あと ${left} 歩`,W/2,by+26)}}
+function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
+addEventListener('resize',resize);resize();parse(level);$('start').textContent=`はじめる（${level}頁目）`;requestAnimationFrame(frame);
+window.__game={begin,step,step2:update,solveFrom:solve,get boxes(){return boxes},get pl(){return pl},get mode(){return mode},get opt(){return opt},get limit(){return limit},get LW(){return LW},get walls(){return walls},get goals(){return goals},set level(v){level=v},get level(){return level},LEVELS};
+})();
+</script>
+</body>
+</html>

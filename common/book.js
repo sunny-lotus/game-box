@@ -70,7 +70,8 @@
     efuda:{no:'第十七頁',title:'絵札あわせ',sub:'伏せた絵札を、めくってそろえる',art:'cards'},
     kaeru:{no:'第十八頁',title:'折りがえる',sub:'机の上を、前へ前へとぴょん',art:'frog'},
     sumi:{no:'第十九頁',title:'墨だまりさがし',sub:'数をたよりに、かくれた墨をさがす',art:'mines'},
-    kasane:{no:'第二十頁',title:'頁かさね',sub:'紙の束をかさねて、一冊の本に',art:'stack2'}
+    kasane:{no:'第二十頁',title:'頁かさね',sub:'紙の束をかさねて、一冊の本に',art:'stack2'},
+    oshi:{no:'第二十一頁',title:'本おし',sub:'ちらばった本を、光る場所へ',art:'push'}
   };
   function drawArt(g,kind,cx0,cy0,r){
     let sd=11;const rnd=()=>((sd=(sd*16807)%2147483647)/2147483647);
@@ -88,6 +89,10 @@
       const boat=(x,y,l,col)=>{g.fillStyle=col;g.beginPath();g.moveTo(x,y-r*.09);g.lineTo(x+l-r*.12,y-r*.09);g.lineTo(x+l,y);g.lineTo(x+l-r*.12,y+r*.09);g.lineTo(x,y+r*.09);g.fill()};
       boat(cx0-r*.6,cy0-r*.32,r*.7,'#e8574f');boat(cx0-r*.25,cy0+r*.03,r*.85,'#f2d43f');boat(cx0-r*.7,cy0+r*.4,r*.6,'#58c46a');
       for(let i=0;i<12;i++){g.fillStyle=`rgba(255,235,140,${.4+rnd()*.5})`;g.beginPath();g.arc(cx0-r+rnd()*2*r,cy0-r+rnd()*2*r,r*.025,0,6.28);g.fill()}}
+    else if(kind==='push'){g.fillStyle='#3a2418';g.fillRect(cx0-r,cy0-r,2*r,2*r);const s=r*.36;const m=['#####','#.$ #','# @ #','#####'];
+      m.forEach((row,y)=>[...row].forEach((ch,x)=>{const X=cx0+(x-2.5)*s,Y=cy0+(y-2)*s;if(ch==='#'){g.fillStyle='#5a3420';g.fillRect(X,Y,s,s);g.fillStyle='#8e2f2a';g.fillRect(X+s*.15,Y+s*.2,s*.2,s*.6);g.fillStyle='#2f5d9a';g.fillRect(X+s*.4,Y+s*.25,s*.2,s*.55);g.fillStyle='#4c6b4a';g.fillRect(X+s*.65,Y+s*.2,s*.2,s*.6)}
+        else{g.fillStyle='#efe2c4';g.fillRect(X,Y,s,s)}if(ch==='.'){g.fillStyle='rgba(255,220,120,.6)';g.fillRect(X+s*.15,Y+s*.15,s*.7,s*.7)}if(ch==='$'){g.fillStyle='#6b3f7a';g.fillRect(X+s*.1,Y+s*.15,s*.8,s*.7);g.fillStyle='#d9b45a';g.fillRect(X+s*.2,Y+s*.15,s*.06,s*.7)}
+        if(ch==='@'){g.fillStyle='#ffd27a';g.beginPath();g.arc(X+s/2,Y+s*.55,s*.28,0,6.28);g.fill()}}))}
     else if(kind==='stack2'){g.fillStyle='#7a5236';g.fillRect(cx0-r,cy0-r,2*r,2*r);const s=r*.38,gp=r*.04;const v=[[2,4,'',''],['',8,16,''],[2,'',32,64],['',4,'',128]];const C={2:'#f6ecd6',4:'#f0dfb8',8:'#f2c48a',16:'#e8a070',32:'#e07a6a',64:'#c85a5a',128:'#e8c86a'};
       for(let y=0;y<4;y++)for(let x=0;x<4;x++){const X=cx0-2*s-1.5*gp+x*(s+gp),Y=cy0-2*s-1.5*gp+y*(s+gp),n=v[y][x];g.fillStyle=n?C[n]:'rgba(30,15,5,.3)';g.fillRect(X,Y,s,s);
         if(n){g.fillStyle='#3a2a1c';g.font=`800 ${Math.round(s*(n>99?.32:.45))}px serif`;g.textAlign='center';g.textBaseline='middle';g.fillText(n,X+s/2,Y+s/2)}}}
