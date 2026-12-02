@@ -67,7 +67,8 @@
     kiru:{no:'第十四頁',title:'紙きり',sub:'まいあがる切り紙を、指で切る',art:'cuts'},
     golf:{no:'第十五頁',title:'紙玉ころがし',sub:'まるめた紙玉を、インク壺へ',art:'golf'},
     shimi:{no:'第十六頁',title:'紙魚たたき',sub:'本を食べる虫から、頁をまもる',art:'shimi'},
-    efuda:{no:'第十七頁',title:'絵札あわせ',sub:'伏せた絵札を、めくってそろえる',art:'cards'}
+    efuda:{no:'第十七頁',title:'絵札あわせ',sub:'伏せた絵札を、めくってそろえる',art:'cards'},
+    kaeru:{no:'第十八頁',title:'折りがえる',sub:'机の上を、前へ前へとぴょん',art:'frog'}
   };
   function drawArt(g,kind,cx0,cy0,r){
     let sd=11;const rnd=()=>((sd=(sd*16807)%2147483647)/2147483647);
@@ -85,6 +86,11 @@
       const boat=(x,y,l,col)=>{g.fillStyle=col;g.beginPath();g.moveTo(x,y-r*.09);g.lineTo(x+l-r*.12,y-r*.09);g.lineTo(x+l,y);g.lineTo(x+l-r*.12,y+r*.09);g.lineTo(x,y+r*.09);g.fill()};
       boat(cx0-r*.6,cy0-r*.32,r*.7,'#e8574f');boat(cx0-r*.25,cy0+r*.03,r*.85,'#f2d43f');boat(cx0-r*.7,cy0+r*.4,r*.6,'#58c46a');
       for(let i=0;i<12;i++){g.fillStyle=`rgba(255,235,140,${.4+rnd()*.5})`;g.beginPath();g.arc(cx0-r+rnd()*2*r,cy0-r+rnd()*2*r,r*.025,0,6.28);g.fill()}}
+    else if(kind==='frog'){const bands=[['#efe2c4',.75],['#6a4430',.45],['#1f2a48',.15],['#efe2c4',-.15],['#6a4430',-.45],['#1f2a48',-.75]];
+      bands.forEach(([c,y])=>{g.fillStyle=c;g.fillRect(cx0-r,cy0+y*r-r*.15,2*r,r*.3)});
+      g.fillStyle='#e8b84a';g.fillRect(cx0-r*.7,cy0+r*.38,r*.6,r*.14);g.fillStyle='#c9a24a';g.fillRect(cx0+r*.1,cy0+r*.08,r*.55,r*.14);g.fillStyle='#4a80b8';g.fillRect(cx0+r*.2,cy0-r*.52,r*.6,r*.14);
+      const s=r*.17,fx=cx0-r*.1,fy=cy0-r*.15;g.fillStyle='#6ab06a';g.beginPath();g.moveTo(fx,fy-s);g.lineTo(fx+s,fy+s*.1);g.lineTo(fx+s*.6,fy+s*.7);g.lineTo(fx-s*.6,fy+s*.7);g.lineTo(fx-s,fy+s*.1);g.fill();
+      g.fillStyle='#fff';g.beginPath();g.arc(fx-s*.35,fy-s*.45,s*.2,0,6.28);g.arc(fx+s*.35,fy-s*.45,s*.2,0,6.28);g.fill()}
     else if(kind==='cards'){g.fillStyle='#3a5a4a';g.fillRect(cx0-r,cy0-r,2*r,2*r);const w=r*.38,h=r*.52;
       [[-.45,-.32,0],[0,-.32,1],[.45,-.32,0],[-.45,.32,1],[0,.32,0],[.45,.32,0]].forEach(([x,y,up])=>{const X=cx0+x*r-w/2,Y=cy0+y*r-h/2;g.fillStyle=up?'#f3e7cc':'#2a3a6a';g.fillRect(X,Y,w,h);g.strokeStyle='#c9a24a';g.lineWidth=r*.015;g.strokeRect(X+2,Y+2,w-4,h-4);
         if(up){g.fillStyle='#d8a93a';g.beginPath();for(let i=0;i<10;i++){const a=i*Math.PI/5-Math.PI/2,q=i%2?w*.12:w*.28;g.lineTo(X+w/2+Math.cos(a)*q,Y+h*.45+Math.sin(a)*q)}g.fill()}})}
