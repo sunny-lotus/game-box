@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>インク分け</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../common/book.css">
+<script src="../common/book.js"></script>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  canvas{display:block;position:fixed;left:0;top:0}
+  #tools{position:fixed;left:0;right:0;bottom:30px;display:flex;justify-content:center;gap:12px;z-index:5}
+  #tools .bk-btn.sub{background:#f3e7cc;margin:0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
+<div id="tools"><button id="undo" class="bk-btn sub">ひとつもどす</button><button id="redo" class="bk-btn sub">はじめから</button></div>
+<div id="panel" class="bk-panel"><div class="bk-card">
+  <p class="chap">第 八 頁</p>
+  <h1>インク分け</h1>
+  <span class="orn-slot"></span>
+  <p id="rules">まざってしまったインクを、色ごとの瓶にもどそう。<br>瓶をタップして、つぎに注ぐ瓶をタップ。<br>いちばん上が同じ色か、空の瓶にだけ注げる。</p>
+  <p id="result" class="big hide"></p>
+  <button id="start" class="bk-btn">はじめる</button>
+</div></div>
+<script>
+(()=>{
+const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
+const MUTE=/[?&]mute=1/.test(location.search);
+const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
+const INKS=['#2f5d9a','#a8322c','#4c7a48','#d8a93a','#6b3f7a','#d9774a','#2f7a7a','#c86a8a','#4a3426','#8fb0d8'];
+const CAP=4;
+let W,H,DPR,win,lay=[];
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
+  win={x:16,y:16,w:W-32,h:H-32,r:16};layout()}
+let ac=null;
+function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+let level=1;try{level=Math.max(1,+localStorage.getItem('inkwake-level')||1)}catch(e){}
+let mode='title',tubes=[],start0=[],hist=[],sel=-1,anim=null,moves=0,t=0,last=0,endT=0,sparks=[],doneT={};
+
+// ---------- level generation (checked by a small solver) ----------
+function rngFor(seed){let s=(seed*7919+101)%2147483647||1;return()=>((s=(s*16807)%2147483647)/2147483647)}
+const top=tb=>tb[tb.length-1];
+function canPour(a,b){if(a===b)return false;const A=tubes2[a],B=tubes2[b];if(!A.length||B.length>=CAP)return false;if(B.length&&top(B)!==top(A))return false;
+  if(!B.length&&A.every(c=>c===A[0]))return false;return true}
+let tubes2;
+function pourOn(ts,a,b){const A=ts[a],B=ts[b],c=top(A);let n=0;while(A.length&&top(A)===c&&B.length<CAP){B.push(A.pop());n++}return n}
+const solvedState=ts=>ts.every(tb=>!tb.length||(tb.length===CAP&&tb.every(c=>c===tb[0])));
+function solve(ts,limit=60000){const seen=new Set();let count=0;const path=[];
+  function key(s){return s.map(tb=>tb.join(',')).sort().join('|')}
+  function dfs(s){if(solvedState(s))return true;if(++count>limit)return false;const k=key(s);if(seen.has(k))return false;seen.add(k);
+    tubes2=s;for(let a=0;a<s.length;a++)for(let b=0;b<s.length;b++){tubes2=s;if(!canPour(a,b))continue;const n=s.map(x=>x.slice());pourOn(n,a,b);path.push([a,b]);if(dfs(n))return true;path.pop()}return false}
+  const ok=dfs(ts.map(x=>x.slice()));return ok?path:null}
+function gen(lv){const R=rngFor(lv);const nc=Math.min(9,3+Math.floor((lv-1)/2)),empty=lv>=12?2:2;
+  for(let tries=0;tries<40;tries++){const bag=[];for(let c=0;c<nc;c++)for(let i=0;i<CAP;i++)bag.push(c);
+    for(let i=bag.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]]}
+    const ts=[];for(let c=0;c<nc;c++)ts.push(bag.slice(c*CAP,c*CAP+CAP));for(let e=0;e<empty;e++)ts.push([]);
+    if(ts.some(tb=>tb.length===CAP&&tb.every(c=>c===tb[0])))continue;
+    if(solve(ts,40000))return ts}
+  const ts=[];for(let c=0;c<nc;c++)ts.push([c,c,c,c]);ts.push([]);ts.push([]);pourOn(ts,0,nc);return ts}
+
+// ---------- layout ----------
+function layout(){const n=tubes.length||5;const perRow=n<=5?n:Math.ceil(n/2);const rows=n<=5?1:2;
+  const bw=Math.min(66,(win.w-24)/perRow*.62),bh=bw*2.9,gapX=(win.w-perRow*bw)/(perRow+1);
+  const areaTop=win.y+110,areaH=win.y+win.h-120-areaTop,rowH=bh+40;const y0=areaTop+Math.max(0,(areaH-rows*rowH)/2)+20;
+  lay=[];for(let i=0;i<n;i++){const r=rows===1?0:(i<perRow?0:1),k=r===0?i:i-perRow,inRow=r===0?Math.min(perRow,n):n-perRow;
+    const gx=(win.w-inRow*bw)/(inRow+1);lay.push({x:win.x+gx+k*(bw+gx),y:y0+r*rowH,w:bw,h:bh})}}
+addEventListener('resize',resize);resize();
+
+function load(){tubes=gen(level);start0=tubes.map(x=>x.slice());hist=[];sel=-1;anim=null;moves=0;doneT={};layout()}
+function pourMove(a,b){tubes2=tubes;if(!canPour(a,b))return false;hist.push(tubes.map(x=>x.slice()));const c=top(tubes[a]);const n=pourOn(tubes,a,b);moves++;
+  anim={a,b,c,n,t:0};tone(420+60*tubes[b].length,.12,'triangle',.06);tone(300,.18,'sine',.04,.05,1.3);
+  const B=tubes[b];if(B.length===CAP&&B.every(x=>x===B[0])){doneT[b]=0;tone(784,.15,'triangle',.07,.15);tone(1046,.2,'triangle',.06,.25);const L=lay[b];for(let i=0;i<14;i++){const an=Math.random()*6.28;sparks.push({x:L.x+L.w/2,y:L.y,vx:Math.cos(an)*120,vy:Math.sin(an)*120-60,t:0,c:INKS[B[0]]})}}
+  if(solvedState(tubes)){mode='win';endT=0}else if(!anyMove()){mode='stuck';endT=0}
+  return true}
+function anyMove(){tubes2=tubes;for(let a=0;a<tubes.length;a++)for(let b=0;b<tubes.length;b++)if(canPour(a,b))return true;return false}
+function hit(x,y){return lay.findIndex(L=>x>L.x-10&&x<L.x+L.w+10&&y>L.y-30&&y<L.y+L.h+10)}
+cv.addEventListener('pointerdown',e=>{if(mode!=='run')return;const i=hit(e.clientX,e.clientY);if(i<0){sel=-1;return}
+  if(sel<0){if(tubes[i].length){sel=i;tone(600,.05,'triangle',.04)}return}
+  if(i===sel){sel=-1;return}
+  if(pourMove(sel,i))sel=-1;else{tone(200,.1,'square',.03);sel=tubes[i].length?i:-1}});
+$('undo').onclick=()=>{if(mode!=='run'||!hist.length)return;tubes=hist.pop();sel=-1;anim=null;moves++;doneT={}};
+$('redo').onclick=()=>{if(mode!=='run'&&mode!=='stuck')return;tubes=start0.map(x=>x.slice());hist=[];sel=-1;anim=null;moves=0;doneT={};mode='run';$('panel').classList.add('hide')};
+function begin(){if(mode==='title'||mode==='over')load();mode='run';$('panel').classList.add('hide');tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
+$('start').onclick=begin;
+function showStart(){$('start').textContent=`はじめる（${level}頁目）`}
+function showEnd(win){$('rules').classList.add('hide');$('result').classList.remove('hide');
+  if(win){try{localStorage.setItem('inkwake-level',level+1)}catch(e){}$('result').innerHTML=`${level}頁目 できあがり！<br><span style="font-size:15px">${moves} 回で分けられた</span>`;level++;$('start').textContent=`つぎへ（${level}頁目）`;mode='over'}
+  else{$('result').innerHTML=`もう注げる瓶がない…<br><span style="font-size:15px">「ひとつもどす」か、はじめから</span>`;$('start').textContent='はじめから';mode='stuckpanel'}
+  $('panel').classList.remove('hide')}
+$('start').addEventListener('click',()=>{if(mode==='stuckpanel'){tubes=start0.map(x=>x.slice());hist=[];moves=0;doneT={};mode='run';$('panel').classList.add('hide')}},true);
+
+function update(dt){if(anim){anim.t+=dt;if(anim.t>.45)anim=null}
+  for(const k in doneT)doneT[k]+=dt;
+  for(const s of sparks){s.t+=dt;s.x+=s.vx*dt;s.y+=s.vy*dt;s.vy+=200*dt}sparks=sparks.filter(s=>s.t<.8);
+  if(mode==='win'){endT+=dt;if(endT>1.1)showEnd(true)}
+  if(mode==='stuck'){endT+=dt;if(endT>.9){showEnd(false)}}}
+
+// ---------- drawing ----------
+function bottlePath(p,x,y,w,h){const nw=w*.5,nh=h*.12,r=w*.28;p.beginPath();p.moveTo(x+w/2-nw/2,y);p.lineTo(x+w/2+nw/2,y);p.lineTo(x+w/2+nw/2,y+nh);p.quadraticCurveTo(x+w,y+nh,x+w,y+nh+r);
+  p.lineTo(x+w,y+h-r);p.quadraticCurveTo(x+w,y+h,x+w-r,y+h);p.lineTo(x+r,y+h);p.quadraticCurveTo(x,y+h,x,y+h-r);p.lineTo(x,y+nh+r);p.quadraticCurveTo(x,y+nh,x+w/2-nw/2,y+nh);p.closePath()}
+function drawBottle(i){const L=lay[i];if(!L)return;const tb=tubes[i];let x=L.x,y=L.y;if(i===sel)y-=18;
+  const full=tb.length===CAP&&tb.every(c=>c===tb[0]);
+  // shadow on the shelf
+  cx.fillStyle='rgba(20,10,5,.3)';cx.beginPath();cx.ellipse(L.x+L.w/2,L.y+L.h+4,L.w*.55,6,0,0,6.28);cx.fill();
+  // glass back
+  bottlePath(cx,x,y,L.w,L.h);cx.fillStyle='rgba(220,235,255,.12)';cx.fill();
+  // ink layers
+  const inner=L.h*.84,lh=inner/CAP,by=y+L.h-3;
+  cx.save();bottlePath(cx,x+3,y+3,L.w-6,L.h-6);cx.clip();
+  let showN=tb.length;let pend=0;if(anim&&anim.b===i){pend=Math.max(0,anim.n*(1-Math.min(1,anim.t/.35)))}
+  for(let k=0;k<showN;k++){let hh=lh;if(k>=showN-anim?.n&&anim&&anim.b===i)hh=lh*(1-pend/anim.n);const yy=by-(k+1)*lh+(lh-hh);
+    cx.fillStyle=INKS[tb[k]];cx.fillRect(x,yy,L.w,hh+1)}
+  if(anim&&anim.a===i){const fade=Math.max(0,1-anim.t/.35);for(let k=0;k<anim.n;k++){const yy=by-(tb.length+k+1)*lh;cx.globalAlpha=fade;cx.fillStyle=INKS[anim.c];cx.fillRect(x,yy,L.w,lh+1);cx.globalAlpha=1}}
+  cx.globalAlpha=.3;cx.globalCompositeOperation='multiply';cx.fillStyle=Book.paperPattern(cx);cx.fillRect(x,y,L.w,L.h);cx.globalAlpha=1;cx.globalCompositeOperation='source-over';
+  for(let k=1;k<tb.length;k++){cx.fillStyle='rgba(255,255,255,.12)';cx.fillRect(x,by-k*lh-1,L.w,1.5)}
+  cx.restore();
+  // glass front
+  bottlePath(cx,x,y,L.w,L.h);cx.lineWidth=2.5;cx.strokeStyle=i===sel?'#ffe58a':'rgba(230,240,255,.75)';cx.stroke();
+  cx.fillStyle='rgba(255,255,255,.22)';cx.fillRect(x+L.w*.16,y+L.h*.25,L.w*.08,L.h*.55);
+  // cork appears when the bottle is finished
+  if(full){const k=Math.min(1,(doneT[i]??1)/.3);const cw=L.w*.56,ch=L.h*.1;Book.cutout(cx,p=>Book.rr(p,x+L.w/2-cw/2,y-ch*.6-(1-k)*30,cw,ch,3),'#b08a5a',{shadow:2,grain:.5});
+    // paper label
+    Book.cutout(cx,p=>Book.rr(p,x+L.w*.12,y+L.h*.42,L.w*.76,L.h*.18,3),'#f3e7cc',{shadow:1,grain:.4,edge:false});cx.fillStyle=INKS[tb[0]];cx.beginPath();cx.arc(x+L.w/2,y+L.h*.51,L.w*.12,0,6.28);cx.fill()}
+}
+function draw(){Book.windowBegin(cx,W,H,win);
+  const bg=cx.createLinearGradient(0,win.y,0,win.y+win.h);bg.addColorStop(0,'#3a2a3e');bg.addColorStop(1,'#6a4a3a');cx.fillStyle=bg;cx.fillRect(win.x,win.y,win.w,win.h);
+  const lg=cx.createRadialGradient(W*.7,win.y+40,0,W*.7,win.y+40,win.h*.8);lg.addColorStop(0,'rgba(255,214,140,.3)');lg.addColorStop(1,'rgba(255,214,140,0)');cx.fillStyle=lg;cx.fillRect(win.x,win.y,win.w,win.h);
+  // shelves under each row
+  const rowsY=[...new Set(lay.map(L=>L.y+L.h))];for(const y of rowsY)Book.cutout(cx,p=>{p.beginPath();p.rect(win.x-10,y+4,win.w+20,14)},'#6a3e22',{shadow:4,grain:.5,edge:'rgba(255,220,170,.35)'});
+  // pouring stream
+  if(anim&&anim.t<.35){const A=lay[anim.a],B=lay[anim.b];cx.strokeStyle=INKS[anim.c];cx.lineWidth=5;cx.lineCap='round';cx.beginPath();const sx=A.x+A.w/2,sy=A.y-18,ex=B.x+B.w/2,ey=B.y+B.h*.2;
+    cx.moveTo(sx,sy);cx.quadraticCurveTo((sx+ex)/2,Math.min(sy,ey)-60,ex,ey);cx.globalAlpha=1-anim.t/.35;cx.stroke();cx.globalAlpha=1}
+  for(let i=0;i<tubes.length;i++)drawBottle(i);
+  for(const s of sparks){cx.globalAlpha=1-s.t/.8;cx.fillStyle=s.c;cx.fillRect(s.x-2,s.y-2,4,4);cx.globalAlpha=1}
+  Book.windowEnd(cx,win);
+  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 26px ${MINCHO}`;cx.fillStyle='#fff3d0';cx.fillText(`${level} 頁目`,W/2,win.y+40);
+  cx.font=`600 13px ${MINCHO}`;cx.fillStyle='rgba(255,240,200,.8)';cx.fillText(`${moves} 回`,W/2,win.y+68)}
+function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
+load();showStart();requestAnimationFrame(frame);
+window.__game={begin,pourMove,step:update,solve:()=>solve(tubes),get tubes(){return tubes},get mode(){return mode},get level(){return level},set level(v){level=v;load();showStart()}};
+})();
+</script>
+</body>
+</html>

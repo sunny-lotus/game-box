@@ -57,7 +57,8 @@
     kami:{no:'第四頁',title:'紙の行進',sub:'墨のけものから頁をまもる',art:'march'},
     hon:{no:'第五頁',title:'本つみ',sub:'書庫の灯りの下で、本をつむ',art:'books'},
     bin:{no:'第六頁',title:'灯りの瓶',sub:'ふれあう灯りは、ひとつに育つ',art:'jar'},
-    pen:{no:'第七頁',title:'羽ペンの的',sub:'回る星図に、羽ペンを投げる',art:'wheel'}
+    pen:{no:'第七頁',title:'羽ペンの的',sub:'回る星図に、羽ペンを投げる',art:'wheel'},
+    ink:{no:'第八頁',title:'インク分け',sub:'まざったインクを、色ごとの瓶へ',art:'inks'}
   };
   function drawArt(g,kind,cx0,cy0,r){
     let sd=11;const rnd=()=>((sd=(sd*16807)%2147483647)/2147483647);
@@ -75,6 +76,11 @@
       const boat=(x,y,l,col)=>{g.fillStyle=col;g.beginPath();g.moveTo(x,y-r*.09);g.lineTo(x+l-r*.12,y-r*.09);g.lineTo(x+l,y);g.lineTo(x+l-r*.12,y+r*.09);g.lineTo(x,y+r*.09);g.fill()};
       boat(cx0-r*.6,cy0-r*.32,r*.7,'#e8574f');boat(cx0-r*.25,cy0+r*.03,r*.85,'#f2d43f');boat(cx0-r*.7,cy0+r*.4,r*.6,'#58c46a');
       for(let i=0;i<12;i++){g.fillStyle=`rgba(255,235,140,${.4+rnd()*.5})`;g.beginPath();g.arc(cx0-r+rnd()*2*r,cy0-r+rnd()*2*r,r*.025,0,6.28);g.fill()}}
+    else if(kind==='inks'){const bg=g.createLinearGradient(0,cy0-r,0,cy0+r);bg.addColorStop(0,'#3a2a3e');bg.addColorStop(1,'#6a4a3a');g.fillStyle=bg;g.fillRect(cx0-r,cy0-r,2*r,2*r);
+      g.fillStyle='#6a3e22';g.fillRect(cx0-r,cy0+r*.5,2*r,r*.12);
+      const sets=[['#2f5d9a','#a8322c','#2f5d9a','#d8a93a'],['#a8322c','#d8a93a','#4c7a48'],['#4c7a48','#4c7a48','#2f5d9a','#a8322c']];
+      sets.forEach((s,i)=>{const bw=r*.32,bh=r*.85,x=cx0-r*.6+i*r*.43,y=cy0+r*.5-bh;s.forEach((c,k)=>{g.fillStyle=c;g.fillRect(x+2,y+bh-(k+1)*bh*.2-2,bw-4,bh*.2)});
+        g.strokeStyle='rgba(230,240,255,.8)';g.lineWidth=r*.02;B.rr(g,x,y,bw,bh,bw*.25);g.stroke();g.fillStyle='rgba(255,255,255,.2)';g.fillRect(x+bw*.15,y+bh*.2,bw*.1,bh*.5)})}
     else if(kind==='wheel'){const bg=g.createLinearGradient(0,cy0-r,0,cy0+r);bg.addColorStop(0,'#14263a');bg.addColorStop(1,'#2e4a52');g.fillStyle=bg;g.fillRect(cx0-r,cy0-r,2*r,2*r);
       const wr=r*.42,wy=cy0-r*.12;
       for(const a of[.3,1.6,2.9,4.3,5.4]){const ex=cx0+Math.cos(a)*wr*1.75,ey=wy+Math.sin(a)*wr*1.75;g.strokeStyle='#5a3a22';g.lineWidth=r*.02;g.beginPath();g.moveTo(cx0+Math.cos(a)*wr,wy+Math.sin(a)*wr);g.lineTo(ex,ey);g.stroke();g.fillStyle='#f6ecd6';g.beginPath();g.ellipse(ex-Math.cos(a)*wr*.25,ey-Math.sin(a)*wr*.25,wr*.28,wr*.08,a,0,6.28);g.fill()}
