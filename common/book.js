@@ -68,7 +68,8 @@
     golf:{no:'第十五頁',title:'紙玉ころがし',sub:'まるめた紙玉を、インク壺へ',art:'golf'},
     shimi:{no:'第十六頁',title:'紙魚たたき',sub:'本を食べる虫から、頁をまもる',art:'shimi'},
     efuda:{no:'第十七頁',title:'絵札あわせ',sub:'伏せた絵札を、めくってそろえる',art:'cards'},
-    kaeru:{no:'第十八頁',title:'折りがえる',sub:'机の上を、前へ前へとぴょん',art:'frog'}
+    kaeru:{no:'第十八頁',title:'折りがえる',sub:'机の上を、前へ前へとぴょん',art:'frog'},
+    sumi:{no:'第十九頁',title:'墨だまりさがし',sub:'数をたよりに、かくれた墨をさがす',art:'mines'}
   };
   function drawArt(g,kind,cx0,cy0,r){
     let sd=11;const rnd=()=>((sd=(sd*16807)%2147483647)/2147483647);
@@ -86,6 +87,10 @@
       const boat=(x,y,l,col)=>{g.fillStyle=col;g.beginPath();g.moveTo(x,y-r*.09);g.lineTo(x+l-r*.12,y-r*.09);g.lineTo(x+l,y);g.lineTo(x+l-r*.12,y+r*.09);g.lineTo(x,y+r*.09);g.fill()};
       boat(cx0-r*.6,cy0-r*.32,r*.7,'#e8574f');boat(cx0-r*.25,cy0+r*.03,r*.85,'#f2d43f');boat(cx0-r*.7,cy0+r*.4,r*.6,'#58c46a');
       for(let i=0;i<12;i++){g.fillStyle=`rgba(255,235,140,${.4+rnd()*.5})`;g.beginPath();g.arc(cx0-r+rnd()*2*r,cy0-r+rnd()*2*r,r*.025,0,6.28);g.fill()}}
+    else if(kind==='mines'){g.fillStyle='#efe2c4';g.fillRect(cx0-r,cy0-r,2*r,2*r);const s=r*.36;const map=['c1c','1b2','c2c'];
+      for(let y=0;y<3;y++)for(let x=0;x<3;x++){const ch=map[y][x],X=cx0+(x-1.5)*s,Y=cy0+(y-1.5)*s;g.fillStyle=ch==='c'?'#c9a77a':'#f6ecd6';g.fillRect(X+1,Y+1,s-2,s-2);
+        if(ch==='b'){g.fillStyle='#1f1a30';g.beginPath();g.arc(X+s/2,Y+s/2,s*.3,0,6.28);g.fill()}else if(ch!=='c'){g.fillStyle=ch==='1'?'#2f5d9a':'#4c7a48';g.font=`800 ${Math.round(s*.6)}px serif`;g.textAlign='center';g.textBaseline='middle';g.fillText(ch,X+s/2,Y+s/2)}}
+      g.fillStyle='#a8322c';g.fillRect(cx0+.5*s+s*.38,cy0+.5*s+s*.12,s*.24,s*.7)}
     else if(kind==='frog'){const bands=[['#efe2c4',.75],['#6a4430',.45],['#1f2a48',.15],['#efe2c4',-.15],['#6a4430',-.45],['#1f2a48',-.75]];
       bands.forEach(([c,y])=>{g.fillStyle=c;g.fillRect(cx0-r,cy0+y*r-r*.15,2*r,r*.3)});
       g.fillStyle='#e8b84a';g.fillRect(cx0-r*.7,cy0+r*.38,r*.6,r*.14);g.fillStyle='#c9a24a';g.fillRect(cx0+r*.1,cy0+r*.08,r*.55,r*.14);g.fillStyle='#4a80b8';g.fillRect(cx0+r*.2,cy0-r*.52,r*.6,r*.14);
