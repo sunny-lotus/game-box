@@ -60,7 +60,8 @@
     pen:{no:'第七頁',title:'羽ペンの的',sub:'回る星図に、羽ペンを投げる',art:'wheel'},
     ink:{no:'第八頁',title:'インク分け',sub:'まざったインクを、色ごとの瓶へ',art:'inks'},
     kat:{no:'第九頁',title:'活字はめ',sub:'組み版に活字をはめて、刷る',art:'type'},
-    kiri:{no:'第十頁',title:'切り紙くずし',sub:'灯りの玉で、切り紙をはがす',art:'paperwall'}
+    kiri:{no:'第十頁',title:'切り紙くずし',sub:'灯りの玉で、切り紙をはがす',art:'paperwall'},
+    himo:{no:'第十一頁',title:'しおりひも',sub:'原稿用紙の上で、字をあつめる',art:'ribbon'}
   };
   function drawArt(g,kind,cx0,cy0,r){
     let sd=11;const rnd=()=>((sd=(sd*16807)%2147483647)/2147483647);
@@ -78,6 +79,10 @@
       const boat=(x,y,l,col)=>{g.fillStyle=col;g.beginPath();g.moveTo(x,y-r*.09);g.lineTo(x+l-r*.12,y-r*.09);g.lineTo(x+l,y);g.lineTo(x+l-r*.12,y+r*.09);g.lineTo(x,y+r*.09);g.fill()};
       boat(cx0-r*.6,cy0-r*.32,r*.7,'#e8574f');boat(cx0-r*.25,cy0+r*.03,r*.85,'#f2d43f');boat(cx0-r*.7,cy0+r*.4,r*.6,'#58c46a');
       for(let i=0;i<12;i++){g.fillStyle=`rgba(255,235,140,${.4+rnd()*.5})`;g.beginPath();g.arc(cx0-r+rnd()*2*r,cy0-r+rnd()*2*r,r*.025,0,6.28);g.fill()}}
+    else if(kind==='ribbon'){g.fillStyle='#f6ecd2';g.fillRect(cx0-r,cy0-r,2*r,2*r);const s=r*.25;g.strokeStyle='rgba(190,80,70,.5)';g.lineWidth=1;
+      for(let i=-4;i<4;i++)for(let j=-4;j<4;j++)g.strokeRect(cx0+i*s+2,cy0+j*s+2,s-4,s-4);
+      g.strokeStyle='#a8322c';g.lineWidth=s*.55;g.lineCap='round';g.lineJoin='round';g.beginPath();g.moveTo(cx0-2.5*s,cy0+1.5*s);g.lineTo(cx0-.5*s,cy0+1.5*s);g.lineTo(cx0-.5*s,cy0-.5*s);g.lineTo(cx0+1.5*s,cy0-.5*s);g.stroke();
+      g.fillStyle='#c9a24a';g.beginPath();g.arc(cx0+1.5*s,cy0-.5*s,s*.3,0,6.28);g.fill();g.fillStyle='#8a4a10';g.font=`800 ${Math.round(s*.7)}px serif`;g.textAlign='center';g.textBaseline='middle';g.fillText('星',cx0+2.5*s,cy0-2.5*s+s*.05)}
     else if(kind==='paperwall'){const bg=g.createLinearGradient(0,cy0-r,0,cy0+r);bg.addColorStop(0,'#2a3050');bg.addColorStop(1,'#4a3a5a');g.fillStyle=bg;g.fillRect(cx0-r,cy0-r,2*r,2*r);
       const P=['#e8a0a8','#f0c070','#a8d08a','#8cc0e0','#b8a0e0'];const bw=r*.24,bh=r*.13;
       for(let rr=0;rr<4;rr++)for(let cc=0;cc<6;cc++){if(rr===3&&(cc===2||cc===3))continue;g.fillStyle=P[(rr+cc)%5];g.fillRect(cx0-r*.78+cc*(bw+r*.03),cy0-r*.6+rr*(bh+r*.03),bw,bh)}
