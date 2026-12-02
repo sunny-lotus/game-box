@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>墨の鍵盤</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../common/book.css">
+<script src="../common/book.js"></script>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  canvas{display:block;position:fixed;left:0;top:0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
+<div id="panel" class="bk-panel"><div class="bk-card">
+  <p class="chap">第 二 十 三 頁</p>
+  <h1>墨の鍵盤</h1>
+  <span class="orn-slot"></span>
+  <p id="rules">五線紙の上を、墨の鍵が流れてくる。<br>いちばん下の<b>墨の鍵</b>から、じゅんばんに<b>タップ</b>しよう。たたくと曲が鳴る。<br>白い紙をたたくか、墨の鍵を見のがしたらおしまい。</p>
+  <p id="result" class="big hide"></p>
+  <button id="start" class="bk-btn">はじめる</button>
+</div></div>
+<script>
+(()=>{
+const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
+const MUTE=/[?&]mute=1/.test(location.search);
+const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
+const LANES=4;
+// a little tune made for this page (pentatonic, so any order sounds kind)
+const SCALE=[392,440,523.25,587.33,659.25,783.99,880,1046.5];
+const TUNE=[2,3,4,4,3,2,1,2, 4,5,6,5,4,3,2,3, 2,3,4,6,5,4,3,2, 1,2,3,2,1,0,1,2];
+let W,H,DPR,win,lw,rh;
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
+  win={x:16,y:16,w:W-32,h:H-32,r:16};const fw=Math.min(win.w,420);lw=fw/LANES;rh=Math.min(win.h/4.2,190)}
+addEventListener('resize',resize);resize();
+const fx0=()=>W/2-lw*LANES/2;
+let ac=null;
+function note(f){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const t=ac.currentTime;
+  [[1,.11,'triangle'],[2,.03,'sine'],[3,.015,'sine']].forEach(([m,v,ty])=>{const o=ac.createOscillator(),g=ac.createGain();o.type=ty;o.frequency.setValueAtTime(f*m,t);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.005);g.gain.exponentialRampToValueAtTime(.0008,t+.9/m);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+1)})}catch(e){}}
+function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+let best=0;try{best=+localStorage.getItem('sumikenban-best')||0}catch(e){}
+// rows[i] sits at world height i*rh; scroll grows; row screen bottom = bottomY - (i*rh - scroll)
+let mode='title',rows=[],scroll=0,speed=0,score=0,started=false,t=0,last=0,endT=0,wrong=null,flash=[];
+function lane(){return Math.floor(Math.random()*LANES)}
+function reset(){rows=[];for(let i=0;i<60;i++)rows.push({lane:lane(),hit:false});scroll=0;speed=0;score=0;started=false;endT=0;wrong=null;flash=[]}
+const bottomY=()=>win.y+win.h;
+const rowBottom=i=>bottomY()-(i*rh-scroll)-rh*.6;
+function current(){return rows.findIndex(r=>!r.hit)}
+function tapLane(l){if(mode!=="run")return false;const i=current();const r=rows[i];if(rowBottom(i)<win.y+rh*.5)return false;
+  if(r.lane===l){r.hit=true;r.ht=0;score++;note(SCALE[TUNE[(score-1)%TUNE.length]]);if(!started){started=true;speed=rh*2.4}flash.push({i,l,t:0});
+    if(rows.length-i<30)for(let k=0;k<30;k++)rows.push({lane:lane(),hit:false});return true}
+  // a wrong tap only counts on the row that is up now
+  wrong={i,l};mode='lose';endT=0;tone(140,.5,'sawtooth',.07,0,.6);return false}
+cv.addEventListener('pointerdown',e=>{if(mode!=='run')return;const l=Math.floor((e.clientX-fx0())/lw);if(l<0||l>=LANES)return;tapLane(l)});
+addEventListener('keydown',e=>{const k={KeyD:0,KeyF:1,KeyJ:2,KeyK:3,Digit1:0,Digit2:1,Digit3:2,Digit4:3}[e.code];if(k!=null)tapLane(k)});
+function start(){reset();mode='run';$('panel').classList.add('hide')}
+$('start').onclick=start;
+function showEnd(){const nb=score>best;if(nb){best=score;try{localStorage.setItem('sumikenban-best',best)}catch(e){}}
+  $('rules').classList.add('hide');$('result').innerHTML=`${score} 音ひけた<br><span style="font-size:15px">${nb?'新記録！':'さいこう '+best+' 音'}</span>`;$('result').classList.remove('hide');
+  $('start').textContent='もう一度';$('panel').classList.remove('hide');mode='title'}
+function update(dt){for(const f of flash)f.t+=dt;flash=flash.filter(f=>f.t<.4);for(const r of rows)if(r.hit)r.ht+=dt;
+  if(mode==='run'&&started){speed=Math.min(rh*9,rh*2.4+score*rh*.045);scroll+=speed*dt;
+    const i=current();if(rowBottom(i)-rh>bottomY()-rh*.15){wrong={i,l:rows[i].lane,miss:true};mode='lose';endT=0;tone(140,.5,'sawtooth',.07,0,.6)}}
+  if(mode==='lose'){endT+=dt;if(endT>1.2)showEnd()}}
+// ---------- drawing ----------
+function draw(){Book.windowBegin(cx,W,H,win);
+  cx.fillStyle='#f3e7cc';cx.fillRect(win.x,win.y,win.w,win.h);cx.save();cx.globalAlpha=.5;cx.globalCompositeOperation='multiply';cx.fillStyle=Book.paperPattern(cx);cx.fillRect(win.x,win.y,win.w,win.h);cx.restore();
+  const x0=fx0();
+  // staff lines drift with the music
+  cx.strokeStyle="rgba(90,70,50,.1)";cx.lineWidth=1;const sp=rh/5;for(let y=bottomY()+((scroll*.999)%sp)-sp;y>win.y;y-=sp){cx.beginPath();cx.moveTo(win.x,y);cx.lineTo(win.x+win.w,y);cx.stroke()}
+  cx.strokeStyle='rgba(90,70,50,.3)';for(let l=1;l<LANES;l++){cx.beginPath();cx.moveTo(x0+l*lw,win.y);cx.lineTo(x0+l*lw,win.y+win.h);cx.stroke()}
+  const cur=current();
+  rows.forEach((r,i)=>{const yb=rowBottom(i),y=yb-rh;if(yb<win.y-10||y>win.y+win.h+10)return;const x=x0+r.lane*lw;
+    if(r.hit){const a=Math.max(0,1-r.ht/.35);cx.fillStyle=`rgba(201,162,74,${.35*a+.08})`;cx.fillRect(x+3,y+3,lw-6,rh-6)}
+    else{Book.cutout(cx,p=>Book.rr(p,x+4,y+4,lw-8,rh-8,6),'#221c2c',{shadow:3,grain:.25,edge:'rgba(170,150,230,.45)'});
+      // a note head and stem in gold on the key
+      cx.fillStyle='#c9a24a';cx.beginPath();cx.ellipse(x+lw*.42,y+rh*.62,lw*.12,lw*.085,-.4,0,6.28);cx.fill();cx.fillRect(x+lw*.42+lw*.1,y+rh*.3,2.5,rh*.33);
+      if(i===cur&&!started){cx.fillStyle='#fff3d0';cx.font=`800 ${Math.round(lw*.2)}px ${MINCHO}`;cx.textAlign='center';cx.fillText('ここから',x+lw/2,y+rh*.25)}}});
+  if(wrong){const yb=rowBottom(wrong.i),y=yb-rh,x=x0+wrong.l*lw;cx.fillStyle=`rgba(200,70,60,${.4+.3*Math.sin(t*20)})`;cx.fillRect(x+3,y+3,lw-6,rh-6)}
+  for(const f of flash){const yb=rowBottom(f.i),y=yb-rh,x=x0+f.l*lw,a=1-f.t/.4;cx.strokeStyle=`rgba(255,220,120,${a})`;cx.lineWidth=3;cx.strokeRect(x+4-f.t*20,y+4-f.t*20,lw-8+f.t*40,rh-8+f.t*40)}
+  Book.windowEnd(cx,win);
+  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 34px ${MINCHO}`;cx.strokeStyle='rgba(243,231,204,.9)';cx.lineWidth=5;cx.strokeText(score,W/2,win.y+40);cx.fillStyle='#8e2f2a';cx.fillText(score,W/2,win.y+40)}
+function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
+reset();requestAnimationFrame(frame);
+window.__game={start,tapLane,step:update,get rows(){return rows},get mode(){return mode},get score(){return score},current};
+})();
+</script>
+</body>
+</html>
