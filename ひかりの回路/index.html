@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>ひかりの回路</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../common/book.css">
+<script src="../common/book.js"></script>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  canvas{display:block;position:fixed;left:0;top:0}
+  #tools{position:fixed;left:0;right:0;bottom:30px;display:flex;justify-content:center;z-index:5}
+  #tools .bk-btn.sub{background:#f3e7cc;margin:0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
+<div id="tools"><button id="redo" class="bk-btn sub">はじめから</button></div>
+<div id="panel" class="bk-panel"><div class="bk-card">
+  <p class="chap">第 十 二 頁</p>
+  <h1>ひかりの回路</h1>
+  <span class="orn-slot"></span>
+  <p id="rules">紙の札を<b>タップ</b>すると、くるりと回る。<br>まん中の灯りから光の道をつないで、星をぜんぶともそう。<br>灯りの油（回せる回数）がなくなったら、おしまい。</p>
+  <p id="result" class="big hide"></p>
+  <button id="start" class="bk-btn">はじめる</button>
+</div></div>
+<script>
+(()=>{
+const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
+const MUTE=/[?&]mute=1/.test(location.search);
+const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
+// connection bits: N=1 E=2 S=4 W=8
+const DIRS=[[0,-1,1,4],[1,0,2,8],[0,1,4,1],[-1,0,8,2]];
+const rot=m=>((m<<1)|(m>>3))&15;
+let W,H,DPR,win,n=4,cs,gx,gy;
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
+  win={x:16,y:16,w:W-32,h:H-32,r:16};layout()}
+function layout(){cs=Math.floor(Math.min((win.w-30)/n,(win.h-230)/n,84));gx=Math.round(W/2-cs*n/2);gy=Math.round(win.y+100+Math.max(0,((win.h-200)-cs*n)/2))}
+let ac=null;
+function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+let level=1;try{level=Math.max(1,+localStorage.getItem('hikari-level')||1)}catch(e){}
+let mode='title',tiles=[],start0=[],src=[0,0],lit=new Set(),oil=0,oil0=0,t=0,last=0,endT=0,glowT=0;
+function rngFor(seed){let s=(seed*7919+303)%2147483647||1;return()=>((s=(s*16807)%2147483647)/2147483647)}
+function gen(lv){const R=rngFor(lv);R();n=Math.min(7,4+Math.floor((lv-1)/3));layout();
+  const sol=[];for(let i=0;i<n*n;i++)sol.push(0);src=[Math.floor(n/2),Math.floor(n/2)];
+  const seen=new Set([src[1]*n+src[0]]),stack=[src.slice()];
+  while(stack.length){const [x,y]=stack[stack.length-1];const opts=DIRS.map((d,i)=>i).filter(i=>{const nx=x+DIRS[i][0],ny=y+DIRS[i][1];return nx>=0&&ny>=0&&nx<n&&ny<n&&!seen.has(ny*n+nx)});
+    if(!opts.length){stack.pop();continue}
+    // prefer fewer branches so paths feel like lines
+    const i=opts[Math.floor(R()*opts.length)],nx=x+DIRS[i][0],ny=y+DIRS[i][1];sol[y*n+x]|=DIRS[i][2];sol[ny*n+nx]|=DIRS[i][3];seen.add(ny*n+nx);stack.push([nx,ny])}
+  tiles=sol.map(m=>{let k=Math.floor(R()*4),cur=m;for(let j=0;j<k;j++)cur=rot(cur);
+    // minimum turns back to any orientation that equals the solved one
+    let need=0,c=cur;while(c!==m&&need<4){c=rot(c);need++}return{m:cur,a:0,need}});
+  const minimal=tiles.reduce((s,tl)=>s+tl.need,0);oil=oil0=minimal+Math.max(4,Math.round(n*n*.35));
+  start0=tiles.map(tl=>({...tl}));computeLit()}
+function computeLit(){lit=new Set();const q=[src.slice()];lit.add(src[1]*n+src[0]);
+  while(q.length){const [x,y]=q.shift(),m=tiles[y*n+x].m;for(const [dx,dy,b,ob] of DIRS){if(!(m&b))continue;const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=n||ny>=n)continue;const k=ny*n+nx;if(lit.has(k)||!(tiles[k].m&ob))continue;lit.add(k);q.push([nx,ny])}}}
+const isLeaf=m=>m===1||m===2||m===4||m===8;
+function tap(x,y){if(mode!=='run')return false;const tl=tiles[y*n+x];if(!tl||oil<=0)return false;tl.m=rot(tl.m);tl.a-=Math.PI/2;oil--;
+  const before=lit.size;computeLit();tone(520+(lit.size>before?200:0),.07,'triangle',.05);
+  if(lit.size>before){const stars=[...lit].filter(k=>isLeaf(tiles[k].m)).length;tone(880,.12,'sine',.04,.05)}
+  if(lit.size===n*n){mode='win';endT=0;tone(523,.15,'triangle',.08);tone(659,.15,'triangle',.08,.12);tone(784,.15,'triangle',.08,.24);tone(1046,.4,'triangle',.08,.36)}
+  else if(oil<=0){mode='lose';endT=0;tone(300,.5,'sine',.08,0,.5)}
+  return true}
+cv.addEventListener('pointerdown',e=>{const x=Math.floor((e.clientX-gx)/cs),y=Math.floor((e.clientY-gy)/cs);if(x>=0&&y>=0&&x<n&&y<n)tap(x,y)});
+$('redo').onclick=()=>{if(mode!=='run')return;tiles=start0.map(tl=>({...tl}));oil=oil0;computeLit()};
+function begin(){gen(level);mode='run';$('panel').classList.add('hide');tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
+$('start').onclick=begin;
+function showEnd(win){$('rules').classList.add('hide');$('result').classList.remove('hide');
+  if(win){try{localStorage.setItem('hikari-level',level+1)}catch(e){}$('result').innerHTML=`${level} 頁目 ぜんぶともった！<br><span style="font-size:15px">のこりの油 ${oil}</span>`;level++;$('start').textContent=`つぎへ（${level}頁目）`}
+  else{$('result').innerHTML=`油がきれてしまった…<br><span style="font-size:15px">${lit.size} / ${n*n} の札までともった</span>`;$('start').textContent='もう一度'}
+  $('panel').classList.remove('hide');mode='title'}
+function update(dt){for(const tl of tiles)tl.a+=(0-tl.a)*Math.min(1,dt*16);glowT+=dt;
+  if(mode==='win'||mode==='lose'){endT+=dt;if(endT>(mode==='win'?1.4:1))showEnd(mode==='win')}}
+addEventListener('resize',resize);resize();
+// ---------- drawing ----------
+function drawTile(x,y,tl,on,k){const X=gx+x*cs,Y=gy+y*cs,c=cs/2,isSrc=x===src[0]&&y===src[1];
+  Book.cutout(cx,p=>Book.rr(p,X+3,Y+3,cs-6,cs-6,cs*.12),on?'#efe0bc':'#d9c8a4',{shadow:3,grain:.45,edge:'rgba(255,255,255,.5)'});
+  cx.save();cx.translate(X+c,Y+c);cx.rotate(tl.a);
+  const w=cs*.2;
+  for(const [dx,dy,b] of DIRS){if(!(tl.m&b))continue;cx.save();cx.rotate(Math.atan2(dy,dx));
+    if(on){cx.shadowColor='rgba(255,200,80,.9)';cx.shadowBlur=cs*.25}
+    cx.fillStyle=on?'#f4c24a':'#7a6a58';cx.fillRect(-w/2,-w/2,c+1,w);cx.restore()}
+  cx.fillStyle=on?'#f4c24a':'#7a6a58';cx.beginPath();cx.arc(0,0,w*.62,0,6.28);cx.fill();
+  cx.restore();
+  if(isSrc){const g=cx.createRadialGradient(X+c,Y+c,0,X+c,Y+c,cs*.7);g.addColorStop(0,'rgba(255,220,120,.8)');g.addColorStop(1,'rgba(255,220,120,0)');cx.fillStyle=g;cx.beginPath();cx.arc(X+c,Y+c,cs*.7,0,6.28);cx.fill();
+    Book.cutout(cx,p=>{p.beginPath();for(let i=0;i<16;i++){const a=i/16*6.28,r=i%2?cs*.18:cs*.27;p.lineTo(X+c+Math.cos(a)*r,Y+c+Math.sin(a)*r)}p.closePath()},'#f6b53a',{shadow:2,edge:'rgba(255,255,255,.8)'})}
+  else if(isLeaf(tl.m)){const r=cs*.2;if(on){const g=cx.createRadialGradient(X+c,Y+c,0,X+c,Y+c,cs*.6);g.addColorStop(0,`rgba(255,240,170,${.6+.2*Math.sin(glowT*4+k)})`);g.addColorStop(1,'rgba(255,240,170,0)');cx.fillStyle=g;cx.beginPath();cx.arc(X+c,Y+c,cs*.6,0,6.28);cx.fill()}
+    cx.fillStyle=on?'#fff3b0':'#5a5070';cx.beginPath();for(let i=0;i<10;i++){const a=i*Math.PI/5-Math.PI/2,q=i%2?r*.45:r;cx.lineTo(X+c+Math.cos(a)*q,Y+c+Math.sin(a)*q)}cx.closePath();cx.fill();
+    cx.strokeStyle=on?'#e0a030':'#3a3050';cx.lineWidth=1.5;cx.stroke()}}
+function draw(){Book.windowBegin(cx,W,H,win);
+  const bg=cx.createLinearGradient(0,win.y,0,win.y+win.h);bg.addColorStop(0,'#141a36');bg.addColorStop(1,'#2c2450');cx.fillStyle=bg;cx.fillRect(win.x,win.y,win.w,win.h);
+  for(let i=0;i<40;i++){cx.fillStyle=`rgba(255,250,220,${.15+.35*Math.abs(Math.sin(t*.6+i*1.9))})`;cx.fillRect(win.x+(i*137.5)%win.w,win.y+(i*71.3)%win.h,1.6,1.6)}
+  if(tiles.length){Book.cutout(cx,p=>Book.rr(p,gx-10,gy-10,cs*n+20,cs*n+20,10),'#3a2c5a',{shadow:5,grain:.4,edge:'#c9a24a',edgeW:1.5});
+    for(let y=0;y<n;y++)for(let x=0;x<n;x++){const k=y*n+x;drawTile(x,y,tiles[k],lit.has(k),k)}}
+  Book.windowEnd(cx,win);
+  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 26px ${MINCHO}`;cx.fillStyle='#fff3d0';cx.fillText(`${level} 頁目`,W/2,win.y+36);
+  // oil lamp gauge
+  if(tiles.length){const bw=Math.min(220,win.w*.55),bx=W/2-bw/2,by=win.y+62;cx.fillStyle='rgba(0,0,0,.35)';Book.rr(cx,bx,by,bw,10,5);cx.fill();
+    cx.fillStyle=oil/oil0<.25?'#e07050':'#f4c24a';Book.rr(cx,bx,by,bw*Math.max(0,oil/oil0),10,5);cx.fill();cx.strokeStyle='#c9a24a';cx.lineWidth=1;Book.rr(cx,bx,by,bw,10,5);cx.stroke();
+    cx.font=`600 12px ${MINCHO}`;cx.fillStyle='rgba(255,240,200,.85)';cx.fillText(`灯りの油 ${oil}`,W/2,by+24)}}
+function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
+$('start').textContent=`はじめる（${level}頁目）`;requestAnimationFrame(frame);
+window.__game={begin,tap,step:update,get tiles(){return tiles},get n(){return n},get mode(){return mode},get oil(){return oil},get lit(){return lit},get level(){return level},set level(v){level=v}};
+})();
+</script>
+</body>
+</html>

@@ -61,7 +61,8 @@
     ink:{no:'第八頁',title:'インク分け',sub:'まざったインクを、色ごとの瓶へ',art:'inks'},
     kat:{no:'第九頁',title:'活字はめ',sub:'組み版に活字をはめて、刷る',art:'type'},
     kiri:{no:'第十頁',title:'切り紙くずし',sub:'灯りの玉で、切り紙をはがす',art:'paperwall'},
-    himo:{no:'第十一頁',title:'しおりひも',sub:'原稿用紙の上で、字をあつめる',art:'ribbon'}
+    himo:{no:'第十一頁',title:'しおりひも',sub:'原稿用紙の上で、字をあつめる',art:'ribbon'},
+    kairo:{no:'第十二頁',title:'ひかりの回路',sub:'札を回して、星に光をとどける',art:'circuit'}
   };
   function drawArt(g,kind,cx0,cy0,r){
     let sd=11;const rnd=()=>((sd=(sd*16807)%2147483647)/2147483647);
@@ -79,6 +80,10 @@
       const boat=(x,y,l,col)=>{g.fillStyle=col;g.beginPath();g.moveTo(x,y-r*.09);g.lineTo(x+l-r*.12,y-r*.09);g.lineTo(x+l,y);g.lineTo(x+l-r*.12,y+r*.09);g.lineTo(x,y+r*.09);g.fill()};
       boat(cx0-r*.6,cy0-r*.32,r*.7,'#e8574f');boat(cx0-r*.25,cy0+r*.03,r*.85,'#f2d43f');boat(cx0-r*.7,cy0+r*.4,r*.6,'#58c46a');
       for(let i=0;i<12;i++){g.fillStyle=`rgba(255,235,140,${.4+rnd()*.5})`;g.beginPath();g.arc(cx0-r+rnd()*2*r,cy0-r+rnd()*2*r,r*.025,0,6.28);g.fill()}}
+    else if(kind==='circuit'){const bg=g.createLinearGradient(0,cy0-r,0,cy0+r);bg.addColorStop(0,'#141a36');bg.addColorStop(1,'#2c2450');g.fillStyle=bg;g.fillRect(cx0-r,cy0-r,2*r,2*r);
+      const s=r*.42;for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){g.fillStyle='#efe0bc';g.fillRect(cx0+i*s-s*.45,cy0+j*s-s*.45,s*.9,s*.9)}
+      g.strokeStyle='#f4c24a';g.lineWidth=s*.2;g.lineCap='round';g.beginPath();g.moveTo(cx0-s,cy0-s);g.lineTo(cx0-s,cy0);g.lineTo(cx0+s,cy0);g.lineTo(cx0+s,cy0+s);g.moveTo(cx0,cy0);g.lineTo(cx0,cy0-s);g.lineTo(cx0+s,cy0-s);g.moveTo(cx0,cy0);g.lineTo(cx0,cy0+s);g.lineTo(cx0-s,cy0+s);g.stroke();
+      g.fillStyle='#f6b53a';g.beginPath();g.arc(cx0,cy0,s*.22,0,6.28);g.fill();g.fillStyle='#fff3b0';[[-1,-1],[1,1],[1,-1],[-1,1]].forEach(([a,b])=>{g.beginPath();g.arc(cx0+a*s,cy0+b*s,s*.14,0,6.28);g.fill()})}
     else if(kind==='ribbon'){g.fillStyle='#f6ecd2';g.fillRect(cx0-r,cy0-r,2*r,2*r);const s=r*.25;g.strokeStyle='rgba(190,80,70,.5)';g.lineWidth=1;
       for(let i=-4;i<4;i++)for(let j=-4;j<4;j++)g.strokeRect(cx0+i*s+2,cy0+j*s+2,s-4,s-4);
       g.strokeStyle='#a8322c';g.lineWidth=s*.55;g.lineCap='round';g.lineJoin='round';g.beginPath();g.moveTo(cx0-2.5*s,cy0+1.5*s);g.lineTo(cx0-.5*s,cy0+1.5*s);g.lineTo(cx0-.5*s,cy0-.5*s);g.lineTo(cx0+1.5*s,cy0-.5*s);g.stroke();
