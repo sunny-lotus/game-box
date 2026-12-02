@@ -55,7 +55,8 @@
     kumo:{no:'第二頁',title:'雲わたり',sub:'飛び出す絵本の夕空',art:'clouds'},
     hotaru:{no:'第三頁',title:'ほたる舟',sub:'頁の池にうかぶ紙の舟',art:'boats'},
     kami:{no:'第四頁',title:'紙の行進',sub:'墨のけものから頁をまもる',art:'march'},
-    hon:{no:'第五頁',title:'本つみ',sub:'書庫の灯りの下で、本をつむ',art:'books'}
+    hon:{no:'第五頁',title:'本つみ',sub:'書庫の灯りの下で、本をつむ',art:'books'},
+    bin:{no:'第六頁',title:'灯りの瓶',sub:'ふれあう灯りは、ひとつに育つ',art:'jar'}
   };
   function drawArt(g,kind,cx0,cy0,r){
     let sd=11;const rnd=()=>((sd=(sd*16807)%2147483647)/2147483647);
@@ -73,6 +74,11 @@
       const boat=(x,y,l,col)=>{g.fillStyle=col;g.beginPath();g.moveTo(x,y-r*.09);g.lineTo(x+l-r*.12,y-r*.09);g.lineTo(x+l,y);g.lineTo(x+l-r*.12,y+r*.09);g.lineTo(x,y+r*.09);g.fill()};
       boat(cx0-r*.6,cy0-r*.32,r*.7,'#e8574f');boat(cx0-r*.25,cy0+r*.03,r*.85,'#f2d43f');boat(cx0-r*.7,cy0+r*.4,r*.6,'#58c46a');
       for(let i=0;i<12;i++){g.fillStyle=`rgba(255,235,140,${.4+rnd()*.5})`;g.beginPath();g.arc(cx0-r+rnd()*2*r,cy0-r+rnd()*2*r,r*.025,0,6.28);g.fill()}}
+    else if(kind==='jar'){const bg=g.createLinearGradient(0,cy0-r,0,cy0+r);bg.addColorStop(0,'#1d1838');bg.addColorStop(1,'#4a3560');g.fillStyle=bg;g.fillRect(cx0-r,cy0-r,2*r,2*r);
+      g.fillStyle='#6a3e22';g.fillRect(cx0-r,cy0+r*.62,2*r,r);
+      const L=[[-.22,.44,.18,'#9a7ad8'],[.2,.47,.15,'#6a8ee0'],[0,.18,.15,'#f2d43f'],[-.27,.12,.1,'#f0a06a'],[.25,.2,.12,'#9ad27a'],[.05,-.06,.08,'#f2b8c6']];
+      L.forEach(([x,y,q,c])=>{g.fillStyle=c;g.beginPath();g.arc(cx0+x*r,cy0+y*r,q*r,0,6.28);g.fill();g.fillStyle='rgba(255,255,240,.55)';g.beginPath();g.arc(cx0+x*r,cy0+y*r,q*r*.5,0,6.28);g.fill()});
+      g.strokeStyle='rgba(220,240,255,.8)';g.lineWidth=r*.03;B.rr(g,cx0-r*.45,cy0-r*.3,r*.9,r*.92,r*.1);g.stroke();g.fillStyle='#b08a5a';g.fillRect(cx0-r*.5,cy0-r*.36,r,r*.08)}
     else if(kind==='books'){const bg=g.createLinearGradient(0,cy0-r,0,cy0+r);bg.addColorStop(0,'#2b1c2e');bg.addColorStop(1,'#7a5040');g.fillStyle=bg;g.fillRect(cx0-r,cy0-r,2*r,2*r);
       const lg=g.createRadialGradient(cx0,cy0-r,0,cx0,cy0-r,r*1.6);lg.addColorStop(0,'rgba(255,214,140,.45)');lg.addColorStop(1,'rgba(255,214,140,0)');g.fillStyle=lg;g.fillRect(cx0-r,cy0-r,2*r,2*r);
       g.fillStyle='#6a3e22';g.fillRect(cx0-r,cy0+r*.62,2*r,r);
