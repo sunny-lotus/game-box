@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>活字はめ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../common/book.css">
+<script src="../common/book.js"></script>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  canvas{display:block;position:fixed;left:0;top:0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
+<div id="panel" class="bk-panel"><div class="bk-card">
+  <p class="chap">第 九 頁</p>
+  <h1>活字はめ</h1>
+  <span class="orn-slot"></span>
+  <p id="rules">下の活字を<b>ドラッグ</b>して、組み版の枠にはめる。<br>たて か よこ が一列そろうと、刷られて消える。<br>どの活字もはまらなくなったら、おしまい。</p>
+  <p id="result" class="big hide"></p>
+  <button id="start" class="bk-btn">はじめる</button>
+</div></div>
+<script>
+(()=>{
+const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
+const MUTE=/[?&]mute=1/.test(location.search);
+const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
+const N=8;
+const SHAPES=[[[0,0]],[[0,0],[0,1]],[[0,0],[1,0]],[[0,0],[0,1],[0,2]],[[0,0],[1,0],[2,0]],[[0,0],[0,1],[0,2],[0,3]],[[0,0],[1,0],[2,0],[3,0]],
+  [[0,0],[0,1],[0,2],[0,3],[0,4]],[[0,0],[1,0],[2,0],[3,0],[4,0]],[[0,0],[0,1],[1,0],[1,1]],[[0,0],[0,1],[0,2],[1,0],[1,1],[1,2],[2,0],[2,1],[2,2]],
+  [[0,0],[1,0],[1,1]],[[0,1],[1,0],[1,1]],[[0,0],[0,1],[1,0]],[[0,0],[0,1],[1,1]],
+  [[0,0],[1,0],[2,0],[2,1]],[[0,1],[1,1],[2,1],[2,0]],[[0,0],[0,1],[0,2],[1,0]],[[0,0],[0,1],[0,2],[1,2]],
+  [[0,0],[0,1],[0,2],[1,1]],[[0,1],[1,0],[1,1],[1,2]],[[0,0],[0,1],[1,1],[1,2]],[[0,1],[0,2],[1,0],[1,1]],
+  [[0,0],[1,0],[2,0],[2,1],[2,2]],[[0,2],[1,2],[2,0],[2,1],[2,2]]];
+const WOODS=['#b8834a','#a9744a','#c49560','#9a6a40'];
+const INKS=['#2f5d9a','#a8322c','#4c7a48','#6b3f7a','#d8a93a','#2f7a7a'];
+const GLYPHS='星月灯頁本紙詩夢風雲花鳥光森海空音道'.split('');
+let W,H,DPR,win,cs,gx,gy,trayY;
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
+  win={x:16,y:16,w:W-32,h:H-32,r:16};cs=Math.floor(Math.min((win.w-36)/N,(win.h*.52)/N,58));gx=Math.round(W/2-cs*N/2);gy=Math.round(win.y+92);trayY=gy+cs*N+Math.max(30,(win.y+win.h-(gy+cs*N))*.45)}
+addEventListener('resize',resize);resize();
+let ac=null;
+function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+let best=0;try{best=+localStorage.getItem('katsuji-best')||0}catch(e){}
+let mode='title',grid=[],tray=[],drag=null,score=0,combo=0,t=0,last=0,endT=0,flashes=[],bits=[],pops=[];
+function emptyGrid(){grid=[];for(let r=0;r<N;r++){grid.push(new Array(N).fill(null))}}
+function fits(sh,r,c){return sh.every(([dr,dc])=>{const R=r+dr,C=c+dc;return R>=0&&R<N&&C>=0&&C<N&&!grid[R][C]})}
+function fitsAnywhere(sh){for(let r=0;r<N;r++)for(let c=0;c<N;c++)if(fits(sh,r,c))return true;return false}
+function newPiece(){const sh=SHAPES[Math.floor(Math.random()*SHAPES.length)];return{sh,ink:INKS[Math.floor(Math.random()*INKS.length)],wood:WOODS[Math.floor(Math.random()*WOODS.length)],g:Math.floor(Math.random()*GLYPHS.length)}}
+function refill(){for(let tries=0;tries<12;tries++){tray=[newPiece(),newPiece(),newPiece()];if(tray.some(p=>fitsAnywhere(p.sh)))break}}
+function reset(){emptyGrid();score=0;combo=0;flashes=[];bits=[];pops=[];refill();endT=0}
+function place(i,r,c){const p=tray[i];if(!p||!fits(p.sh,r,c))return false;
+  p.sh.forEach(([dr,dc],k)=>{grid[r+dr][c+dc]={ink:p.ink,wood:p.wood,g:(p.g+k)%GLYPHS.length,t:0}});score+=p.sh.length;tray[i]=null;tone(260,.06,'square',.04);tone(180,.1,'sine',.07);
+  // full lines
+  const rows=[],cols=[];for(let k=0;k<N;k++){if(grid[k].every(x=>x))rows.push(k);if(grid.every(row=>row[k]))cols.push(k)}
+  const lines=rows.length+cols.length;
+  if(lines){combo++;const gain=lines*10*lines+(combo>1?combo*5:0);score+=gain;pops.push({x:gx+(c+1)*cs,y:gy+r*cs,txt:'+'+gain,t:0});
+    const kill=new Set();rows.forEach(R=>{for(let C=0;C<N;C++)kill.add(R*N+C)});cols.forEach(C=>{for(let R=0;R<N;R++)kill.add(R*N+C)});
+    kill.forEach(k=>{const R=Math.floor(k/N),C=k%N,cell=grid[R][C];for(let j=0;j<2;j++)bits.push({x:gx+C*cs+cs/2,y:gy+R*cs+cs/2,vx:(Math.random()-.5)*240,vy:-Math.random()*260-60,t:0,c:j?cell.ink:'#f3e7cc',rot:Math.random()*6,vr:(Math.random()-.5)*10});grid[R][C]=null});
+    rows.forEach(R=>flashes.push({r:R,c:-1,t:0}));cols.forEach(C=>flashes.push({r:-1,c:C,t:0}));
+    for(let k=0;k<lines;k++)tone(523*Math.pow(1.122,k+combo-1),.2,'triangle',.08,k*.07)}
+  else combo=0;
+  if(tray.every(x=>!x))refill();
+  if(!tray.some(p=>p&&fitsAnywhere(p.sh))){mode='lose';endT=0;tone(300,.6,'sine',.1,0,.5)}
+  return true}
+// ---------- input ----------
+function trayPos(i){const slotW=win.w/3;return{x:win.x+slotW*(i+.5),y:trayY}}
+const LIFT=()=>cs*2.1;
+function pieceSize(sh){let mr=0,mc=0;sh.forEach(([r,c])=>{mr=Math.max(mr,r);mc=Math.max(mc,c)});return[mr+1,mc+1]}
+function snapFor(p,px,py){const[h,w]=pieceSize(p.sh);const left=px-w*cs/2,top=py-LIFT()-h*cs/2;return[Math.round((top-gy)/cs),Math.round((left-gx)/cs)]}
+cv.addEventListener('pointerdown',e=>{if(mode!=='run')return;let bi=-1,bd=1e9;tray.forEach((p,i)=>{if(!p)return;const q=trayPos(i),d=Math.hypot(e.clientX-q.x,e.clientY-q.y);if(d<bd){bd=d;bi=i}});
+  if(bi>=0&&bd<win.w/4){drag={i:bi,x:e.clientX,y:e.clientY};tone(500,.04,'triangle',.03)}});
+addEventListener('pointermove',e=>{if(drag){drag.x=e.clientX;drag.y=e.clientY}});
+addEventListener('pointerup',()=>{if(!drag)return;const p=tray[drag.i];const[r,c]=snapFor(p,drag.x,drag.y);if(!place(drag.i,r,c))tone(200,.08,'square',.03);drag=null});
+function start(){reset();mode='run';$('panel').classList.add('hide');tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
+$('start').onclick=start;
+function showEnd(){const nb=score>best;if(nb){best=score;try{localStorage.setItem('katsuji-best',best)}catch(e){}}
+  $('rules').classList.add('hide');$('result').innerHTML=`${score} 点<br><span style="font-size:15px">${nb?'新記録！':'さいこう '+best+' 点'}</span>`;$('result').classList.remove('hide');
+  $('start').textContent='もう一度';$('panel').classList.remove('hide');mode='title'}
+function update(dt){for(const f of flashes)f.t+=dt;flashes=flashes.filter(f=>f.t<.5);
+  for(const b of bits){b.t+=dt;b.x+=b.vx*dt;b.y+=b.vy*dt;b.vy+=900*dt;b.rot+=b.vr*dt}bits=bits.filter(b=>b.t<1.2);
+  for(const p of pops)p.t+=dt;pops=pops.filter(p=>p.t<1);
+  for(const row of grid)for(const c of row)if(c)c.t+=dt;
+  if(mode==='lose'){endT+=dt;if(endT>1.4)showEnd()}}
+// ---------- drawing ----------
+function typeBlock(x,y,s,cell,alpha=1){cx.save();cx.globalAlpha=alpha;
+  cx.fillStyle='rgba(30,15,5,.35)';cx.fillRect(x+2,y+3,s-2,s-2);
+  cx.fillStyle=cell.wood;cx.fillRect(x+1,y+1,s-2,s-2);
+  cx.fillStyle='rgba(255,240,210,.35)';cx.fillRect(x+1,y+1,s-2,2);cx.fillRect(x+1,y+1,2,s-2);cx.fillStyle='rgba(60,30,10,.35)';cx.fillRect(x+1,y+s-3,s-2,2);cx.fillRect(x+s-3,y+1,2,s-2);
+  // inked face with a glyph
+  cx.fillStyle=cell.ink;Book.rr(cx,x+s*.14,y+s*.14,s*.72,s*.72,s*.08);cx.fill();
+  cx.save();cx.translate(x+s/2,y+s/2+1);cx.fillStyle='rgba(255,248,230,.85)';cx.font=`800 ${Math.round(s*.46)}px ${MINCHO}`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText(GLYPHS[cell.g],0,0);cx.restore();
+  cx.restore()}
+function drawPiece(p,ox,oy,s,alpha){p.sh.forEach(([r,c],k)=>typeBlock(ox+c*s,oy+r*s,s,{ink:p.ink,wood:p.wood,g:(p.g+k)%GLYPHS.length},alpha))}
+function draw(){Book.windowBegin(cx,W,H,win);
+  const bg=cx.createLinearGradient(0,win.y,0,win.y+win.h);bg.addColorStop(0,'#3a2418');bg.addColorStop(1,'#5a3a26');cx.fillStyle=bg;cx.fillRect(win.x,win.y,win.w,win.h);
+  cx.save();cx.globalAlpha=.4;cx.globalCompositeOperation='multiply';cx.fillStyle=Book.paperPattern(cx);cx.fillRect(win.x,win.y,win.w,win.h);cx.restore();
+  // the type case (組み版)
+  Book.cutout(cx,p=>Book.rr(p,gx-12,gy-12,cs*N+24,cs*N+24,8),'#7a4a2a',{shadow:6,grain:.5,edge:'rgba(255,220,170,.4)'});
+  cx.fillStyle='#2a1810';cx.fillRect(gx,gy,cs*N,cs*N);
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++){cx.fillStyle=(r+c)%2?'#33201a':'#2e1c16';cx.fillRect(gx+c*cs+1,gy+r*cs+1,cs-2,cs-2)}
+  // preview where the dragged piece would land
+  if(drag){const p=tray[drag.i];if(p){const[r,c]=snapFor(p,drag.x,drag.y);if(fits(p.sh,r,c)){p.sh.forEach(([dr,dc])=>{cx.fillStyle='rgba(255,229,138,.28)';cx.fillRect(gx+(c+dc)*cs+1,gy+(r+dr)*cs+1,cs-2,cs-2)});
+      // show lines that would be printed
+      const tmp=new Set(p.sh.map(([dr,dc])=>(r+dr)*N+(c+dc)));for(let k=0;k<N;k++){let rowFull=true,colFull=true;for(let j=0;j<N;j++){if(!grid[k][j]&&!tmp.has(k*N+j))rowFull=false;if(!grid[j][k]&&!tmp.has(j*N+k))colFull=false}
+        cx.strokeStyle='rgba(255,229,138,.8)';cx.lineWidth=2;if(rowFull)cx.strokeRect(gx+1,gy+k*cs+1,cs*N-2,cs-2);if(colFull)cx.strokeRect(gx+k*cs+1,gy+1,cs-2,cs*N-2)}}}}
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++){const cell=grid[r][c];if(cell)typeBlock(gx+c*cs,gy+r*cs,cs,cell)}
+  for(const f of flashes){const a=1-f.t/.5;cx.fillStyle=`rgba(255,240,190,${a*.8})`;if(f.r>=0)cx.fillRect(gx,gy+f.r*cs,cs*N,cs);else cx.fillRect(gx+f.c*cs,gy,cs,cs*N)}
+  // tray
+  const tsFor=(h,w)=>Math.min(cs*.72,(win.w/3-12)/Math.max(h,w));
+  tray.forEach((p,i)=>{if(!p||(drag&&drag.i===i))return;const q=trayPos(i),[h,w]=pieceSize(p.sh),ts=tsFor(h,w);const can=fitsAnywhere(p.sh);drawPiece(p,q.x-w*ts/2,q.y-h*ts/2,ts,can?1:.35)});
+  if(drag){const p=tray[drag.i];if(p){const[h,w]=pieceSize(p.sh);drawPiece(p,drag.x-w*cs/2,drag.y-LIFT()-h*cs/2,cs,.95)}}
+  for(const b of bits){cx.save();cx.globalAlpha=1-b.t/1.2;cx.translate(b.x,b.y);cx.rotate(b.rot);cx.fillStyle=b.c;cx.fillRect(-5,-4,10,8);cx.restore()}
+  for(const p of pops){cx.globalAlpha=1-p.t;cx.fillStyle='#ffe58a';cx.font=`800 22px ${MINCHO}`;cx.textAlign='center';cx.fillText(p.txt,p.x,p.y-p.t*40);cx.globalAlpha=1}
+  Book.windowEnd(cx,win);
+  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 30px ${MINCHO}`;cx.fillStyle='#fff3d0';cx.fillText(score,W/2,win.y+40);
+  cx.font=`600 13px ${MINCHO}`;cx.fillStyle='rgba(255,240,200,.8)';cx.fillText(combo>1?`${combo} れんぞくで刷った`:`さいこう ${best}`,W/2,win.y+66)}
+function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
+reset();requestAnimationFrame(frame);
+window.__game={start,place,fits,step:update,get grid(){return grid},get tray(){return tray},get mode(){return mode},get score(){return score},N};
+})();
+</script>
+</body>
+</html>

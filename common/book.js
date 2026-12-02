@@ -58,7 +58,8 @@
     hon:{no:'第五頁',title:'本つみ',sub:'書庫の灯りの下で、本をつむ',art:'books'},
     bin:{no:'第六頁',title:'灯りの瓶',sub:'ふれあう灯りは、ひとつに育つ',art:'jar'},
     pen:{no:'第七頁',title:'羽ペンの的',sub:'回る星図に、羽ペンを投げる',art:'wheel'},
-    ink:{no:'第八頁',title:'インク分け',sub:'まざったインクを、色ごとの瓶へ',art:'inks'}
+    ink:{no:'第八頁',title:'インク分け',sub:'まざったインクを、色ごとの瓶へ',art:'inks'},
+    kat:{no:'第九頁',title:'活字はめ',sub:'組み版に活字をはめて、刷る',art:'type'}
   };
   function drawArt(g,kind,cx0,cy0,r){
     let sd=11;const rnd=()=>((sd=(sd*16807)%2147483647)/2147483647);
@@ -76,6 +77,10 @@
       const boat=(x,y,l,col)=>{g.fillStyle=col;g.beginPath();g.moveTo(x,y-r*.09);g.lineTo(x+l-r*.12,y-r*.09);g.lineTo(x+l,y);g.lineTo(x+l-r*.12,y+r*.09);g.lineTo(x,y+r*.09);g.fill()};
       boat(cx0-r*.6,cy0-r*.32,r*.7,'#e8574f');boat(cx0-r*.25,cy0+r*.03,r*.85,'#f2d43f');boat(cx0-r*.7,cy0+r*.4,r*.6,'#58c46a');
       for(let i=0;i<12;i++){g.fillStyle=`rgba(255,235,140,${.4+rnd()*.5})`;g.beginPath();g.arc(cx0-r+rnd()*2*r,cy0-r+rnd()*2*r,r*.025,0,6.28);g.fill()}}
+    else if(kind==='type'){g.fillStyle='#3a2418';g.fillRect(cx0-r,cy0-r,2*r,2*r);const s=r*.24,ox=cx0-s*3,oy=cy0-s*3;g.fillStyle='#2a1810';g.fillRect(ox,oy,s*6,s*6);
+      const ink=['#2f5d9a','#a8322c','#4c7a48','#6b3f7a','#d8a93a'];const on=[[5,0],[5,1],[5,2],[5,3],[5,4],[5,5],[4,0],[4,1],[4,4],[3,1],[3,4],[3,5],[2,4],[4,5]];
+      on.forEach(([rr,cc],i)=>{g.fillStyle='#b8834a';g.fillRect(ox+cc*s+1,oy+rr*s+1,s-2,s-2);g.fillStyle=ink[i%5];g.fillRect(ox+cc*s+s*.18,oy+rr*s+s*.18,s*.64,s*.64)});
+      g.fillStyle='rgba(255,240,190,.55)';g.fillRect(ox,oy+5*s,s*6,s)}
     else if(kind==='inks'){const bg=g.createLinearGradient(0,cy0-r,0,cy0+r);bg.addColorStop(0,'#3a2a3e');bg.addColorStop(1,'#6a4a3a');g.fillStyle=bg;g.fillRect(cx0-r,cy0-r,2*r,2*r);
       g.fillStyle='#6a3e22';g.fillRect(cx0-r,cy0+r*.5,2*r,r*.12);
       const sets=[['#2f5d9a','#a8322c','#2f5d9a','#d8a93a'],['#a8322c','#d8a93a','#4c7a48'],['#4c7a48','#4c7a48','#2f5d9a','#a8322c']];
