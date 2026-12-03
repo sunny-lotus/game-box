@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>折り鶴とび</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../common/book.css">
+<script src="../common/book.js"></script>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  canvas{display:block;position:fixed;left:0;top:0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
+<div id="panel" class="bk-panel"><div class="bk-card">
+  <p class="chap">第 二 十 七 頁</p>
+  <h1>折り鶴とび</h1>
+  <span class="orn-slot"></span>
+  <p id="rules">本の山のあいだを、折り鶴がとんでいく。<br><b>タップ</b>するたびに、ぱたっとはばたいて上がる。<br>本の山や、床・天井にぶつかったらおしまい。</p>
+  <p id="result" class="big hide"></p>
+  <button id="start" class="bk-btn">はじめる</button>
+</div></div>
+<script>
+(()=>{
+const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
+const MUTE=/[?&]mute=1/.test(location.search);
+const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
+const BOOKC=['#8e2f2a','#2f5d9a','#4c6b4a','#b0843a','#6b3f7a','#2f6b6b','#7a4a2a'];
+let W,H,DPR,win,K;
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
+  win={x:16,y:16,w:W-32,h:H-32,r:16};K=Math.max(.8,Math.min(1.3,H/760))}
+addEventListener('resize',resize);resize();
+let ac=null;
+function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+let best=0;try{best=+localStorage.getItem('orizuru-best')||0}catch(e){}
+let mode='title',bird,pipes=[],score=0,started=false,t=0,last=0,endT=0,scroll=0,feathers=[];
+const floorY=()=>win.y+win.h-46*K,ceilY=()=>win.y+30;
+const SPEED=()=>Math.min(230,150+score*3)*K,GAP=()=>Math.max(150,205-score*2)*K,PW=()=>64*K;
+function stackBooks(seed,h){const books=[];let y=0;let i=0;while(y<h){const bh=(16+((seed*7+i*13)%14))*K;books.push({h:Math.min(bh,h-y),w:PW()*(.82+((seed+i*5)%7)*.025),off:((seed*3+i*11)%9-4)*K,col:BOOKC[(seed+i)%BOOKC.length]});y+=bh;i++}return books}
+function addPipe(x){const gap=GAP(),minTop=ceilY()+40*K,maxTop=floorY()-gap-40*K;const top=minTop+Math.random()*(maxTop-minTop);const seed=Math.floor(Math.random()*1000);
+  pipes.push({x,top,gap,seed,passed:false,upper:stackBooks(seed,top-ceilY()),lower:stackBooks(seed+50,floorY()-(top+gap))})}
+function reset(){bird={x:win.x+win.w*.3,y:(ceilY()+floorY())/2,vy:0,rot:0,flap:0};pipes=[];score=0;started=false;endT=0;scroll=0;feathers=[];for(let i=0;i<3;i++)addPipe(win.x+win.w+40+i*240*K)}
+function flap(){if(mode!=='run')return;started=true;bird.vy=-420*K;bird.flap=1;tone(700,.06,'triangle',.04,0,1.4)}
+cv.addEventListener('pointerdown',flap);addEventListener('keydown',e=>{if(e.code==='Space'||e.code==='ArrowUp'){e.preventDefault();flap()}});
+function start(){reset();mode='run';$('panel').classList.add('hide');tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
+$('start').onclick=start;
+function showEnd(){const nb=score>best;if(nb){best=score;try{localStorage.setItem('orizuru-best',best)}catch(e){}}
+  $('rules').classList.add('hide');$('result').innerHTML=`${score} 山こえた<br><span style="font-size:15px">${nb?'新記録！':'さいこう '+best+' 山'}</span>`;$('result').classList.remove('hide');
+  $('start').textContent='もう一度';$('panel').classList.remove('hide');mode='title'}
+function crash(){if(mode!=='run')return;mode='lose';endT=0;tone(200,.3,'square',.05);tone(120,.5,'sine',.08,.05,.6);for(let i=0;i<10;i++){const a=Math.random()*6.28;feathers.push({x:bird.x,y:bird.y,vx:Math.cos(a)*120,vy:Math.sin(a)*120,t:0,r:0})}}
+function update(dt){for(const f of feathers){f.t+=dt;f.x+=f.vx*dt;f.y+=f.vy*dt;f.vy+=200*dt;f.r+=dt*4}feathers=feathers.filter(f=>f.t<1.2);
+  if(mode==='run'||mode==='lose'){
+    if(started||mode==='lose'){bird.vy+=1300*K*dt;bird.y+=bird.vy*dt}else bird.y=(ceilY()+floorY())/2+Math.sin(t*3)*8;
+    bird.rot+=((Math.max(-.5,Math.min(1.2,bird.vy/(600*K))))-bird.rot)*Math.min(1,dt*10);bird.flap=Math.max(0,bird.flap-dt*4);
+    if(mode==='run'&&started){const sp=SPEED();scroll+=sp*dt;for(const p of pipes)p.x-=sp*dt;
+      if(pipes[0].x+PW()<win.x-10){pipes.shift();addPipe(pipes[pipes.length-1].x+Math.max(200,250-score)*K)}
+      const r=12*K;if(bird.y-r<ceilY()||bird.y+r>floorY())crash();
+      for(const p of pipes){if(bird.x+r>p.x&&bird.x-r<p.x+PW()){if(bird.y-r<p.top||bird.y+r>p.top+p.gap)crash()}
+        if(!p.passed&&p.x+PW()<bird.x-r){p.passed=true;score++;tone(880,.1,'triangle',.06);tone(1175,.12,'triangle',.05,.05)}}}
+    if(mode==='lose'){if(bird.y>floorY()-10*K){bird.y=floorY()-10*K;bird.vy=0}endT+=dt;if(endT>1.1)showEnd()}}}
+// ---------- drawing ----------
+function drawStack(x,books,fromY,dir){let y=fromY;for(const b of books){const by=dir>0?y:y-b.h;Book.cutout(cx,p=>Book.rr(p,x+(PW()-b.w)/2+b.off,by,b.w,b.h-1,2),b.col,{shadow:2,grain:.45,edge:'rgba(255,255,255,.35)'});
+    cx.fillStyle='#d9b45a';cx.fillRect(x+(PW()-b.w)/2+b.off+5,by+2,2,b.h-5);cx.fillStyle='#f3e7cc';cx.fillRect(x+PW()/2+b.off-b.w*.15,by+b.h*.3,b.w*.3,Math.max(2,b.h*.35));y+=dir*b.h}}
+function drawCrane(x,y,rot,fl){const s=23*K;cx.save();cx.translate(x,y);cx.rotate(rot*.6);
+  const wing=fl>0?-1+fl*.2:Math.sin(t*10)*.2;
+  Book.cutout(cx,p=>{p.beginPath();p.moveTo(-s*1.1,-s*.1);p.lineTo(-s*.2,s*.3);p.lineTo(s*.9,-s*.05);p.lineTo(s*1.25,-s*.55);p.lineTo(s*1.05,-s*.1);p.lineTo(s*.3,s*.45);p.lineTo(-s*.5,s*.45);p.closePath()},'#f2a0a8',{shadow:3,grain:.4,edge:'rgba(255,255,255,.8)'});
+  // wing (moves with the flap)
+  Book.cutout(cx,p=>{p.beginPath();p.moveTo(-s*.3,0);p.lineTo(s*.5,0);p.lineTo(-s*.1,s*1.1*wing);p.closePath()},'#e87a8a',{shadow:2,grain:.4,edge:'rgba(255,255,255,.8)'});
+  cx.fillStyle='#3a2a1c';cx.beginPath();cx.arc(s*.95,-s*.32,s*.06,0,6.28);cx.fill();cx.restore()}
+function draw(){Book.windowBegin(cx,W,H,win);
+  const bg=cx.createLinearGradient(0,win.y,0,win.y+win.h);bg.addColorStop(0,'#f6d8b8');bg.addColorStop(1,'#e8a890');cx.fillStyle=bg;cx.fillRect(win.x,win.y,win.w,win.h);
+  cx.save();cx.globalAlpha=.4;cx.globalCompositeOperation='multiply';cx.fillStyle=Book.paperPattern(cx);cx.fillRect(win.x,win.y,win.w,win.h);cx.restore();
+  // window light and far shelves sliding slowly
+  for(let i=0;i<4;i++){const x=((i*220-scroll*.2)%(win.w+220)+win.w+220)%(win.w+220)+win.x-110;cx.fillStyle='rgba(255,250,230,.35)';Book.rr(cx,x,win.y+60,90,140,45);cx.fill();cx.strokeStyle='rgba(160,110,80,.3)';cx.lineWidth=3;cx.beginPath();cx.moveTo(x+45,win.y+60);cx.lineTo(x+45,win.y+200);cx.moveTo(x,win.y+120);cx.lineTo(x+90,win.y+120);cx.stroke()}
+  for(const p of pipes){drawStack(p.x,p.upper,p.top,-1);drawStack(p.x,p.lower,p.top+p.gap,1)}
+  // floor: a wooden desk; ceiling: a shelf board
+  Book.cutout(cx,p=>{p.beginPath();p.rect(win.x-10,floorY(),win.w+20,win.y+win.h-floorY()+10)},'#7a4a2a',{shadow:0,grain:.5,edge:'rgba(255,220,170,.4)'});
+  cx.strokeStyle='rgba(40,20,10,.3)';for(let x=win.x-(scroll%40);x<win.x+win.w;x+=40){cx.beginPath();cx.moveTo(x,floorY()+8);cx.lineTo(x+20,floorY()+8);cx.stroke()}
+  cx.fillStyle='#6a3e22';cx.fillRect(win.x,win.y,win.w,ceilY()-win.y);
+  for(const f of feathers){cx.save();cx.globalAlpha=1-f.t/1.2;cx.translate(f.x,f.y);cx.rotate(f.r);cx.fillStyle='#f2a0a8';cx.fillRect(-5,-2,10,4);cx.restore()}
+  if(bird&&!(mode==='lose'&&endT>.4))drawCrane(bird.x,bird.y,bird.rot,bird.flap);
+  if(mode==='run'&&!started){cx.fillStyle='#6b5238';cx.font=`600 15px ${MINCHO}`;cx.textAlign='center';cx.fillText('タップではばたく',W/2,bird.y+50*K)}
+  Book.windowEnd(cx,win);
+  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 34px ${MINCHO}`;cx.strokeStyle='rgba(255,250,235,.9)';cx.lineWidth=5;cx.strokeText(score,W/2,win.y+70);cx.fillStyle='#8e2f2a';cx.fillText(score,W/2,win.y+70)}
+function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
+reset();requestAnimationFrame(frame);
+window.__game={start,flap,step:update,get bird(){return bird},get pipes(){return pipes},get mode(){return mode},get score(){return score}};
+})();
+</script>
+</body>
+</html>
