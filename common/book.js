@@ -74,7 +74,8 @@
     oshi:{no:'第二十一頁',title:'本おし',sub:'ちらばった本を、光る場所へ',art:'push'},
     nobori:{no:'第二十二頁',title:'頁のぼり',sub:'宙にうかぶ本をはねて、塔をのぼる',art:'climb'},
     kenban:{no:'第二十三頁',title:'墨の鍵盤',sub:'流れてくる墨の鍵で、曲をひく',art:'keys'},
-    garasu:{no:'第二十四頁',title:'色ガラスくぐり',sub:'おなじ色だけが、通りぬけられる',art:'glass'}
+    garasu:{no:'第二十四頁',title:'色ガラスくぐり',sub:'おなじ色だけが、通りぬけられる',art:'glass'},
+    fusen:{no:'第二十五頁',title:'紙風船うち',sub:'おなじ色の紙風船を、ぽんとそろえる',art:'balloons'}
   };
   function drawArt(g,kind,cx0,cy0,r){
     let sd=11;const rnd=()=>((sd=(sd*16807)%2147483647)/2147483647);
@@ -92,6 +93,10 @@
       const boat=(x,y,l,col)=>{g.fillStyle=col;g.beginPath();g.moveTo(x,y-r*.09);g.lineTo(x+l-r*.12,y-r*.09);g.lineTo(x+l,y);g.lineTo(x+l-r*.12,y+r*.09);g.lineTo(x,y+r*.09);g.fill()};
       boat(cx0-r*.6,cy0-r*.32,r*.7,'#e8574f');boat(cx0-r*.25,cy0+r*.03,r*.85,'#f2d43f');boat(cx0-r*.7,cy0+r*.4,r*.6,'#58c46a');
       for(let i=0;i<12;i++){g.fillStyle=`rgba(255,235,140,${.4+rnd()*.5})`;g.beginPath();g.arc(cx0-r+rnd()*2*r,cy0-r+rnd()*2*r,r*.025,0,6.28);g.fill()}}
+    else if(kind==='balloons'){const bg=g.createLinearGradient(0,cy0-r,0,cy0+r);bg.addColorStop(0,'#2a2450');bg.addColorStop(1,'#6a4a5a');g.fillStyle=bg;g.fillRect(cx0-r,cy0-r,2*r,2*r);
+      const P=['#e05a6a','#f2c84a','#4ab0a0','#6a8ee0'],q=r*.15;g.fillStyle='#6a3e22';g.fillRect(cx0-r,cy0-r*.82,2*r,r*.1);
+      for(let row=0;row<3;row++)for(let c=0;c<(row%2?5:6);c++){g.fillStyle=P[(row*2+c)%4];g.beginPath();g.arc(cx0-r*.75+c*2*q+(row%2?q:0),cy0-r*.57+row*q*1.73,q*.95,0,6.28);g.fill()}
+      g.fillStyle='#4ab0a0';g.beginPath();g.arc(cx0,cy0+r*.55,q,0,6.28);g.fill();g.strokeStyle='rgba(255,240,200,.7)';g.setLineDash([r*.03,r*.04]);g.beginPath();g.moveTo(cx0,cy0+r*.4);g.lineTo(cx0+r*.25,cy0-r*.05);g.stroke();g.setLineDash([])}
     else if(kind==='glass'){const bg=g.createLinearGradient(0,cy0-r,0,cy0+r);bg.addColorStop(0,'#1a1530');bg.addColorStop(1,'#3a2a40');g.fillStyle=bg;g.fillRect(cx0-r,cy0-r,2*r,2*r);
       const C=['#e05a6a','#f2c84a','#4ab0a0','#7a6ad8'];g.lineWidth=r*.13;for(let i=0;i<4;i++){g.strokeStyle=C[i];g.beginPath();g.arc(cx0,cy0-r*.15,r*.5,.4+i*Math.PI/2,.4+(i+1)*Math.PI/2-.05);g.stroke()}
       g.fillStyle='#4ab0a0';g.beginPath();g.arc(cx0,cy0+r*.6,r*.08,0,6.28);g.fill()}

@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>紙風船うち</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../common/book.css">
+<script src="../common/book.js"></script>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  canvas{display:block;position:fixed;left:0;top:0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
+<div id="panel" class="bk-panel"><div class="bk-card">
+  <p class="chap">第 二 十 五 頁</p>
+  <h1>紙風船うち</h1>
+  <span class="orn-slot"></span>
+  <p id="rules">天井にくっついた紙風船へ、下から紙風船をうちあげる。<br>ねらう所を<b>指でなぞって</b>、はなすと飛ぶ。かべではねかえるよ。<br>おなじ色が3つ以上つながると、ぽんと消える。<br>風船が下の線までおりてきたらおしまい。</p>
+  <p id="result" class="big hide"></p>
+  <button id="start" class="bk-btn">はじめる</button>
+</div></div>
+<script>
+(()=>{
+const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
+const MUTE=/[?&]mute=1/.test(location.search);
+const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
+const COLS=9,PAL=['#e05a6a','#f2c84a','#4ab0a0','#6a8ee0','#b07ad8','#f0905a'];
+let W,H,DPR,win,R,fx,fy,fw,lineY,shooter;
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
+  win={x:16,y:16,w:W-32,h:H-32,r:16};fw=Math.min(win.w-16,420);R=fw/(COLS*2);fx=W/2-fw/2;fy=win.y+80;shooter={x:W/2,y:win.y+win.h-70};lineY=shooter.y-R*3.2}
+addEventListener('resize',resize);resize();
+let ac=null;
+function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+let level=1;try{level=Math.max(1,+localStorage.getItem('kamifusen-level')||1)}catch(e){}
+// grid: rows[r] = {odd:bool, c:[colour index or -1]}; odd rows are shifted right by R and hold COLS-1 cells
+let mode='title',rows=[],nColors=4,cur=0,nxt=0,shot=null,aim=null,shots=0,score=0,t=0,last=0,endT=0,falls=[],pops=[];
+const SQ=Math.sqrt(3);
+function cellXY(r,c){return[fx+R+c*2*R+(rows[r].odd?R:0),fy+R+r*R*SQ]}
+const width=r=>rows[r].odd?COLS-1:COLS;
+function nbrs(r,c){const odd=rows[r]?.odd,d=odd?[[-1,0],[-1,1],[0,-1],[0,1],[1,0],[1,1]]:[[-1,-1],[-1,0],[0,-1],[0,1],[1,-1],[1,0]];
+  return d.map(([dr,dc])=>[r+dr,c+dc]).filter(([a,b])=>a>=0&&a<rows.length&&b>=0&&b<width(a))}
+function newRow(odd){const c=[];for(let i=0;i<(odd?COLS-1:COLS);i++)c.push(Math.floor(Math.random()*nColors));return{odd,c}}
+function colorsLeft(){const s=new Set();rows.forEach(r=>r.c.forEach(v=>{if(v>=0)s.add(v)}));return[...s]}
+function pick(){const l=colorsLeft();return l.length?l[Math.floor(Math.random()*l.length)]:Math.floor(Math.random()*nColors)}
+function setup(){nColors=Math.min(6,3+Math.ceil(level/2));rows=[];const n=Math.min(8,4+level);for(let i=0;i<n;i++)rows.push(newRow(i%2===1));for(let i=0;i<4;i++)rows.push({odd:rows.length%2===1,c:new Array(rows.length%2===1?COLS-1:COLS).fill(-1)});
+  cur=pick();nxt=pick();shot=null;shots=0;score=0;falls=[];pops=[];endT=0}
+function ensureRows(){while(rows.length<30){const odd=!rows[rows.length-1].odd;rows.push({odd,c:new Array(odd?COLS-1:COLS).fill(-1)})}}
+// push the whole ceiling down one row
+function lower(){const odd=!rows[0].odd;rows.unshift(newRow(odd));tone(200,.3,'sine',.07,0,.7)}
+function fire(ang){if(mode!=='run'||shot)return false;const sp=Math.min(1100,fw*2.6);shot={x:shooter.x,y:shooter.y,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,c:cur};cur=nxt;nxt=pick();tone(500,.06,'triangle',.05,0,1.5);return true}
+function aimAngle(px,py){let a=Math.atan2(py-shooter.y,px-shooter.x);a=Math.max(-Math.PI+.15,Math.min(-.15,a));return a}
+cv.addEventListener('pointerdown',e=>{if(mode!=='run')return;aim={x:e.clientX,y:e.clientY}});
+addEventListener('pointermove',e=>{if(aim){aim.x=e.clientX;aim.y=e.clientY}});
+addEventListener('pointerup',()=>{if(!aim)return;const a=aimAngle(aim.x,aim.y);aim=null;fire(a)});
+function stick(x,y,col){ensureRows();let best=null;for(let r=0;r<rows.length;r++){const[, ry]=cellXY(r,0);if(Math.abs(ry-y)>R*3)continue;for(let c=0;c<width(r);c++){if(rows[r].c[c]>=0)continue;const[cx2,cy2]=cellXY(r,c);const d=Math.hypot(cx2-x,cy2-y);
+    // must touch the ceiling or another balloon
+    const ok=r===0||nbrs(r,c).some(([a,b])=>rows[a].c[b]>=0);if(ok&&(!best||d<best.d))best={r,c,d}}}
+  if(!best)return;rows[best.r].c[best.c]=col;tone(330,.05,'square',.03);
+  // same colour group
+  const key=(r,c)=>r*20+c,seen=new Set([key(best.r,best.c)]),grp=[[best.r,best.c]];for(let i=0;i<grp.length;i++)for(const[a,b]of nbrs(...grp[i])){if(rows[a].c[b]===col&&!seen.has(key(a,b))){seen.add(key(a,b));grp.push([a,b])}}
+  let popped=0;
+  if(grp.length>=3){for(const[a,b]of grp){const[px,py]=cellXY(a,b);pops.push({x:px,y:py,c:PAL[col],t:0});rows[a].c[b]=-1}popped=grp.length;score+=grp.length*10;
+    // anything no longer hanging from the ceiling falls
+    const hang=new Set(),q=[];rows[0].c.forEach((v,c)=>{if(v>=0){hang.add(key(0,c));q.push([0,c])}});for(let i=0;i<q.length;i++)for(const[a,b]of nbrs(...q[i])){if(rows[a].c[b]>=0&&!hang.has(key(a,b))){hang.add(key(a,b));q.push([a,b])}}
+    let fell=0;rows.forEach((row,a)=>row.c.forEach((v,b)=>{if(v>=0&&!hang.has(key(a,b))){const[px,py]=cellXY(a,b);falls.push({x:px,y:py,vy:0,c:PAL[v]});row.c[b]=-1;fell++}}));score+=fell*20;
+    tone(660,.1,'triangle',.07);tone(880+fell*30,.15,'triangle',.06,.06)}
+  else{shots++;if(shots>=Math.max(4,8-level)){shots=0;lower()}}
+  if(!rows.some(r=>r.c.some(v=>v>=0))){mode='win';endT=0;tone(523,.15,'triangle',.08);tone(659,.15,'triangle',.08,.12);tone(784,.3,'triangle',.08,.24);return}
+  // too low?
+  for(let r=0;r<rows.length;r++)if(rows[r].c.some(v=>v>=0)&&cellXY(r,0)[1]+R>lineY){mode='lose';endT=0;tone(260,.6,'sine',.08,0,.5);return}
+  const l=colorsLeft();if(!l.includes(cur))cur=pick();if(!l.includes(nxt))nxt=pick()}
+function begin(){setup();mode='run';$('panel').classList.add('hide');tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
+$('start').onclick=begin;
+function showEnd(win){$('rules').classList.add('hide');$('result').classList.remove('hide');
+  if(win){try{localStorage.setItem('kamifusen-level',level+1)}catch(e){}$('result').innerHTML=`${level} 頁目 ぜんぶ消えた！<br><span style="font-size:15px">${score} 点</span>`;level++;$('start').textContent=`つぎへ（${level}頁目）`}
+  else{$('result').innerHTML=`紙風船がおりてきてしまった…<br><span style="font-size:15px">${score} 点</span>`;$('start').textContent='もう一度'}
+  $('panel').classList.remove('hide');mode='title'}
+function update(dt){
+  if(shot){const sub=4,h=dt/sub;for(let s=0;s<sub&&shot;s++){shot.x+=shot.vx*h;shot.y+=shot.vy*h;
+      if(shot.x<fx+R){shot.x=fx+R;shot.vx=Math.abs(shot.vx);tone(700,.03,'sine',.03)}if(shot.x>fx+fw-R){shot.x=fx+fw-R;shot.vx=-Math.abs(shot.vx);tone(700,.03,'sine',.03)}
+      let hit=shot.y<=fy+R;if(!hit)for(let r=0;r<rows.length&&!hit;r++)for(let c=0;c<width(r);c++){if(rows[r].c[c]<0)continue;const[px,py]=cellXY(r,c);if(Math.hypot(px-shot.x,py-shot.y)<R*1.75){hit=true;break}}
+      if(hit){const sh=shot;shot=null;stick(sh.x,sh.y,sh.c)}}}
+  for(const f of falls){f.vy+=1400*dt;f.y+=f.vy*dt}falls=falls.filter(f=>f.y<H+40);for(const p of pops)p.t+=dt;pops=pops.filter(p=>p.t<.35);
+  if(mode==='win'||mode==='lose'){endT+=dt;if(endT>1.1)showEnd(mode==='win')}}
+// ---------- drawing ----------
+function balloon(x,y,col,s=1){const r=R*.95*s;cx.save();cx.translate(x,y);
+  cx.fillStyle='rgba(30,15,5,.25)';cx.beginPath();cx.arc(1.5,2.5,r,0,6.28);cx.fill();
+  cx.fillStyle=col;cx.beginPath();cx.arc(0,0,r,0,6.28);cx.fill();
+  // folded paper panels
+  cx.strokeStyle='rgba(255,255,255,.35)';cx.lineWidth=1;for(const a of[-.9,0,.9]){cx.beginPath();cx.ellipse(0,0,r*Math.abs(Math.sin(a+1.57))*.95,r*.95,0,-Math.PI/2,Math.PI/2);cx.stroke()}
+  cx.fillStyle='rgba(255,255,255,.4)';cx.beginPath();cx.ellipse(-r*.35,-r*.4,r*.22,r*.13,-.6,0,6.28);cx.fill();
+  cx.fillStyle='rgba(255,250,230,.8)';cx.beginPath();cx.arc(0,-r*.92,r*.13,0,6.28);cx.fill();cx.restore()}
+function draw(){Book.windowBegin(cx,W,H,win);
+  const bg=cx.createLinearGradient(0,win.y,0,win.y+win.h);bg.addColorStop(0,'#2a2450');bg.addColorStop(1,'#6a4a5a');cx.fillStyle=bg;cx.fillRect(win.x,win.y,win.w,win.h);
+  cx.save();cx.globalAlpha=.3;cx.globalCompositeOperation='multiply';cx.fillStyle=Book.paperPattern(cx);cx.fillRect(win.x,win.y,win.w,win.h);cx.restore();
+  // ceiling beam and the danger line
+  Book.cutout(cx,p=>{p.beginPath();p.rect(fx-8,fy-14,fw+16,14)},'#6a3e22',{shadow:4,grain:.5,edge:'rgba(255,220,170,.4)'});
+  cx.setLineDash([6,6]);cx.strokeStyle='rgba(255,160,140,.6)';cx.lineWidth=1.5;cx.beginPath();cx.moveTo(fx,lineY);cx.lineTo(fx+fw,lineY);cx.stroke();cx.setLineDash([]);
+  rows.forEach((row,r)=>row.c.forEach((v,c)=>{if(v<0)return;const[x,y]=cellXY(r,c);if(y>H+R)return;balloon(x,y,PAL[v])}));
+  for(const f of falls)balloon(f.x,f.y,f.c,.9);
+  for(const p of pops){const a=1-p.t/.35;cx.strokeStyle=p.c;cx.globalAlpha=a;cx.lineWidth=2;for(let i=0;i<6;i++){const an=i*1.05;cx.beginPath();cx.moveTo(p.x+Math.cos(an)*R*.6,p.y+Math.sin(an)*R*.6);cx.lineTo(p.x+Math.cos(an)*R*(1+p.t*4),p.y+Math.sin(an)*R*(1+p.t*4));cx.stroke()}cx.globalAlpha=1}
+  // aim guide with one bounce
+  if(aim&&mode==='run'){const a=aimAngle(aim.x,aim.y);let x=shooter.x,y=shooter.y,vx=Math.cos(a),vy=Math.sin(a);cx.fillStyle='rgba(255,240,200,.7)';
+    for(let i=0;i<60;i++){x+=vx*12;y+=vy*12;if(x<fx+R){x=fx+R;vx=-vx}if(x>fx+fw-R){x=fx+fw-R;vx=-vx}if(y<fy)break;cx.beginPath();cx.arc(x,y,2.2*(1-i/70),0,6.28);cx.fill()}}
+  // shooter: a little paper fan launcher
+  Book.cutout(cx,p=>{p.beginPath();p.moveTo(shooter.x-R*1.6,shooter.y+R*1.6);p.lineTo(shooter.x,shooter.y-R*.2);p.lineTo(shooter.x+R*1.6,shooter.y+R*1.6);p.closePath()},'#c49560',{shadow:3,grain:.5});
+  if(mode==='run'||mode==='title'){if(!shot)balloon(shooter.x,shooter.y,PAL[cur]);balloon(shooter.x+R*3,shooter.y+R*.8,PAL[nxt],.6);cx.fillStyle='rgba(255,240,200,.7)';cx.font=`600 11px ${MINCHO}`;cx.textAlign='center';cx.fillText('つぎ',shooter.x+R*3,shooter.y+R*2.1)}
+  if(shot)balloon(shot.x,shot.y,PAL[shot.c]);
+  Book.windowEnd(cx,win);
+  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 24px ${MINCHO}`;cx.fillStyle='#fff3d0';cx.fillText(`${level} 頁目　${score}`,W/2,win.y+34);
+  if(rows.length){const left=Math.max(4,8-level)-shots;cx.font=`600 12px ${MINCHO}`;cx.fillStyle='rgba(255,240,200,.85)';cx.fillText(`あと ${left} 回はずすと天井がさがる`,W/2,win.y+58)}}
+function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
+$('start').textContent=`はじめる（${level}頁目）`;setup();requestAnimationFrame(frame);
+window.__game={begin,fire,step:update,get rows(){return rows},get cur(){return cur},get mode(){return mode},get shot(){return shot},cellXY,get shooter(){return shooter},set level(v){level=v},get level(){return level},nbrs,width};
+})();
+</script>
+</body>
+</html>
