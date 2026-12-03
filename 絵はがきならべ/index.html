@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>絵はがきならべ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../common/book.css">
+<script src="../common/book.js"></script>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  canvas{display:block;position:fixed;left:0;top:0}
+  #tools{position:fixed;left:0;right:0;bottom:28px;display:flex;justify-content:center;gap:10px;z-index:5}
+  #tools .bk-btn.sub{background:#f3e7cc;margin:0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
+<div id="tools"><button id="peek" class="bk-btn sub">お手本を見る</button></div>
+<div id="panel" class="bk-panel"><div class="bk-card">
+  <p class="chap">第 三 十 一 頁</p>
+  <h1>絵はがきならべ</h1>
+  <span class="orn-slot"></span>
+  <p id="rules">ばらばらになった絵はがきを、もとの絵にもどそう。<br>あいているマスのとなりの札を<b>タップ</b>すると、すべって動く。<br>決まった手数のうちにならべきったら勝ち。</p>
+  <p id="result" class="big hide"></p>
+  <button id="start" class="bk-btn">はじめる</button>
+</div></div>
+<script>
+(()=>{
+const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
+const MUTE=/[?&]mute=1/.test(location.search);
+const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
+let W,H,DPR,win,N=3,size,cs,gx,gy,pic=null;
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
+  win={x:16,y:16,w:W-32,h:H-32,r:16};size=Math.floor(Math.min(win.w-36,win.h-230,440));cs=size/N;gx=Math.round(W/2-size/2);gy=Math.round(win.y+110+Math.max(0,(win.h-230-size)/2));if(pic)makePic()}
+let ac=null;
+function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+let level=1;try{level=Math.max(1,+localStorage.getItem('ehagaki-level')||1)}catch(e){}
+// board[pos] = tile number (0..N*N-2) or -1 for the gap; tile k belongs at pos k
+let shufHist=[],mode="title",board=[],gap=0,moves=0,limit=0,t=0,last=0,endT=0,anim=null,peekT=0,scene=0;
+const SCENES=['月夜の港','星の丘','灯りの町','夕やけの書庫'];
+// paint one of a few postcard scenes on an offscreen canvas (cut-paper style)
+function makePic(){pic=document.createElement('canvas');pic.width=size*DPR;pic.height=size*DPR;const g=pic.getContext('2d');g.scale(DPR,DPR);const S=size;
+  const sky=g.createLinearGradient(0,0,0,S);const pal=[['#1c2450','#5a5aa0'],['#20184a','#c07aa0'],['#2a2040','#e0a070'],['#5a2a3a','#f0c080']][scene%4];sky.addColorStop(0,pal[0]);sky.addColorStop(1,pal[1]);g.fillStyle=sky;g.fillRect(0,0,S,S);
+  for(let i=0;i<50;i++){g.fillStyle=`rgba(255,250,220,${.3+((i*37)%60)/100})`;g.fillRect((i*97.3)%S,(i*53.7)%(S*.55),1.8,1.8)}
+  g.fillStyle='#fff0c8';g.beginPath();g.arc(S*.74,S*.22,S*.09,0,6.28);g.fill();g.fillStyle=pal[0];g.beginPath();g.arc(S*.78,S*.19,S*.08,0,6.28);g.fill();
+  if(scene%4===0){g.fillStyle='#1a2a48';g.fillRect(0,S*.62,S,S*.38);g.fillStyle='rgba(255,240,200,.4)';for(let i=0;i<8;i++)g.fillRect(S*.6+i*4,S*.66+i*S*.035,S*.1-i*5,2);
+    g.fillStyle='#8e2f2a';g.beginPath();g.moveTo(S*.15,S*.68);g.lineTo(S*.5,S*.68);g.lineTo(S*.44,S*.76);g.lineTo(S*.2,S*.76);g.fill();g.fillStyle='#f3e7cc';g.beginPath();g.moveTo(S*.32,S*.66);g.lineTo(S*.32,S*.45);g.lineTo(S*.46,S*.64);g.fill();
+    g.fillStyle='#3a2a2a';g.fillRect(S*.82,S*.4,S*.08,S*.24);g.fillStyle='#ffd76a';g.fillRect(S*.84,S*.43,S*.04,S*.05)}
+  else if(scene%4===1){g.fillStyle='#3a3060';g.beginPath();g.moveTo(0,S);g.quadraticCurveTo(S*.3,S*.55,S*.6,S*.7);g.quadraticCurveTo(S*.85,S*.6,S,S*.72);g.lineTo(S,S);g.fill();
+    g.fillStyle='#4c6b4a';g.beginPath();g.moveTo(0,S);g.quadraticCurveTo(S*.5,S*.75,S,S*.88);g.lineTo(S,S);g.fill();g.strokeStyle='rgba(255,250,220,.8)';g.lineWidth=2;g.beginPath();g.moveTo(S*.15,S*.3);g.lineTo(S*.3,S*.18);g.lineTo(S*.45,S*.32);g.lineTo(S*.55,S*.15);g.stroke()}
+  else if(scene%4===2){for(let i=0;i<6;i++){const hx=i*S/6,hh=S*(.25+((i*29)%20)/100);g.fillStyle=['#3a2a4a','#4a3050','#2e2440'][i%3];g.fillRect(hx,S-hh,S/6+1,hh);g.beginPath();g.moveTo(hx,S-hh);g.lineTo(hx+S/12,S-hh-S*.07);g.lineTo(hx+S/6,S-hh);g.fill();
+      g.fillStyle='#ffd27a';g.fillRect(hx+S*.04,S-hh+S*.05,S*.03,S*.04);g.fillRect(hx+S*.1,S-hh+S*.12,S*.03,S*.04)}}
+  else{g.fillStyle='#5a3420';g.fillRect(0,S*.45,S,S*.55);for(let r=0;r<3;r++)for(let i=0;i<14;i++){g.fillStyle=['#8e2f2a','#2f5d9a','#4c6b4a','#b0843a','#6b3f7a'][(i+r)%5];g.fillRect(i*S/14+2,S*.5+r*S*.16,S/14-4,S*.13)}}
+  g.globalAlpha=.35;g.globalCompositeOperation='multiply';g.fillStyle=Book.paperPattern(g);g.fillRect(0,0,S,S)}
+function setup(){N=level<3?3:level<6?4:5;scene=(level-1)%4;resize();makePic();board=[];for(let i=0;i<N*N-1;i++)board.push(i);board.push(-1);gap=N*N-1;
+  // shuffle by legal slides only, so it can always be solved
+  shufHist=[];let prev=-1,k=0;const steps=N===3?30+level*4:N===4?60+level*6:90+level*6;while(k<steps){const o=nbrs(gap).filter(p=>p!==prev);const p=o[Math.floor(Math.random()*o.length)];shufHist.push(gap);prev=gap;board[gap]=board[p];board[p]=-1;gap=p;k++}
+  if(solved())return setup();moves=0;limit=Math.round(steps*2.5)+40;anim=null;peekT=0}
+function nbrs(p){const x=p%N,y=Math.floor(p/N),o=[];if(x>0)o.push(p-1);if(x<N-1)o.push(p+1);if(y>0)o.push(p-N);if(y<N-1)o.push(p+N);return o}
+const solved=()=>board.every((v,i)=>i===N*N-1?v===-1:v===i);
+function slide(p){if(mode!=='run'||anim)return false;if(!nbrs(gap).includes(p))return false;anim={tile:board[p],from:p,to:gap,t:0};board[gap]=board[p];board[p]=-1;gap=p;moves++;tone(420+Math.random()*80,.05,'triangle',.05);
+  if(solved()){mode='win';endT=0;tone(523,.15,'triangle',.08,.1);tone(659,.15,'triangle',.08,.22);tone(784,.3,'triangle',.08,.34)}else if(moves>=limit){mode='lose';endT=0;tone(300,.5,'sine',.08,0,.5)}return true}
+cv.addEventListener('pointerdown',e=>{const c=Math.floor((e.clientX-gx)/cs),r=Math.floor((e.clientY-gy)/cs);if(r<0||c<0||r>=N||c>=N)return;slide(r*N+c)});
+$('peek').onclick=()=>{if(mode==='run')peekT=1.6};
+function begin(){setup();mode='run';$('panel').classList.add('hide');tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
+$('start').onclick=begin;
+function showEnd(win){$('rules').classList.add('hide');$('result').classList.remove('hide');
+  if(win){try{localStorage.setItem('ehagaki-level',level+1)}catch(e){}$('result').innerHTML=`「${SCENES[scene]}」がもどった！<br><span style="font-size:15px">${moves} 手</span>`;level++;$('start').textContent=`つぎへ（${level}頁目）`}
+  else{$('result').innerHTML=`手数がなくなってしまった…<br><span style="font-size:15px">もう一度ためしてみよう</span>`;$('start').textContent='もう一度'}
+  $('panel').classList.remove('hide');mode='title'}
+function update(dt){if(anim){anim.t+=dt*10;if(anim.t>=1)anim=null}peekT=Math.max(0,peekT-dt);if(mode==='win'||mode==='lose'){endT+=dt;if(endT>1.5)showEnd(mode==='win')}}
+function draw(){Book.windowBegin(cx,W,H,win);cx.fillStyle='#4a2e22';cx.fillRect(win.x,win.y,win.w,win.h);
+  if(pic){Book.cutout(cx,p=>Book.rr(p,gx-12,gy-12,size+24,size+24,6),'#f3e7cc',{shadow:6,grain:.5,edge:'#c9a24a',edgeW:1.5});
+    if(mode==='win'||peekT>0){cx.drawImage(pic,gx,gy,size,size);if(peekT>0){cx.fillStyle='rgba(0,0,0,.0)'}}
+    else{cx.fillStyle='rgba(40,25,15,.5)';cx.fillRect(gx,gy,size,size);
+      board.forEach((v,p)=>{if(v<0)return;let x=gx+(p%N)*cs,y=gy+Math.floor(p/N)*cs;if(anim&&anim.tile===v){const k=Math.min(1,anim.t),e=1-(1-k)**2;const fx=gx+(anim.from%N)*cs,fy=gy+Math.floor(anim.from/N)*cs,tx=gx+(anim.to%N)*cs,ty=gy+Math.floor(anim.to/N)*cs;x=fx+(tx-fx)*e;y=fy+(ty-fy)*e}
+        const sx=(v%N)*cs*DPR,sy=Math.floor(v/N)*cs*DPR;cx.save();cx.fillStyle='rgba(20,10,5,.35)';cx.fillRect(x+3,y+4,cs-4,cs-4);cx.drawImage(pic,sx,sy,cs*DPR,cs*DPR,x+1,y+1,cs-2,cs-2);
+        cx.strokeStyle=v===p?'rgba(255,220,140,.9)':'rgba(243,231,204,.85)';cx.lineWidth=v===p?2.5:1.5;cx.strokeRect(x+1.5,y+1.5,cs-3,cs-3);cx.restore()})}}
+  Book.windowEnd(cx,win);
+  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 24px ${MINCHO}`;cx.fillStyle='#fff3d0';cx.fillText(`${level} 頁目　${SCENES[scene]}`,W/2,win.y+32);
+  if(limit){cx.font=`600 13px ${MINCHO}`;cx.fillStyle='rgba(255,240,200,.9)';cx.fillText(`のこり ${Math.max(0,limit-moves)} 手`,W/2,win.y+60)}}
+function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
+addEventListener('resize',resize);resize();$('start').textContent=`はじめる（${level}頁目）`;requestAnimationFrame(frame);
+window.__game={begin,slide,step:update,get board(){return board},get gap(){return gap},get mode(){return mode},get N(){return N},get limit(){return limit},get shufHist(){return shufHist},set level(v){level=v},nbrs};
+})();
+</script>
+</body>
+</html>
