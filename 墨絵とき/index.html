@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>墨絵とき</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../common/book.css">
+<script src="../common/book.js"></script>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  canvas{display:block;position:fixed;left:0;top:0}
+  #tools{position:fixed;left:0;right:0;bottom:28px;display:flex;justify-content:center;gap:10px;z-index:5}
+  #tools .bk-btn.sub{background:#f3e7cc;margin:0}
+  #tools .bk-btn.sub.on{background:#3a2a1c;color:#fff3d0;border-color:#c9a24a}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
+<div id="tools"><button id="mInk" class="bk-btn sub on">墨をぬる</button><button id="mX" class="bk-btn sub">×をつける</button></div>
+<div id="panel" class="bk-panel"><div class="bk-card">
+  <p class="chap">第 二 十 八 頁</p>
+  <h1>墨絵とき</h1>
+  <span class="orn-slot"></span>
+  <p id="rules">マスに墨をぬって、かくれた絵をうかびあがらせよう。<br>はしの数字は、その列で<b>つづけてぬるマスの数</b>（左から・上から順）。<br>ちがうマスに墨をぬると、筆が1本おれる。3本おれたらおしまい。</p>
+  <p id="result" class="big hide"></p>
+  <button id="start" class="bk-btn">はじめる</button>
+</div></div>
+<script>
+(()=>{
+const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
+const MUTE=/[?&]mute=1/.test(location.search);
+const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
+const PICS=[
+ {n:'星',m:['..#..','.###.','#####','.#.#.','#...#']},
+ {n:'心',m:['.#.#.','#####','#####','.###.','..#..']},
+ {n:'月',m:['.###.','##...','#....','##...','.###.']},
+ {n:'家',m:['..#..','.###.','#####','#.#.#','#.###']},
+ {n:'鈴',m:['...#...','..###..','.#####.','.#####.','.#####.','#######','...#...']},
+ {n:'木',m:['...#...','..###..','.#####.','..###..','.#####.','#######','...#...']},
+ {n:'舟',m:['...#...','...##..','...###.','...#...','#######','.#####.','..###..']},
+ {n:'猫',m:['#.....#','##...##','#######','#.###.#','#######','.#####.','..###..']}];
+let W,H,DPR,win,N=5,cs,gx,gy,clueW,clueH;
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
+  win={x:16,y:16,w:W-32,h:H-32,r:16};layout()}
+function layout(){const maxClue=Math.ceil(N/2);cs=Math.floor(Math.min((win.w-30)/(N+maxClue*.6),(win.h-230)/(N+maxClue*.6),62));clueW=cs*maxClue*.6;clueH=cs*maxClue*.6;
+  gx=Math.round(W/2-(cs*N+clueW)/2+clueW);gy=Math.round(win.y+100+clueH+Math.max(0,(win.h-230-cs*N-clueH)/2))}
+let ac=null;
+function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+let level=1;try{level=Math.max(1,Math.min(PICS.length,+localStorage.getItem('sumie-level')||1))}catch(e){}
+// cell state: 0 empty, 1 inked, 2 crossed, 3 wrong ink (shown red)
+let mode='title',sol=[],cell=[],rowC=[],colC=[],brushes=3,xMode=false,t=0,last=0,endT=0,revealT=0,wrongFx=[];
+function runs(a){const out=[];let n=0;for(const v of a){if(v)n++;else if(n){out.push(n);n=0}}if(n)out.push(n);return out.length?out:[0]}
+function load(){const p=PICS[level-1];N=p.m.length;sol=[];for(let r=0;r<N;r++)for(let c=0;c<N;c++)sol.push(p.m[r][c]==='#'?1:0);cell=new Array(N*N).fill(0);
+  rowC=[];colC=[];for(let i=0;i<N;i++){rowC.push(runs(sol.slice(i*N,i*N+N)));colC.push(runs(sol.filter((_,k)=>k%N===i)))}brushes=3;revealT=0;wrongFx=[];layout()}
+const solved=()=>sol.every((v,i)=>!v||cell[i]===1);
+function act(i,asX){if(mode!=='run'||cell[i]!==0)return false;
+  if(asX){cell[i]=2;tone(300,.04,'triangle',.03);return true}
+  if(sol[i]){cell[i]=1;tone(380+Math.random()*60,.06,'sine',.05);if(solved()){mode='win';endT=0;tone(523,.15,'triangle',.08,.1);tone(659,.15,'triangle',.08,.22);tone(784,.3,'triangle',.08,.34)}}
+  else{cell[i]=3;brushes--;wrongFx.push({i,t:0});tone(180,.25,'square',.05,0,.6);if(brushes<=0){mode='lose';endT=0}}
+  return true}
+// lines full of their ink: mark the rest with × automatically, like crossing out finished lines
+function autoCross(){for(let r=0;r<N;r++){const idx=[...Array(N)].map((_,c)=>r*N+c);if(idx.every(i=>!sol[i]||cell[i]===1))idx.forEach(i=>{if(cell[i]===0)cell[i]=2})}
+  for(let c=0;c<N;c++){const idx=[...Array(N)].map((_,r)=>r*N+c);if(idx.every(i=>!sol[i]||cell[i]===1))idx.forEach(i=>{if(cell[i]===0)cell[i]=2})}}
+let painting=null;
+function cellAt(x,y){const c=Math.floor((x-gx)/cs),r=Math.floor((y-gy)/cs);return r>=0&&c>=0&&r<N&&c<N?r*N+c:-1}
+cv.addEventListener('pointerdown',e=>{if(mode!=='run')return;const i=cellAt(e.clientX,e.clientY);if(i<0)return;painting={x:xMode};act(i,xMode);autoCross()});
+addEventListener('pointermove',e=>{if(!painting)return;const i=cellAt(e.clientX,e.clientY);if(i>=0){act(i,painting.x);autoCross()}});
+addEventListener('pointerup',()=>painting=null);
+function setMode(x){xMode=x;$('mInk').classList.toggle('on',!x);$('mX').classList.toggle('on',x)}
+$('mInk').onclick=()=>setMode(false);$('mX').onclick=()=>setMode(true);
+function begin(){load();mode='run';setMode(false);$('panel').classList.add('hide');tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
+$('start').onclick=begin;
+function showEnd(win){$('rules').classList.add('hide');$('result').classList.remove('hide');const p=PICS[level-1];
+  if(win){const lastOne=level>=PICS.length;try{localStorage.setItem('sumie-level',Math.min(PICS.length,level+1))}catch(e){}$('result').innerHTML=`「${p.n}」の絵がうかびあがった！<br><span style="font-size:15px">${lastOne?'この本の絵は、ぜんぶとけた':'のこりの筆 '+brushes+' 本'}</span>`;if(!lastOne)level++;$('start').textContent=lastOne?'もう一度':`つぎへ（${level}頁目）`}
+  else{$('result').innerHTML=`筆がぜんぶおれてしまった…<br><span style="font-size:15px">もう一度ためしてみよう</span>`;$('start').textContent='もう一度'}
+  $('panel').classList.remove('hide');mode='title'}
+function update(dt){for(const w of wrongFx)w.t+=dt;wrongFx=wrongFx.filter(w=>w.t<.6);if(mode==='win'){revealT+=dt;endT+=dt;if(endT>1.8)showEnd(true)}if(mode==='lose'){endT+=dt;if(endT>1.2)showEnd(false)}}
+// ---------- drawing ----------
+function inkBlot(x,y,s,seed){cx.fillStyle='#1f1a24';cx.beginPath();for(let k=0;k<10;k++){const a=k/10*6.28,r=s*(.44+.05*Math.sin(k*2.3+seed));cx.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r)}cx.closePath();cx.fill()}
+function draw(){Book.windowBegin(cx,W,H,win);cx.fillStyle='#4a2e22';cx.fillRect(win.x,win.y,win.w,win.h);
+  if(sol.length){const done=mode==='win';
+    Book.cutout(cx,p=>Book.rr(p,gx-clueW-10,gy-clueH-10,cs*N+clueW+20,cs*N+clueH+20,8),'#efe2c4',{shadow:6,grain:.5,edge:'#c9a24a',edgeW:1.5});
+    // clues
+    cx.textAlign='center';cx.textBaseline='middle';const fs=Math.round(cs*.36);cx.font=`800 ${fs}px ${MINCHO}`;
+    for(let r=0;r<N;r++){const fin=[...Array(N)].every((_,c)=>!sol[r*N+c]||cell[r*N+c]===1);cx.fillStyle=fin?'rgba(107,82,56,.35)':'#3a2a1c';rowC[r].slice().reverse().forEach((v,k)=>cx.fillText(v,gx-cs*.36-k*cs*.55,gy+r*cs+cs/2))}
+    for(let c=0;c<N;c++){const fin=[...Array(N)].every((_,r)=>!sol[r*N+c]||cell[r*N+c]===1);cx.fillStyle=fin?'rgba(107,82,56,.35)':'#3a2a1c';colC[c].slice().reverse().forEach((v,k)=>cx.fillText(v,gx+c*cs+cs/2,gy-cs*.32-k*cs*.5))}
+    for(let i=0;i<N*N;i++){const r=Math.floor(i/N),c=i%N,x=gx+c*cs,y=gy+r*cs;cx.fillStyle=(r+c)%2?'#f6ecd6':'#f1e5cb';cx.fillRect(x,y,cs,cs);
+      if(cell[i]===1||(done&&sol[i]))inkBlot(x+cs/2,y+cs/2,cs*(done?1.05+Math.min(.15,revealT*.3):1),i);
+      if(cell[i]===2&&!done){cx.strokeStyle='rgba(120,90,60,.55)';cx.lineWidth=1.5;cx.beginPath();cx.moveTo(x+cs*.3,y+cs*.3);cx.lineTo(x+cs*.7,y+cs*.7);cx.moveTo(x+cs*.7,y+cs*.3);cx.lineTo(x+cs*.3,y+cs*.7);cx.stroke()}
+      if(cell[i]===3){cx.fillStyle='rgba(200,70,60,.25)';cx.fillRect(x+2,y+2,cs-4,cs-4);cx.strokeStyle='#c84a3a';cx.lineWidth=2.5;cx.beginPath();cx.moveTo(x+cs*.25,y+cs*.25);cx.lineTo(x+cs*.75,y+cs*.75);cx.moveTo(x+cs*.75,y+cs*.25);cx.lineTo(x+cs*.25,y+cs*.75);cx.stroke()}}
+    // grid lines, bolder every 5
+    for(let k=0;k<=N;k++){cx.strokeStyle=k%5===0||k===N?'rgba(90,60,30,.7)':'rgba(120,90,60,.3)';cx.lineWidth=k%5===0||k===N?1.8:1;cx.beginPath();cx.moveTo(gx+k*cs,gy);cx.lineTo(gx+k*cs,gy+N*cs);cx.moveTo(gx,gy+k*cs);cx.lineTo(gx+N*cs,gy+k*cs);cx.stroke()}
+    if(done&&revealT>.5){cx.globalAlpha=Math.min(1,(revealT-.5)*2);cx.fillStyle='#b8323a';Book.rr(cx,gx+N*cs-cs*.9,gy+N*cs-cs*.9,cs*.8,cs*.8,4);cx.fill();cx.fillStyle='#fff3d0';cx.font=`800 ${Math.round(cs*.5)}px ${MINCHO}`;cx.fillText(PICS[level-1].n,gx+N*cs-cs*.5,gy+N*cs-cs*.48);cx.globalAlpha=1}}
+  Book.windowEnd(cx,win);
+  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 24px ${MINCHO}`;cx.fillStyle='#fff3d0';cx.fillText(`${level} 頁目`,W/2,win.y+32);
+  // brushes left
+  for(let i=0;i<3;i++){const x=W/2-28+i*28,y=win.y+64;cx.save();cx.translate(x,y);cx.rotate(-.5);cx.fillStyle=i<brushes?'#8a5a2a':'rgba(138,90,42,.25)';cx.fillRect(-2,-12,4,18);cx.fillStyle=i<brushes?'#1f1a24':'rgba(31,26,36,.25)';cx.beginPath();cx.moveTo(-3,6);cx.lineTo(3,6);cx.lineTo(0,14);cx.closePath();cx.fill();cx.restore()}}
+function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
+addEventListener('resize',resize);resize();$('start').textContent=`はじめる（${level}頁目）`;requestAnimationFrame(frame);
+window.__game={begin,act,step:update,get sol(){return sol},get cell(){return cell},get mode(){return mode},get N(){return N},set level(v){level=v},get level(){return level},PICS};
+})();
+</script>
+</body>
+</html>

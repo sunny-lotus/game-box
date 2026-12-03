@@ -77,7 +77,8 @@
     garasu:{no:'第二十四頁',title:'色ガラスくぐり',sub:'おなじ色だけが、通りぬけられる',art:'glass'},
     fusen:{no:'第二十五頁',title:'紙風船うち',sub:'おなじ色の紙風船を、ぽんとそろえる',art:'balloons'},
     furou:{no:'第二十六頁',title:'封蝋そろえ',sub:'手紙の封蝋を、三つならべる',art:'seals'},
-    tsuru:{no:'第二十七頁',title:'折り鶴とび',sub:'本の山のあいだを、はばたいてぬける',art:'crane'}
+    tsuru:{no:'第二十七頁',title:'折り鶴とび',sub:'本の山のあいだを、はばたいてぬける',art:'crane'},
+    sumie:{no:'第二十八頁',title:'墨絵とき',sub:'数をたよりに、かくれた墨絵をうかべる',art:'nonogram'}
   };
   function drawArt(g,kind,cx0,cy0,r){
     let sd=11;const rnd=()=>((sd=(sd*16807)%2147483647)/2147483647);
@@ -95,6 +96,10 @@
       const boat=(x,y,l,col)=>{g.fillStyle=col;g.beginPath();g.moveTo(x,y-r*.09);g.lineTo(x+l-r*.12,y-r*.09);g.lineTo(x+l,y);g.lineTo(x+l-r*.12,y+r*.09);g.lineTo(x,y+r*.09);g.fill()};
       boat(cx0-r*.6,cy0-r*.32,r*.7,'#e8574f');boat(cx0-r*.25,cy0+r*.03,r*.85,'#f2d43f');boat(cx0-r*.7,cy0+r*.4,r*.6,'#58c46a');
       for(let i=0;i<12;i++){g.fillStyle=`rgba(255,235,140,${.4+rnd()*.5})`;g.beginPath();g.arc(cx0-r+rnd()*2*r,cy0-r+rnd()*2*r,r*.025,0,6.28);g.fill()}}
+    else if(kind==='nonogram'){g.fillStyle='#efe2c4';g.fillRect(cx0-r,cy0-r,2*r,2*r);const m=['.#.#.','#####','#####','.###.','..#..'],s=r*.28,x0=cx0-s*2.2,y0=cy0-s*2.2;
+      g.fillStyle='#3a2a1c';g.font=`800 ${Math.round(s*.5)}px serif`;g.textAlign='center';g.textBaseline='middle';['1 1','5','5','3','1'].forEach((v,i)=>g.fillText(v,x0-s*.7,y0+i*s+s/2));
+      m.forEach((row,y)=>[...row].forEach((ch,x)=>{g.fillStyle=(x+y)%2?'#f6ecd6':'#f1e5cb';g.fillRect(x0+x*s,y0+y*s,s,s);if(ch==='#'){g.fillStyle='#1f1a24';g.beginPath();g.arc(x0+x*s+s/2,y0+y*s+s/2,s*.44,0,6.28);g.fill()}}));
+      g.strokeStyle='rgba(90,60,30,.6)';g.lineWidth=1;g.strokeRect(x0,y0,s*5,s*5)}
     else if(kind==='crane'){const bg=g.createLinearGradient(0,cy0-r,0,cy0+r);bg.addColorStop(0,'#f6d8b8');bg.addColorStop(1,'#e8a890');g.fillStyle=bg;g.fillRect(cx0-r,cy0-r,2*r,2*r);
       const C=['#8e2f2a','#2f5d9a','#4c6b4a','#b0843a'];for(let i=0;i<4;i++){g.fillStyle=C[i];g.fillRect(cx0+r*.25,cy0-r+i*r*.13,r*.35,r*.12);g.fillStyle=C[3-i];g.fillRect(cx0+r*.25,cy0+r*.35+i*r*.13,r*.35,r*.12)}
       const s=r*.18,x=cx0-r*.3,y=cy0-r*.05;g.fillStyle='#f2a0a8';g.beginPath();g.moveTo(x-s*1.1,y);g.lineTo(x+s*.9,y);g.lineTo(x+s*1.25,y-s*.55);g.lineTo(x+s*.3,y+s*.45);g.lineTo(x-s*.5,y+s*.45);g.fill();g.fillStyle='#e87a8a';g.beginPath();g.moveTo(x-s*.3,y);g.lineTo(x+s*.5,y);g.lineTo(x-s*.1,y-s*1.1);g.fill()}
