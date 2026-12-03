@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>色ガラスくぐり</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../common/book.css">
+<script src="../common/book.js"></script>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  canvas{display:block;position:fixed;left:0;top:0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
+<div id="panel" class="bk-panel"><div class="bk-card">
+  <p class="chap">第 二 十 四 頁</p>
+  <h1>色ガラスくぐり</h1>
+  <span class="orn-slot"></span>
+  <p id="rules"><b>タップ</b>するたびに、灯りの玉がふわっと上がる。<br>回る色ガラスの輪は、<b>玉とおなじ色</b>のところしか通れない。<br>星のかけらにふれると、玉の色がかわる。ちがう色にふれるか、下に落ちたらおしまい。</p>
+  <p id="result" class="big hide"></p>
+  <button id="start" class="bk-btn">はじめる</button>
+</div></div>
+<script>
+(()=>{
+const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
+const MUTE=/[?&]mute=1/.test(location.search);
+const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
+const GLASS=['#e05a6a','#f2c84a','#4ab0a0','#7a6ad8'];
+let W,H,DPR,win,K;
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
+  win={x:16,y:16,w:W-32,h:H-32,r:16};K=Math.max(.8,Math.min(1.25,Math.min(W/400,H/760)))}
+addEventListener('resize',resize);resize();
+let ac=null;
+function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+let best=0;try{best=+localStorage.getItem('irogarasu-best')||0}catch(e){}
+// world y grows upward
+let mode='title',ball,obs=[],cam=0,nextY=0,score=0,t=0,last=0,endT=0,bits=[],started=false;
+const BR=()=>10*K,G=()=>1500*K,JUMP=()=>520*K;
+function addObstacle(){const diff=Math.min(1,score/25);const y=nextY;const R=(95-diff*10)*K,th=16*K;
+  const kind=score>6&&Math.random()<.3?'double':'ring';
+  obs.push({type:kind,y,R,th,ang:Math.random()*6.28,w:(Math.random()<.5?-1:1)*(.9+diff*1.2),passed:false});
+  // a star shard sits between rings and changes your colour
+  obs.push({type:'star',y:y+R+(kind==='double'?40:60)*K,got:false});
+  nextY+=R*2+(kind==='double'?190:170)*K}
+function reset(){obs=[];cam=0;score=0;bits=[];endT=0;started=false;ball={y:60*K,vy:0,col:Math.floor(Math.random()*4)};nextY=330*K;for(let i=0;i<4;i++)addObstacle()}
+const base=()=>win.y+win.h*.78;
+const sy=y=>base()-(y-cam);
+function hop(){if(mode!=='run')return;started=true;ball.vy=JUMP();tone(660,.05,'triangle',.04,0,1.3)}
+cv.addEventListener('pointerdown',hop);addEventListener('keydown',e=>{if(e.code==='Space'||e.code==='ArrowUp'){e.preventDefault();hop()}});
+function start(){reset();mode='run';$('panel').classList.add('hide');tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
+$('start').onclick=start;
+function showEnd(){const nb=score>best;if(nb){best=score;try{localStorage.setItem('irogarasu-best',best)}catch(e){}}
+  $('rules').classList.add('hide');$('result').innerHTML=`${score} 枚くぐった<br><span style="font-size:15px">${nb?'新記録！':'さいこう '+best+' 枚'}</span>`;$('result').classList.remove('hide');
+  $('start').textContent='もう一度';$('panel').classList.remove('hide');mode='title'}
+function die(){if(mode!=='run')return;mode='lose';endT=0;tone(160,.5,'sawtooth',.06,0,.5);for(let i=0;i<24;i++){const a=Math.random()*6.28,v=80+Math.random()*200;bits.push({x:W/2,y:ball.y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,t:0,c:GLASS[i%4]})}}
+// which colour of a ring sits at a given world angle (angles measured in screen space, 0 = right, going clockwise)
+function colorAt(o,a,reverse){const local=((a-(reverse?-o.ang:o.ang))%(Math.PI*2)+Math.PI*4)%(Math.PI*2);return Math.floor(local/(Math.PI/2))}
+function update(dt){for(const b of bits){b.t+=dt;b.x+=b.vx*dt;b.y+=b.vy*dt;b.vy-=600*dt}bits=bits.filter(b=>b.t<1.2);
+  for(const o of obs)if(o.type!=='star')o.ang+=o.w*dt;
+  if(mode!=='run')return void(mode==='lose'&&(endT+=dt)>1.1&&showEnd());
+  if(started){ball.vy-=G()*dt;ball.y+=ball.vy*dt}
+  if(ball.y-cam>H*.18)cam=ball.y-H*.18;
+  if(sy(ball.y)>win.y+win.h+20)return die();
+  const r=BR();
+  for(const o of obs){
+    if(o.type==='star'){if(!o.got&&Math.abs(ball.y-o.y)<r+12*K){o.got=true;let c;do{c=Math.floor(Math.random()*4)}while(c===ball.col);ball.col=c;tone(988,.12,'triangle',.07);tone(1319,.18,'triangle',.05,.06)}continue}
+    const rings=o.type==='double'?[[o.R,false],[o.R*.68,true]]:[[o.R,false]];
+    for(const[R,rev]of rings){const d=Math.abs(ball.y-o.y);// ball is on the ring's vertical axis
+      if(Math.abs(d-R)<o.th/2+r*.6){const a=ball.y>o.y?-Math.PI/2:Math.PI/2;// above centre is screen-up
+        if(colorAt({ang:o.ang},a,rev)!==ball.col)return die()}}
+    if(!o.passed&&ball.y>o.y+o.R+o.th){o.passed=true;score++;tone(523+score*10,.1,'sine',.05)}}
+  if(nextY-cam<H*1.8)addObstacle();obs=obs.filter(o=>o.y+(o.R||20)>cam-H)}
+// ---------- drawing ----------
+function drawRing(cxp,cyp,R,th,ang,rev){for(let i=0;i<4;i++){const a0=(rev?-ang:ang)+i*Math.PI/2,a1=a0+Math.PI/2-.04;
+    cx.strokeStyle=GLASS[i];cx.lineWidth=th;cx.lineCap='butt';cx.beginPath();cx.arc(cxp,cyp,R,a0+.02,a1);cx.stroke();
+    // lead lines and shine, like a stained-glass window
+    cx.strokeStyle='rgba(255,255,255,.35)';cx.lineWidth=th*.18;cx.beginPath();cx.arc(cxp,cyp,R-th*.22,a0+.12,a1-.3);cx.stroke()}
+  cx.strokeStyle='#3a2a1c';cx.lineWidth=2;cx.beginPath();cx.arc(cxp,cyp,R+th/2,0,6.28);cx.stroke();cx.beginPath();cx.arc(cxp,cyp,R-th/2,0,6.28);cx.stroke();
+  for(let i=0;i<4;i++){const a=(rev?-ang:ang)+i*Math.PI/2;cx.beginPath();cx.moveTo(cxp+Math.cos(a)*(R-th/2),cyp+Math.sin(a)*(R-th/2));cx.lineTo(cxp+Math.cos(a)*(R+th/2),cyp+Math.sin(a)*(R+th/2));cx.stroke()}}
+function draw(){Book.windowBegin(cx,W,H,win);
+  const bg=cx.createLinearGradient(0,win.y,0,win.y+win.h);bg.addColorStop(0,'#1a1530');bg.addColorStop(1,'#3a2a40');cx.fillStyle=bg;cx.fillRect(win.x,win.y,win.w,win.h);
+  // a tall chapel window frame in the background
+  cx.strokeStyle='rgba(201,162,74,.12)';cx.lineWidth=2;for(let k=-1;k<=1;k+=2){cx.beginPath();cx.moveTo(W/2+k*win.w*.38,win.y+win.h);cx.lineTo(W/2+k*win.w*.38,win.y);cx.stroke()}
+  for(let i=0;i<30;i++){cx.fillStyle=`rgba(255,250,220,${.15+.3*Math.abs(Math.sin(t*.6+i))})`;cx.fillRect(win.x+(i*137.5)%win.w,win.y+((i*71.3+cam*.2)%win.h),1.6,1.6)}
+  for(const o of obs){const y=sy(o.y);if(y<win.y-200||y>win.y+win.h+200)continue;
+    if(o.type==='star'){if(o.got)continue;cx.save();cx.translate(W/2,y);cx.rotate(t*1.5);for(let i=0;i<4;i++){cx.fillStyle=GLASS[i];cx.beginPath();cx.moveTo(0,0);cx.lineTo(Math.cos(i*Math.PI/2)*14*K,Math.sin(i*Math.PI/2)*14*K);cx.lineTo(Math.cos(i*Math.PI/2+.6)*6*K,Math.sin(i*Math.PI/2+.6)*6*K);cx.closePath();cx.fill()}cx.restore();continue}
+    drawRing(W/2,y,o.R,o.th,o.ang,false);if(o.type==='double')drawRing(W/2,y,o.R*.68,o.th,o.ang,true)}
+  for(const b of bits){cx.globalAlpha=1-b.t/1.2;cx.fillStyle=b.c;cx.fillRect(b.x-3,sy(b.y)-3,6,6);cx.globalAlpha=1}
+  if(mode!=='lose'&&ball){const y=sy(ball.y),r=BR(),c=GLASS[ball.col];const g=cx.createRadialGradient(W/2,y,0,W/2,y,r*3);g.addColorStop(0,c+'aa');g.addColorStop(1,c+'00');cx.fillStyle=g;cx.beginPath();cx.arc(W/2,y,r*3,0,6.28);cx.fill();
+    cx.fillStyle=c;cx.beginPath();cx.arc(W/2,y,r,0,6.28);cx.fill();cx.fillStyle='rgba(255,255,255,.7)';cx.beginPath();cx.arc(W/2-r*.3,y-r*.3,r*.3,0,6.28);cx.fill()}
+  if(mode==='run'&&!started){cx.fillStyle='rgba(255,240,200,.85)';cx.font=`600 15px ${MINCHO}`;cx.textAlign='center';cx.fillText('タップではじまる',W/2,sy(ball.y)+40)}
+  Book.windowEnd(cx,win);
+  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 30px ${MINCHO}`;cx.fillStyle='#fff3d0';cx.fillText(score,W/2,win.y+38)}
+function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
+reset();requestAnimationFrame(frame);
+window.__game={start,hop,step:update,get ball(){return ball},get obs(){return obs},get mode(){return mode},get score(){return score},colorAt};
+})();
+</script>
+</body>
+</html>

@@ -73,7 +73,8 @@
     kasane:{no:'第二十頁',title:'頁かさね',sub:'紙の束をかさねて、一冊の本に',art:'stack2'},
     oshi:{no:'第二十一頁',title:'本おし',sub:'ちらばった本を、光る場所へ',art:'push'},
     nobori:{no:'第二十二頁',title:'頁のぼり',sub:'宙にうかぶ本をはねて、塔をのぼる',art:'climb'},
-    kenban:{no:'第二十三頁',title:'墨の鍵盤',sub:'流れてくる墨の鍵で、曲をひく',art:'keys'}
+    kenban:{no:'第二十三頁',title:'墨の鍵盤',sub:'流れてくる墨の鍵で、曲をひく',art:'keys'},
+    garasu:{no:'第二十四頁',title:'色ガラスくぐり',sub:'おなじ色だけが、通りぬけられる',art:'glass'}
   };
   function drawArt(g,kind,cx0,cy0,r){
     let sd=11;const rnd=()=>((sd=(sd*16807)%2147483647)/2147483647);
@@ -91,6 +92,9 @@
       const boat=(x,y,l,col)=>{g.fillStyle=col;g.beginPath();g.moveTo(x,y-r*.09);g.lineTo(x+l-r*.12,y-r*.09);g.lineTo(x+l,y);g.lineTo(x+l-r*.12,y+r*.09);g.lineTo(x,y+r*.09);g.fill()};
       boat(cx0-r*.6,cy0-r*.32,r*.7,'#e8574f');boat(cx0-r*.25,cy0+r*.03,r*.85,'#f2d43f');boat(cx0-r*.7,cy0+r*.4,r*.6,'#58c46a');
       for(let i=0;i<12;i++){g.fillStyle=`rgba(255,235,140,${.4+rnd()*.5})`;g.beginPath();g.arc(cx0-r+rnd()*2*r,cy0-r+rnd()*2*r,r*.025,0,6.28);g.fill()}}
+    else if(kind==='glass'){const bg=g.createLinearGradient(0,cy0-r,0,cy0+r);bg.addColorStop(0,'#1a1530');bg.addColorStop(1,'#3a2a40');g.fillStyle=bg;g.fillRect(cx0-r,cy0-r,2*r,2*r);
+      const C=['#e05a6a','#f2c84a','#4ab0a0','#7a6ad8'];g.lineWidth=r*.13;for(let i=0;i<4;i++){g.strokeStyle=C[i];g.beginPath();g.arc(cx0,cy0-r*.15,r*.5,.4+i*Math.PI/2,.4+(i+1)*Math.PI/2-.05);g.stroke()}
+      g.fillStyle='#4ab0a0';g.beginPath();g.arc(cx0,cy0+r*.6,r*.08,0,6.28);g.fill()}
     else if(kind==='keys'){g.fillStyle='#f3e7cc';g.fillRect(cx0-r,cy0-r,2*r,2*r);const lw=r*.45,x0=cx0-lw*2;g.strokeStyle='rgba(90,70,50,.3)';g.lineWidth=1;
       for(let l=1;l<4;l++){g.beginPath();g.moveTo(x0+l*lw,cy0-r);g.lineTo(x0+l*lw,cy0+r);g.stroke()}
       [[1,-.95],[3,-.45],[0,.05],[2,.55]].forEach(([l,y])=>{g.fillStyle='#221c2c';g.fillRect(x0+l*lw+3,cy0+y*r,lw-6,r*.42);g.fillStyle='#c9a24a';g.beginPath();g.ellipse(x0+l*lw+lw*.42,cy0+y*r+r*.27,lw*.12,lw*.085,-.4,0,6.28);g.fill()})}
