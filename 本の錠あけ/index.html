@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>本の錠あけ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../common/book.css">
+<script src="../common/book.js"></script>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  canvas{display:block;position:fixed;left:0;top:0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
+<div id="panel" class="bk-panel"><div class="bk-card">
+  <p class="chap">第 三 十 七 頁</p>
+  <h1>本の錠あけ</h1>
+  <span class="orn-slot"></span>
+  <p id="rules">古い本の錠前に、くるくる回る針がある。<br>針が<b>金の点</b>に重なったしゅんかんに<b>タップ</b>。<br>あたるたびに針は向きをかえる。数字の回数あてたら錠があく。<br>はずしたり、点を通りすぎたらやりなおし。</p>
+  <p id="result" class="big hide"></p>
+  <button id="start" class="bk-btn">はじめる</button>
+</div></div>
+<script>
+(()=>{
+const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
+const MUTE=/[?&]mute=1/.test(location.search);
+const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
+let W,H,DPR,win,R,C;
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
+  win={x:16,y:16,w:W-32,h:H-32,r:16};R=Math.min(win.w*.32,win.h*.2,150);C={x:W/2,y:win.y+win.h*.5}}
+addEventListener('resize',resize);resize();
+let ac=null;
+function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+let level=1;try{level=Math.max(1,+localStorage.getItem('jouake-level')||1)}catch(e){}
+let mode='title',ang=-Math.PI/2,dir=1,speed=2,dot=0,left=0,need=0,passed=false,t=0,last=0,endT=0,flash=0,shake=0,openT=0,tries=0;
+const HIT=.2; // half-width of the dot window, in radians
+const norm=a=>{a%=Math.PI*2;return a<0?a+Math.PI*2:a};
+const diff=(a,b)=>{let d=norm(a-b);return d>Math.PI?d-Math.PI*2:d};
+function newDot(){// put the next dot ahead of the needle in its new direction, at a fair distance
+  const gap=.9+Math.random()*2.2;dot=norm(ang+dir*gap);passed=false}
+function setup(){need=Math.min(30,4+level*2);left=need;speed=Math.min(4.2,1.9+level*.18);ang=-Math.PI/2;dir=1;newDot();flash=0;shake=0;openT=0}
+function tap(){if(mode!=='run')return false;const d=Math.abs(diff(ang,dot));
+  if(d<HIT){left--;flash=1;tone(700+(need-left)*20,.08,'triangle',.07);if(left<=0){mode='win';endT=0;openT=0;tone(523,.15,'triangle',.08,.05);tone(784,.15,'triangle',.08,.17);tone(1046,.4,'triangle',.08,.29);return true}dir*=-1;newDot();return true}
+  fail();return false}
+function fail(){tries++;shake=.4;tone(160,.3,'sawtooth',.06,0,.6);if(tries>=3){mode='lose';endT=0;tone(120,.6,'sine',.08,.1,.5)}else{left=need;newDot()}}
+cv.addEventListener('pointerdown',()=>tap());addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();tap()}});
+function begin(){setup();tries=0;mode='run';$('panel').classList.add('hide');tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
+$('start').onclick=begin;
+function showEnd(win){$('rules').classList.add('hide');$('result').classList.remove('hide');
+  if(win){try{localStorage.setItem('jouake-level',level+1)}catch(e){}$('result').innerHTML=`${level} 冊目の錠があいた！<br><span style="font-size:15px">${tries?'やりなおし '+tries+' 回':'一度もはずさなかった！'}</span>`;level++;$('start').textContent=`つぎへ（${level}冊目）`}
+  else{$('result').innerHTML=`錠がかたくなってしまった…<br><span style="font-size:15px">3回はずしたので、もう一度</span>`;$('start').textContent='もう一度'}
+  $('panel').classList.remove('hide');mode='title'}
+function update(dt){flash=Math.max(0,flash-dt*3);shake=Math.max(0,shake-dt);
+  if(mode==='run'){const prev=ang;ang+=dir*speed*dt;
+    // missed: the needle went past the dot without a tap
+    const before=diff(prev,dot)*dir,after=diff(ang,dot)*dir;if(before<=HIT&&after>HIT&&after<1)fail()}
+  if(mode==='win'){openT=Math.min(1,openT+dt*1.5);endT+=dt;if(endT>1.5)showEnd(true)}
+  if(mode==='lose'){endT+=dt;if(endT>1.3)showEnd(false)}}
+function draw(){Book.windowBegin(cx,W,H,win);cx.fillStyle='#3a2418';cx.fillRect(win.x,win.y,win.w,win.h);
+  const sx=shake?Math.sin(shake*80)*6:0;cx.save();cx.translate(sx,0);
+  // the closed book cover with a clasp
+  const bw=Math.min(win.w*.86,R*3),bh=Math.min(win.h*.72,R*3.8);Book.cutout(cx,p=>Book.rr(p,C.x-bw/2,C.y-bh/2,bw,bh,10),'#6b2a2a',{shadow:8,grain:.5,edge:'rgba(255,220,180,.3)'});
+  cx.strokeStyle='#c9a24a';cx.lineWidth=2;Book.rr(cx,C.x-bw/2+14,C.y-bh/2+14,bw-28,bh-28,6);cx.stroke();
+  for(const[a,b]of[[-1,-1],[1,-1],[-1,1],[1,1]]){cx.fillStyle='#c9a24a';cx.beginPath();cx.arc(C.x+a*(bw/2-26),C.y+b*(bh/2-26),6,0,6.28);cx.fill()}
+  // clasp strap (slides off when open)
+  const op=openT;cx.fillStyle='#4a2418';cx.fillRect(C.x+bw/2-30+op*60,C.y-30,60,60);
+  // lock plate
+  Book.cutout(cx,p=>{p.beginPath();p.arc(C.x,C.y,R*1.15,0,6.28)},'#b08a3a',{shadow:5,grain:.4,edge:'rgba(255,240,200,.6)',edgeW:2});
+  cx.fillStyle='#3a2418';cx.beginPath();cx.arc(C.x,C.y,R*.98,0,6.28);cx.fill();
+  cx.strokeStyle='rgba(201,162,74,.6)';cx.lineWidth=R*.1;cx.beginPath();cx.arc(C.x,C.y,R*.8,0,6.28);cx.stroke();
+  // the target dot
+  if(mode==='run'||mode==='title'){const dx=C.x+Math.cos(dot)*R*.8,dy=C.y+Math.sin(dot)*R*.8;const g=cx.createRadialGradient(dx,dy,0,dx,dy,R*.18);g.addColorStop(0,'rgba(255,230,140,.8)');g.addColorStop(1,'rgba(255,230,140,0)');cx.fillStyle=g;cx.beginPath();cx.arc(dx,dy,R*.18,0,6.28);cx.fill();
+    cx.fillStyle='#ffe58a';cx.beginPath();cx.arc(dx,dy,R*.07,0,6.28);cx.fill()}
+  // the needle
+  cx.save();cx.translate(C.x,C.y);cx.rotate(ang);cx.fillStyle=flash?'#fff3c0':'#e8d8b0';cx.beginPath();cx.moveTo(R*.62,-R*.035);cx.lineTo(R*.95,0);cx.lineTo(R*.62,R*.035);cx.closePath();cx.fill();cx.fillRect(R*.6,-R*.05,R*.06,R*.1);cx.restore();
+  // the keyhole with the count
+  cx.fillStyle=mode==='win'?'#ffe58a':'#f3e7cc';cx.font=`800 ${Math.round(R*.5)}px ${MINCHO}`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText(mode==='win'?'開':left,C.x,C.y+2);
+  cx.restore();
+  Book.windowEnd(cx,win);
+  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 24px ${MINCHO}`;cx.fillStyle='#fff3d0';cx.fillText(`${level} 冊目`,W/2,win.y+32);
+  cx.font=`600 13px ${MINCHO}`;cx.fillStyle='rgba(255,240,200,.85)';cx.fillText(`のこり ${left} 回あてる　やりなおし ${tries} / 3`,W/2,win.y+60)}
+function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
+setup();$('start').textContent=`はじめる（${level}冊目）`;requestAnimationFrame(frame);
+window.__game={begin,tap,step:update,get ang(){return ang},get dot(){return dot},get mode(){return mode},get left(){return left},get tries(){return tries},set level(v){level=v},HIT};
+})();
+</script>
+</body>
+</html>
