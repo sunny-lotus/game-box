@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>ペン先よけ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../common/book.css">
+<script src="../common/book.js"></script>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  canvas{display:block;position:fixed;left:0;top:0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
+<div id="panel" class="bk-panel"><div class="bk-card">
+  <p class="chap">第 三 十 九 頁</p>
+  <h1>ペン先よけ</h1>
+  <span class="orn-slot"></span>
+  <p id="rules">高くつんだ本の山から、紙人形がいちばん下の本をぬいていく。<br>画面の<b>左</b>か<b>右</b>をタップすると、そちらに立って1さつぬく。<br>上からおりてくる<b>羽ペンの先</b>に当たらないように。灯りが消える前に、決まった数をぬこう。</p>
+  <p id="result" class="big hide"></p>
+  <button id="start" class="bk-btn">はじめる</button>
+</div></div>
+<script>
+(()=>{
+const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
+const MUTE=/[?&]mute=1/.test(location.search);
+const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
+const COLS=['#8e2f2a','#2f5d9a','#4c6b4a','#b0843a','#6b3f7a','#2f6b6b','#7a5a3a'];
+let W,H,DPR,win,BW,BH,BX,FLOOR;
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
+  win={x:16,y:16,w:W-32,h:H-32,r:16};BW=Math.min(150,win.w*.36);BH=Math.min(60,win.h*.075);BX=W/2;FLOOR=win.y+win.h-90}
+addEventListener('resize',resize);resize();
+let ac=null;
+function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+let level=1;try{level=Math.max(1,+localStorage.getItem('pensaki-level')||1)}catch(e){}
+// each book in the pile: {pen: -1 left, 0 none, 1 right, col}
+let mode='title',pile=[],side=-1,score=0,goal=0,light=1,drain=0,t=0,last=0,endT=0,drop=0,flying=[],hitT=0,sway=0,byPen=false;
+function nextBook(){const prev=pile.length?pile[pile.length-1].pen:0;let pen=0;
+  if(prev===0&&Math.random()<Math.min(.8,.5+level*.04))pen=Math.random()<.5?-1:1; // a pen never follows a pen, so there is always room
+  return{pen,col:COLS[Math.floor(Math.random()*COLS.length)]}}
+function setup(){pile=[];for(let i=0;i<3;i++)pile.push({pen:0,col:COLS[i]});for(let i=0;i<12;i++)pile.push(nextBook());
+  side=-1;score=0;goal=Math.min(100,25+level*6);light=1;drain=Math.min(.3,.12+level*.012);drop=0;flying=[];hitT=0;byPen=false}
+function chop(s){if(mode!=='run')return false;side=s;
+  const b=pile.shift();flying.push({col:b.col,pen:b.pen,x:0,y:0,vx:-s*(260+Math.random()*80),vy:-160,r:0,vr:-s*6});pile.push(nextBook());drop=1;score++;sway=s*.4;
+  light=Math.min(1,light+.05);tone(380+(score%8)*40,.06,'triangle',.06);
+  if(pile[0].pen===s){mode="lose";endT=0;hitT=1;byPen=true;tone(160,.4,'sawtooth',.07,0,.5);return false}
+  if(score>=goal){mode='win';endT=0;tone(523,.15,'triangle',.08,.05);tone(659,.15,'triangle',.08,.17);tone(784,.35,'triangle',.08,.29)}return true}
+cv.addEventListener('pointerdown',e=>{if(mode==='run')chop(e.clientX<W/2?-1:1)});
+addEventListener('keydown',e=>{if(e.code==='ArrowLeft')chop(-1);if(e.code==='ArrowRight')chop(1)});
+function begin(){setup();mode='run';$('panel').classList.add('hide');tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
+$('start').onclick=begin;
+function showEnd(won){$('rules').classList.add('hide');$('result').classList.remove('hide');
+  if(won){try{localStorage.setItem('pensaki-level',level+1)}catch(e){}$('result').innerHTML=`${goal} さつ、ぬききった！<br><span style="font-size:15px">灯りのこり ${Math.round(light*100)}%</span>`;level++;$('start').textContent=`つぎへ（${level}段目）`}
+  else{$('result').innerHTML=(byPen?'羽ペンの先に当たってしまった…':'灯りが消えてしまった…')+`<br><span style="font-size:15px">${score} / ${goal} さつ</span>`;$('start').textContent='もう一度'}
+  $('panel').classList.remove('hide');mode='title'}
+function update(dt){drop=Math.max(0,drop-dt*9);sway*=Math.pow(.02,dt);hitT=Math.max(0,hitT-dt*.5);
+  flying=flying.filter(f=>{f.vy+=900*dt;f.x+=f.vx*dt;f.y+=f.vy*dt;f.r+=f.vr*dt;return f.y<H});
+  if(mode==='run'){light-=drain*dt*(1+score/goal*.4);if(light<=0){light=0;mode='lose';endT=0;tone(200,.6,'sine',.08,0,.5)}}
+  if(mode==='win'||mode==='lose'){endT+=dt;if(endT>1.4)showEnd(mode==='win')}}
+function drawBook(x,y,col,pen,rot=0){cx.save();cx.translate(x,y);cx.rotate(rot);
+  if(pen){// the quill sticks out of the book's side, nib pointing down at whoever stands there
+    const d=pen,px=d*BW/2;cx.save();cx.translate(px,0);cx.scale(d,1);
+    cx.fillStyle='#f3ead8';cx.beginPath();cx.moveTo(0,-4);cx.quadraticCurveTo(BW*.45,-BH*.55,BW*.85,-BH*.2);cx.quadraticCurveTo(BW*.5,BH*.05,0,6);cx.closePath();cx.fill();
+    cx.strokeStyle='rgba(120,90,60,.5)';cx.lineWidth=1;cx.beginPath();cx.moveTo(0,1);cx.quadraticCurveTo(BW*.45,-BH*.25,BW*.85,-BH*.2);cx.stroke();
+    cx.fillStyle='#2a2a33';cx.beginPath();cx.moveTo(BW*.82,-BH*.26);cx.lineTo(BW*.98,BH*.35);cx.lineTo(BW*.76,-BH*.12);cx.closePath();cx.fill();cx.restore()}
+  Book.cutout(cx,p=>Book.rr(p,-BW/2,-BH/2+2,BW,BH-4,4),col,{shadow:3,grain:.45,edge:'rgba(255,255,255,.35)'});
+  cx.fillStyle='#d9b45a';cx.fillRect(-BW/2+8,-BH/2+5,3,BH-10);cx.fillRect(BW/2-11,-BH/2+5,3,BH-10);cx.fillStyle='rgba(243,231,204,.85)';cx.fillRect(-BW*.18,-BH*.15,BW*.36,BH*.3);cx.restore()}
+function drawDoll(x,y,s,hit){cx.save();cx.translate(x,y);cx.scale(s,1);if(hit)cx.rotate(-.5);
+  Book.cutout(cx,p=>{p.beginPath();p.moveTo(-16,0);p.lineTo(16,0);p.lineTo(8,-38);p.lineTo(-8,-38);p.closePath()},'#efe2c4',{shadow:3,grain:.4,edge:'rgba(120,90,60,.4)'});
+  Book.cutout(cx,p=>{p.beginPath();p.arc(0,-50,13,0,6.28)},'#efe2c4',{shadow:3,grain:.4,edge:'rgba(120,90,60,.4)'});
+  cx.fillStyle='#3a2a1c';cx.beginPath();cx.arc(-4,-51,1.6,0,6.28);cx.arc(4,-51,1.6,0,6.28);cx.fill();
+  // little arms reaching to the pile
+  cx.strokeStyle='#efe2c4';cx.lineWidth=4;cx.lineCap='round';cx.beginPath();cx.moveTo(-4,-28);cx.lineTo(-24,-24);cx.stroke();cx.restore()}
+function draw(){Book.windowBegin(cx,W,H,win);
+  const bg=cx.createLinearGradient(0,win.y,0,win.y+win.h);bg.addColorStop(0,'#1d1530');bg.addColorStop(1,'#4a3020');cx.fillStyle=bg;cx.fillRect(win.x,win.y,win.w,win.h);
+  // the lamp light grows dim with the light bar
+  const lg=cx.createRadialGradient(BX,FLOOR-80,0,BX,FLOOR-80,win.h*.7);lg.addColorStop(0,`rgba(255,214,140,${.08+.3*light})`);lg.addColorStop(1,'rgba(255,214,140,0)');cx.fillStyle=lg;cx.fillRect(win.x,win.y,win.w,win.h);
+  // far shelves
+  cx.fillStyle='rgba(0,0,0,.18)';for(let k=0;k<5;k++)cx.fillRect(win.x,win.y+110+k*(win.h/5.5),win.w,6);
+  // floor
+  Book.cutout(cx,p=>{p.beginPath();p.rect(win.x-10,FLOOR,win.w+20,win.h)},'#6a4128',{shadow:4,grain:.5,edge:'rgba(255,220,170,.35)'});
+  // the pile, bottom book on the floor
+  cx.save();cx.beginPath();cx.rect(win.x,win.y+92,win.w,win.h);cx.clip();
+  for(let i=pile.length-1;i>=0;i--){const y=FLOOR-BH/2-i*BH-drop*BH;if(y<win.y-BH)continue;const sw=sway*Math.min(1,i/10)*6;drawBook(BX+sw,y,pile[i].col,pile[i].pen)}
+  cx.restore();
+  flying.forEach(f=>{cx.globalAlpha=.9;drawBook(BX+f.x,FLOOR-BH/2+f.y,f.col,0,f.r);cx.globalAlpha=1});
+  // the paper doll beside the pile
+  if(mode!=='title'||score>0)drawDoll(BX+side*(BW/2+34),FLOOR,side<0?-1:1,mode==='lose'&&hitT>0);
+  Book.windowEnd(cx,win);
+  // light bar as a candle wick line
+  const bw=Math.min(240,win.w-120),bx=W/2-bw/2,by=win.y+68;cx.fillStyle='rgba(0,0,0,.35)';Book.rr(cx,bx,by,bw,10,5);cx.fill();
+  const lgr=cx.createLinearGradient(bx,0,bx+bw,0);lgr.addColorStop(0,'#c9772a');lgr.addColorStop(1,'#ffe28a');cx.fillStyle=light<.25?'#d9583a':lgr;Book.rr(cx,bx,by,Math.max(0,bw*light),10,5);cx.fill();
+  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 24px ${MINCHO}`;cx.fillStyle='#fff3d0';cx.fillText(`${level} 段目　${score} / ${goal}`,W/2,win.y+34)}
+function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
+$('start').textContent=`はじめる（${level}段目）`;setup();requestAnimationFrame(frame);
+window.__game={begin,chop,step:update,get pile(){return pile},get mode(){return mode},get score(){return score},get goal(){return goal},get light(){return light},set level(v){level=v}};
+})();
+</script>
+</body>
+</html>
