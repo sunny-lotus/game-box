@@ -81,7 +81,8 @@
     sumie:{no:'第二十八頁',title:'墨絵とき',sub:'数をたよりに、かくれた墨絵をうかべる',art:'nonogram'},
     mamori:{no:'第二十九頁',title:'灯りまもり',sub:'墨の蛾から、ランプの灯をまもる',art:'moths'},
     hitofude:{no:'第三十頁',title:'ひと筆がき',sub:'すべてのマスを、ひと筆で',art:'stroke'},
-    ehagaki:{no:'第三十一頁',title:'絵はがきならべ',sub:'ばらばらの絵はがきを、もとの絵に',art:'slide'}
+    ehagaki:{no:'第三十一頁',title:'絵はがきならべ',sub:'ばらばらの絵はがきを、もとの絵に',art:'slide'},
+    futatsu:{no:'第三十二頁',title:'ふたつの頁',sub:'にているふたつの頁の、ちがいをさがす',art:'twin'}
   };
   function drawArt(g,kind,cx0,cy0,r){
     let sd=11;const rnd=()=>((sd=(sd*16807)%2147483647)/2147483647);
@@ -99,6 +100,10 @@
       const boat=(x,y,l,col)=>{g.fillStyle=col;g.beginPath();g.moveTo(x,y-r*.09);g.lineTo(x+l-r*.12,y-r*.09);g.lineTo(x+l,y);g.lineTo(x+l-r*.12,y+r*.09);g.lineTo(x,y+r*.09);g.fill()};
       boat(cx0-r*.6,cy0-r*.32,r*.7,'#e8574f');boat(cx0-r*.25,cy0+r*.03,r*.85,'#f2d43f');boat(cx0-r*.7,cy0+r*.4,r*.6,'#58c46a');
       for(let i=0;i<12;i++){g.fillStyle=`rgba(255,235,140,${.4+rnd()*.5})`;g.beginPath();g.arc(cx0-r+rnd()*2*r,cy0-r+rnd()*2*r,r*.025,0,6.28);g.fill()}}
+    else if(kind==='twin'){g.fillStyle='#4a2e22';g.fillRect(cx0-r,cy0-r,2*r,2*r);for(const[oy,diff]of[[-.85,false],[.08,true]]){const X=cx0-r*.75,Y=cy0+oy*r,w=r*1.5,h=r*.75;const bg=g.createLinearGradient(0,Y,0,Y+h);bg.addColorStop(0,'#2a2a5a');bg.addColorStop(1,'#6a5a9a');g.fillStyle=bg;g.fillRect(X,Y,w,h);
+        g.fillStyle='#f2c84a';g.beginPath();g.arc(X+w*.25,Y+h*.4,h*.15,0,6.28);g.fill();g.fillStyle=diff?'#e05a6a':'#4ab0a0';g.beginPath();g.moveTo(X+w*.7,Y+h*.2);g.lineTo(X+w*.85,Y+h*.7);g.lineTo(X+w*.55,Y+h*.7);g.fill();
+        if(!diff){g.fillStyle='#f3e7cc';g.beginPath();g.arc(X+w*.45,Y+h*.75,h*.1,0,6.28);g.fill()}g.strokeStyle='#c9a24a';g.lineWidth=1.5;g.strokeRect(X,Y,w,h)}
+      g.strokeStyle='#ffd860';g.lineWidth=r*.03;g.beginPath();g.arc(cx0+r*.3,cy0+r*.43,r*.2,0,6.28);g.stroke()}
     else if(kind==='slide'){const s=r*.42,x0=cx0-s*1.5,y0=cy0-s*1.5;const sky=g.createLinearGradient(0,y0,0,y0+3*s);sky.addColorStop(0,'#1c2450');sky.addColorStop(1,'#5a5aa0');
       const order=[0,1,2,3,-1,5,6,4,7];order.forEach((v,p)=>{const X=x0+(p%3)*s,Y=y0+Math.floor(p/3)*s;if(v<0){g.fillStyle='rgba(40,25,15,.6)';g.fillRect(X,Y,s,s);return}
         g.save();g.beginPath();g.rect(X+1,Y+1,s-2,s-2);g.clip();g.translate(X-(v%3)*s,Y-Math.floor(v/3)*s);g.fillStyle=sky;g.fillRect(x0,y0,3*s,3*s);g.fillStyle='#fff0c8';g.beginPath();g.arc(x0+2.2*s,y0+.6*s,s*.28,0,6.28);g.fill();g.fillStyle='#1a2a48';g.fillRect(x0,y0+1.9*s,3*s,1.1*s);g.fillStyle='#8e2f2a';g.fillRect(x0+.5*s,y0+2*s,s,s*.25);g.restore();g.strokeStyle='#f3e7cc';g.lineWidth=1.5;g.strokeRect(X+1,Y+1,s-2,s-2)})}

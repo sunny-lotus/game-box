@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>ふたつの頁</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../common/book.css">
+<script src="../common/book.js"></script>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  canvas{display:block;position:fixed;left:0;top:0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
+<div id="panel" class="bk-panel"><div class="bk-card">
+  <p class="chap">第 三 十 二 頁</p>
+  <h1>ふたつの頁</h1>
+  <span class="orn-slot"></span>
+  <p id="rules">上と下の頁は、ほとんど同じ切り絵。<br>でも、いくつか<b>ちがうところ</b>がある。見つけたら<b>タップ</b>。<br>まちがえてタップすると、砂時計が5びょうへる。時間内に全部見つけよう。</p>
+  <p id="result" class="big hide"></p>
+  <button id="start" class="bk-btn">はじめる</button>
+</div></div>
+<script>
+(()=>{
+const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
+const MUTE=/[?&]mute=1/.test(location.search);
+const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
+const KINDS=['star','moon','house','tree','flower','cloud','bird','fish','bell','leaf'];
+const COLS=['#e05a6a','#f2c84a','#4ab0a0','#6a8ee0','#b07ad8','#f0905a','#8ac07a','#f3e7cc'];
+let W,H,DPR,win,PW,PH,px,py1,py2;
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
+  win={x:16,y:16,w:W-32,h:H-32,r:16};PW=Math.min(win.w-24,(win.h-150)/2*1.25,480);PH=Math.min(PW*.8,(win.h-150)/2);px=W/2-PW/2;py1=win.y+96;py2=py1+PH+14}
+addEventListener('resize',resize);resize();
+let ac=null;
+function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+let level=1;try{level=Math.max(1,+localStorage.getItem('futatsu-level')||1)}catch(e){}
+// items live in panel units 0..1; diffs are listed with their place in those units
+let mode='title',A=[],B=[],diffs=[],found=0,timeLeft=0,time0=0,misses=[],t=0,last=0,endT=0,bgTone=0;
+function item(){return{k:KINDS[Math.floor(Math.random()*KINDS.length)],x:.08+Math.random()*.84,y:.12+Math.random()*.78,s:.055+Math.random()*.045,c:COLS[Math.floor(Math.random()*COLS.length)],r:(Math.random()-.5)*.6,f:1}}
+function gen(){A=[];let tries=0;while(A.length<14+Math.min(6,level)&&tries++<500){const it=item();if(A.every(o=>Math.hypot(o.x-it.x,(o.y-it.y)*.8)>o.s+it.s+.02))A.push(it)}
+  B=A.map(o=>({...o}));diffs=[];const n=Math.min(7,3+Math.floor(level/2));const used=new Set();bgTone=Math.floor(Math.random()*3);
+  while(diffs.length<n){const i=Math.floor(Math.random()*A.length);if(used.has(i))continue;used.add(i);const o=B[i];const type=['gone','color','size','flip','kind'][Math.floor(Math.random()*5)];
+    if(type==='gone')o.gone=true;else if(type==='color'){let c;do{c=COLS[Math.floor(Math.random()*COLS.length)]}while(c===o.c);o.c=c}
+    else if(type==='size')o.s*=o.s>.075?.62:1.5;else if(type==='flip'){o.f=-1;o.r+=.8}else{let k;do{k=KINDS[Math.floor(Math.random()*KINDS.length)]}while(k===o.k);o.k=k}
+    diffs.push({x:A[i].x,y:A[i].y,r:Math.max(A[i].s,o.s)+.035,found:false})}
+  found=0;misses=[];time0=timeLeft=50+n*8}
+function shape(g,k,s,col){g.fillStyle=col;g.beginPath();
+  if(k==='star'){for(let i=0;i<10;i++){const a=i*Math.PI/5-Math.PI/2,q=i%2?s*.45:s;g.lineTo(Math.cos(a)*q,Math.sin(a)*q)}}
+  else if(k==='moon'){g.arc(0,0,s,.7,2*Math.PI-.7);g.arc(s*.45,-s*.1,s*.72,2*Math.PI-1.2,1.3,true)}
+  else if(k==='house'){g.moveTo(-s*.8,s*.8);g.lineTo(-s*.8,-s*.1);g.lineTo(0,-s);g.lineTo(s*.8,-s*.1);g.lineTo(s*.8,s*.8)}
+  else if(k==='tree'){g.moveTo(0,-s);g.lineTo(s*.75,s*.45);g.lineTo(s*.15,s*.45);g.lineTo(s*.15,s);g.lineTo(-s*.15,s);g.lineTo(-s*.15,s*.45);g.lineTo(-s*.75,s*.45)}
+  else if(k==='flower'){for(let i=0;i<5;i++){const a=i/5*6.28;g.moveTo(Math.cos(a)*s*.5+s*.42,Math.sin(a)*s*.5);g.arc(Math.cos(a)*s*.5,Math.sin(a)*s*.5,s*.42,0,6.28)}}
+  else if(k==='cloud'){g.arc(-s*.45,s*.1,s*.45,0,6.28);g.moveTo(s*.7,0);g.arc(s*.2,-s*.1,s*.55,0,6.28);g.moveTo(s*1.1,s*.2);g.arc(s*.7,s*.2,s*.38,0,6.28)}
+  else if(k==='bird'){g.moveTo(-s,0);g.quadraticCurveTo(-s*.3,-s*.6,s*.2,-s*.15);g.lineTo(s,-s*.5);g.lineTo(s*.5,s*.15);g.quadraticCurveTo(0,s*.6,-s,0)}
+  else if(k==='fish'){g.ellipse(-s*.1,0,s*.7,s*.4,0,0,6.28);g.moveTo(s*.5,0);g.lineTo(s,-s*.45);g.lineTo(s,s*.45)}
+  else if(k==='bell'){g.moveTo(0,-s*.9);g.quadraticCurveTo(-s*.65,-s*.8,-s*.65,0);g.lineTo(-s*.9,s*.6);g.lineTo(s*.9,s*.6);g.lineTo(s*.65,0);g.quadraticCurveTo(s*.65,-s*.8,0,-s*.9)}
+  else{g.moveTo(0,-s);g.quadraticCurveTo(s*.85,0,0,s);g.quadraticCurveTo(-s*.85,0,0,-s)}
+  g.closePath();g.fill()}
+function drawPanel(items,ox,oy,isB){cx.save();cx.beginPath();cx.rect(ox,oy,PW,PH);cx.clip();
+  const bg=cx.createLinearGradient(0,oy,0,oy+PH);const pal=[['#2a2a5a','#6a5a9a'],['#4a3a5a','#c08a8a'],['#2a4a5a','#7aa0a0']][bgTone];bg.addColorStop(0,pal[0]);bg.addColorStop(1,pal[1]);cx.fillStyle=bg;cx.fillRect(ox,oy,PW,PH);
+  cx.fillStyle='rgba(30,20,40,.35)';cx.beginPath();cx.moveTo(ox,oy+PH);cx.quadraticCurveTo(ox+PW*.4,oy+PH*.75,ox+PW,oy+PH*.85);cx.lineTo(ox+PW,oy+PH);cx.fill();
+  for(const o of items){if(o.gone)continue;const S=Math.min(PW,PH*1.25);cx.save();cx.translate(ox+o.x*PW,oy+o.y*PH);cx.rotate(o.r);cx.scale(o.f,1);
+    cx.save();cx.translate(2,3);shape(cx,o.k,o.s*S,'rgba(20,10,20,.3)');cx.restore();shape(cx,o.k,o.s*S,o.c);cx.restore()}
+  cx.save();cx.globalAlpha=.35;cx.globalCompositeOperation='multiply';cx.fillStyle=Book.paperPattern(cx);cx.fillRect(ox,oy,PW,PH);cx.restore();
+  // found circles drawn on both pages
+  for(const d of diffs)if(d.found){const S=Math.min(PW,PH*1.25);cx.strokeStyle='#ffd860';cx.lineWidth=3;cx.beginPath();cx.ellipse(ox+d.x*PW,oy+d.y*PH,d.r*S,d.r*S,0,0,6.28);cx.stroke()}
+  for(const m of misses)if(m.b===isB){const a=1-m.t/.8;if(a<=0)continue;cx.strokeStyle=`rgba(230,80,60,${a})`;cx.lineWidth=3;const x=ox+m.x*PW,y=oy+m.y*PH;cx.beginPath();cx.moveTo(x-10,y-10);cx.lineTo(x+10,y+10);cx.moveTo(x+10,y-10);cx.lineTo(x-10,y+10);cx.stroke()}
+  cx.restore();cx.strokeStyle='#c9a24a';cx.lineWidth=2;cx.strokeRect(ox,oy,PW,PH)}
+function tap(u,v,isB){if(mode!=='run')return false;const S=Math.min(PW,PH*1.25);const d=diffs.find(d=>!d.found&&Math.hypot((d.x-u)*PW,(d.y-v)*PH)<d.r*S+14);
+  if(d){d.found=true;found++;tone(784,.12,'triangle',.07);tone(1046,.18,'triangle',.05,.06);if(found===diffs.length){mode='win';endT=0;tone(523,.15,'triangle',.08,.2);tone(784,.3,'triangle',.08,.35)}return true}
+  misses.push({x:u,y:v,b:isB,t:0});timeLeft=Math.max(0,timeLeft-5);tone(220,.15,'square',.04);return false}
+cv.addEventListener('pointerdown',e=>{const x=e.clientX,y=e.clientY;if(x<px||x>px+PW)return;if(y>py1&&y<py1+PH)tap((x-px)/PW,(y-py1)/PH,false);else if(y>py2&&y<py2+PH)tap((x-px)/PW,(y-py2)/PH,true)});
+function begin(){gen();mode='run';$('panel').classList.add('hide');tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
+$('start').onclick=begin;
+function showEnd(win){$('rules').classList.add('hide');$('result').classList.remove('hide');
+  if(win){try{localStorage.setItem('futatsu-level',level+1)}catch(e){}$('result').innerHTML=`${level} 頁目 ぜんぶ見つけた！<br><span style="font-size:15px">のこり ${Math.ceil(timeLeft)} びょう</span>`;level++;$('start').textContent=`つぎへ（${level}頁目）`}
+  else{$('result').innerHTML=`砂時計がおちきった…<br><span style="font-size:15px">${found} / ${diffs.length} 見つけた</span>`;$('start').textContent='もう一度'}
+  $('panel').classList.remove('hide');mode='title'}
+function update(dt){for(const m of misses)m.t+=dt;misses=misses.filter(m=>m.t<.8);
+  if(mode==='run'){timeLeft-=dt;if(timeLeft<=0){timeLeft=0;mode='lose';endT=0;tone(300,.5,'sine',.08,0,.5);diffs.forEach(d=>d.show=true)}}
+  if(mode==='win'||mode==='lose'){endT+=dt;if(endT>(mode==='lose'?2:1.3))showEnd(mode==='win')}}
+function draw(){Book.windowBegin(cx,W,H,win);cx.fillStyle='#4a2e22';cx.fillRect(win.x,win.y,win.w,win.h);
+  if(A.length){drawPanel(A,px,py1,false);drawPanel(B,px,py2,true);
+    if(mode==='lose'){const S=Math.min(PW,PH*1.25);for(const d of diffs)if(!d.found){cx.strokeStyle='rgba(255,140,120,.9)';cx.lineWidth=2;cx.setLineDash([5,4]);cx.beginPath();cx.arc(px+d.x*PW,py2+d.y*PH,d.r*S,0,6.28);cx.stroke();cx.setLineDash([])}}}
+  Book.windowEnd(cx,win);
+  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 24px ${MINCHO}`;cx.fillStyle='#fff3d0';cx.fillText(`${level} 頁目　${found} / ${diffs.length||'-'}`,W/2,win.y+32);
+  if(time0){const bw=Math.min(220,win.w*.55),bx=W/2-bw/2,by=win.y+56;cx.fillStyle='rgba(0,0,0,.35)';Book.rr(cx,bx,by,bw,10,5);cx.fill();cx.fillStyle=timeLeft/time0<.25?'#e07050':'#e8c890';Book.rr(cx,bx,by,bw*timeLeft/time0,10,5);cx.fill();
+    cx.font=`600 12px ${MINCHO}`;cx.fillStyle='rgba(255,240,200,.85)';cx.fillText(`砂時計 ${Math.ceil(timeLeft)} びょう`,W/2,by+24)}}
+function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
+$('start').textContent=`はじめる（${level}頁目）`;requestAnimationFrame(frame);
+window.__game={begin,tap,step:update,get diffs(){return diffs},get mode(){return mode},get timeLeft(){return timeLeft},set level(v){level=v}};
+})();
+</script>
+</body>
+</html>
