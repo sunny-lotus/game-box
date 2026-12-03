@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>星くず落とし</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../common/book.css">
+<script src="../common/book.js"></script>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  canvas{display:block;position:fixed;left:0;top:0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
+<div id="panel" class="bk-panel"><div class="bk-card">
+  <p class="chap">第 三 十 四 頁</p>
+  <h1>星くず落とし</h1>
+  <span class="orn-slot"></span>
+  <p id="rules">上のはしを<b>タップ</b>した場所から、星くずがころころ落ちる。<br>金の鋲にはねながら、下の箱へ。数字の大きい箱をねらおう。<br>動く月にあたると、点が倍。10こで目標の点にとどいたら勝ち。</p>
+  <p id="result" class="big hide"></p>
+  <button id="start" class="bk-btn">はじめる</button>
+</div></div>
+<script>
+(()=>{
+const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
+const MUTE=/[?&]mute=1/.test(location.search);
+const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
+const FW=360,FH=560,BR=7,PR=4.5,SLOTS=[2,5,10,30,10,5,2];
+let W,H,DPR,win,S,ox,oy;
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
+  win={x:16,y:16,w:W-32,h:H-32,r:16};S=Math.min((win.w-20)/FW,(win.h-120)/FH);ox=W/2-FW*S/2;oy=win.y+96+Math.max(0,(win.h-120-FH*S)/2)}
+addEventListener('resize',resize);resize();
+let ac=null;
+function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+let level=1;try{level=Math.max(1,+localStorage.getItem('hoshikuzu-level')||1)}catch(e){}
+let mode='title',pegs=[],balls=[],left=10,score=0,goal=0,moon={x:FW/2,y:300,vx:60},pops=[],t=0,last=0,endT=0,slotFlash=new Array(7).fill(0);
+function setup(){pegs=[];const rows=10;for(let r=0;r<rows;r++){const n=r%2?8:9,off=r%2?FW/9/2+FW/9*.0:0;for(let i=0;i<n;i++){const x=FW/9*(i+.5)+(r%2?FW/18:0);if(x>FW-10)continue;pegs.push({x,y:90+r*38,hit:0})}}
+  balls=[];left=10;score=0;goal=Math.round(70+level*10);moon={x:FW/2,y:250+Math.random()*80,vx:(50+level*8)*(Math.random()<.5?-1:1)};pops=[];slotFlash.fill(0)}
+function drop(fx){if(mode!=='run'||left<=0||balls.some(b=>b.y<70))return false;const x=Math.max(BR+2,Math.min(FW-BR-2,fx));balls.push({x,y:30,vx:(Math.random()-.5)*20,vy:0,mult:1,trail:[]});left--;tone(880,.06,'triangle',.04,0,.8);return true}
+cv.addEventListener('pointerdown',e=>{const fx=(e.clientX-ox)/S;drop(fx)});
+function begin(){setup();mode='run';$('panel').classList.add('hide');tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
+$('start').onclick=begin;
+function showEnd(win){$('rules').classList.add('hide');$('result').classList.remove('hide');
+  if(win){try{localStorage.setItem('hoshikuzu-level',level+1)}catch(e){}$('result').innerHTML=`${level} 頁目 とどいた！<br><span style="font-size:15px">${score} / ${goal} 点</span>`;level++;$('start').textContent=`つぎへ（${level}頁目）`}
+  else{$('result').innerHTML=`あと少しとどかなかった…<br><span style="font-size:15px">${score} / ${goal} 点</span>`;$('start').textContent='もう一度'}
+  $('panel').classList.remove('hide');mode='title'}
+function update(dt){for(const p of pegs)p.hit=Math.max(0,p.hit-dt*3);for(let i=0;i<7;i++)slotFlash[i]=Math.max(0,slotFlash[i]-dt*2);for(const p of pops)p.t+=dt;pops=pops.filter(p=>p.t<1);
+  if(mode!=='run'&&mode!=='end')return void((mode==='win'||mode==='lose')&&(endT+=dt)>1&&showEnd(mode==='win'));
+  moon.x+=moon.vx*dt;if(moon.x<30||moon.x>FW-30)moon.vx*=-1;
+  const sub=6,h=dt/sub;
+  for(let s=0;s<sub;s++)for(const b of balls){if(b.done)continue;b.vy+=520*h;b.x+=b.vx*h;b.y+=b.vy*h;
+    if(b.x<BR){b.x=BR;b.vx=Math.abs(b.vx)*.6}if(b.x>FW-BR){b.x=FW-BR;b.vx=-Math.abs(b.vx)*.6}
+    for(const p of pegs){const dx=b.x-p.x,dy=b.y-p.y,d=Math.hypot(dx,dy);if(d<BR+PR&&d>0){const ux=dx/d,uy=dy/d,vn=b.vx*ux+b.vy*uy;b.x=p.x+ux*(BR+PR);b.y=p.y+uy*(BR+PR);if(vn<0){b.vx-=1.3*vn*ux;b.vy-=1.3*vn*uy;b.vx+=(Math.random()-.5)*5}if(!p.hit)tone(1200+Math.random()*600,.03,'sine',.02);p.hit=1}}
+    if(b.mult===1&&Math.hypot(b.x-moon.x,b.y-moon.y)<BR+16){b.mult=2;pops.push({x:moon.x,y:moon.y-20,txt:'×2',t:0});tone(988,.15,'triangle',.07);tone(1319,.2,'triangle',.05,.06)}
+    // slot dividers
+    const divY=FH-60;if(b.y>divY){for(let i=1;i<7;i++){const dx=FW/7*i;if(Math.abs(b.x-dx)<BR+1.5){b.x=dx+(b.x<dx?-(BR+1.5):(BR+1.5));b.vx*=-.4}}}
+    if(b.y>FH-BR){b.done=true;const i=Math.max(0,Math.min(6,Math.floor(b.x/(FW/7))));const v=SLOTS[i]*b.mult;score+=v;slotFlash[i]=1;pops.push({x:FW/7*(i+.5),y:FH-70,txt:'+'+v,t:0});tone(440+SLOTS[i]*20,.15,'triangle',.07)}}
+  for(const b of balls){b.trail.push([b.x,b.y]);if(b.trail.length>10)b.trail.shift()}
+  balls=balls.filter(b=>!b.done);
+  if(mode==='run'&&left<=0&&!balls.length){mode=score>=goal?'win':'lose';endT=0;if(mode==='win'){tone(523,.15,'triangle',.08);tone(659,.15,'triangle',.08,.12);tone(784,.3,'triangle',.08,.24)}else tone(300,.5,'sine',.08,0,.5)}
+  else if(mode==='run'&&score>=goal&&!balls.length&&left>0){/* keep playing for extra points */}}
+function draw(){Book.windowBegin(cx,W,H,win);
+  const bg=cx.createLinearGradient(0,win.y,0,win.y+win.h);bg.addColorStop(0,'#141a3a');bg.addColorStop(1,'#3a2a50');cx.fillStyle=bg;cx.fillRect(win.x,win.y,win.w,win.h);
+  cx.save();cx.translate(ox,oy);cx.scale(S,S);
+  Book.cutout(cx,p=>Book.rr(p,-8,-8,FW+16,FH+16,10),'#22284a',{shadow:6/S,grain:.35,edge:'#c9a24a',edgeW:2/S});
+  cx.fillStyle='rgba(255,240,200,.08)';cx.fillRect(0,0,FW,60);cx.fillStyle='rgba(255,240,200,.5)';cx.font=`600 12px ${MINCHO}`;cx.textAlign='center';cx.fillText(left>0?'ここをタップ':'',FW/2,36);
+  for(let i=0;i<30;i++){cx.fillStyle=`rgba(255,250,220,${.15+.3*Math.abs(Math.sin(t*.7+i))})`;cx.fillRect((i*67.3)%FW,(i*41.7)%(FH-80),1.4,1.4)}
+  for(const p of pegs){cx.fillStyle=p.hit?'#fff3b0':'#c9a24a';cx.beginPath();cx.arc(p.x,p.y,PR*(1+p.hit*.4),0,6.28);cx.fill()}
+  // moving moon bonus
+  cx.save();cx.translate(moon.x,moon.y);const g2=cx.createRadialGradient(0,0,0,0,0,30);g2.addColorStop(0,'rgba(255,240,200,.45)');g2.addColorStop(1,'rgba(255,240,200,0)');cx.fillStyle=g2;cx.beginPath();cx.arc(0,0,30,0,6.28);cx.fill();
+  cx.fillStyle='#fff0c8';cx.beginPath();cx.arc(0,0,14,.6,2*Math.PI-.6);cx.arc(7,-2,11,2*Math.PI-1.2,1.3,true);cx.fill();cx.restore();
+  // slots
+  for(let i=0;i<7;i++){const x=FW/7*i;cx.fillStyle=slotFlash[i]?`rgba(255,220,120,${.25+slotFlash[i]*.4})`:i===3?'rgba(201,162,74,.22)':'rgba(255,240,200,.06)';cx.fillRect(x+1,FH-60,FW/7-2,60);
+    cx.fillStyle=i===3?'#ffe58a':'#f3e7cc';cx.font=`800 ${SLOTS[i]>=10?16:15}px ${MINCHO}`;cx.textAlign='center';cx.fillText(SLOTS[i],x+FW/14,FH-22)}
+  cx.fillStyle='#c9a24a';for(let i=1;i<7;i++)cx.fillRect(FW/7*i-1.5,FH-60,3,60);
+  for(const b of balls){b.trail.forEach(([x,y],k)=>{cx.fillStyle=`rgba(255,240,180,${k/b.trail.length*.3})`;cx.beginPath();cx.arc(x,y,BR*.7,0,6.28);cx.fill()});
+    cx.save();cx.translate(b.x,b.y);cx.rotate(t*6);cx.fillStyle=b.mult>1?'#ffd060':'#fff6c8';cx.beginPath();for(let k=0;k<10;k++){const a=k*Math.PI/5-Math.PI/2,q=k%2?BR*.5:BR*1.15;cx.lineTo(Math.cos(a)*q,Math.sin(a)*q)}cx.closePath();cx.fill();cx.restore()}
+  for(const p of pops){cx.globalAlpha=1-p.t;cx.fillStyle='#ffe58a';cx.font=`800 16px ${MINCHO}`;cx.textAlign='center';cx.fillText(p.txt,p.x,p.y-p.t*30);cx.globalAlpha=1}
+  cx.restore();Book.windowEnd(cx,win);
+  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 24px ${MINCHO}`;cx.fillStyle='#fff3d0';cx.fillText(`${level} 頁目　${score} / ${goal||'-'} 点`,W/2,win.y+32);
+  cx.font=`600 13px ${MINCHO}`;cx.fillStyle='rgba(255,240,200,.85)';cx.fillText(`のこりの星くず ${left}`,W/2,win.y+60)}
+function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
+setup();$('start').textContent=`はじめる（${level}頁目）`;requestAnimationFrame(frame);
+window.__game={begin,drop,step:update,get mode(){return mode},get score(){return score},get goal(){return goal},get left(){return left},get balls(){return balls},get moon(){return moon},set level(v){level=v}};
+})();
+</script>
+</body>
+</html>

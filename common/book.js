@@ -83,7 +83,8 @@
     hitofude:{no:'第三十頁',title:'ひと筆がき',sub:'すべてのマスを、ひと筆で',art:'stroke'},
     ehagaki:{no:'第三十一頁',title:'絵はがきならべ',sub:'ばらばらの絵はがきを、もとの絵に',art:'slide'},
     futatsu:{no:'第三十二頁',title:'ふたつの頁',sub:'にているふたつの頁の、ちがいをさがす',art:'twin'},
-    mado:{no:'第三十三頁',title:'窓あかり',sub:'夜の紙の町に、灯りをともす',art:'windows'}
+    mado:{no:'第三十三頁',title:'窓あかり',sub:'夜の紙の町に、灯りをともす',art:'windows'},
+    kuzu:{no:'第三十四頁',title:'星くず落とし',sub:'鋲にはねる星くずで、箱をねらう',art:'pegs'}
   };
   function drawArt(g,kind,cx0,cy0,r){
     let sd=11;const rnd=()=>((sd=(sd*16807)%2147483647)/2147483647);
@@ -101,6 +102,8 @@
       const boat=(x,y,l,col)=>{g.fillStyle=col;g.beginPath();g.moveTo(x,y-r*.09);g.lineTo(x+l-r*.12,y-r*.09);g.lineTo(x+l,y);g.lineTo(x+l-r*.12,y+r*.09);g.lineTo(x,y+r*.09);g.fill()};
       boat(cx0-r*.6,cy0-r*.32,r*.7,'#e8574f');boat(cx0-r*.25,cy0+r*.03,r*.85,'#f2d43f');boat(cx0-r*.7,cy0+r*.4,r*.6,'#58c46a');
       for(let i=0;i<12;i++){g.fillStyle=`rgba(255,235,140,${.4+rnd()*.5})`;g.beginPath();g.arc(cx0-r+rnd()*2*r,cy0-r+rnd()*2*r,r*.025,0,6.28);g.fill()}}
+    else if(kind==='pegs'){g.fillStyle='#22284a';g.fillRect(cx0-r,cy0-r,2*r,2*r);g.fillStyle='#c9a24a';for(let row=0;row<5;row++)for(let i=0;i<6;i++){g.beginPath();g.arc(cx0-r*.75+i*r*.3+(row%2?r*.15:0),cy0-r*.6+row*r*.25,r*.035,0,6.28);g.fill()}
+      for(let i=1;i<5;i++)g.fillRect(cx0-r+i*r*.4-1,cy0+r*.65,2,r*.35);g.fillStyle='#fff6c8';g.beginPath();g.arc(cx0+r*.1,cy0-r*.25,r*.06,0,6.28);g.fill();g.fillStyle='#fff0c8';g.beginPath();g.arc(cx0-r*.4,cy0+r*.4,r*.09,.6,5.6);g.fill()}
     else if(kind==='windows'){const bg=g.createLinearGradient(0,cy0-r,0,cy0+r);bg.addColorStop(0,'#141a3a');bg.addColorStop(1,'#34305a');g.fillStyle=bg;g.fillRect(cx0-r,cy0-r,2*r,2*r);
       const s=r*.38,x0=cx0-s*1.5,y0=cy0-s*1.2;g.fillStyle='#6a3a3a';g.beginPath();g.moveTo(x0-s*.3,y0-s*.15);g.lineTo(cx0,y0-s*.9);g.lineTo(x0+3.3*s,y0-s*.15);g.fill();g.fillStyle='#8a6a50';g.fillRect(x0-s*.15,y0-s*.15,3.3*s,3.3*s);
       const on=[1,0,1,1,1,0,0,1,1];on.forEach((v,i)=>{const X=x0+(i%3)*s,Y=y0+Math.floor(i/3)*s;g.fillStyle=v?'#ffd884':'#2a2440';g.fillRect(X+s*.12,Y+s*.12,s*.76,s*.76);g.strokeStyle='#4a2e22';g.lineWidth=2;g.strokeRect(X+s*.12,Y+s*.12,s*.76,s*.76)})}
