@@ -85,7 +85,8 @@
     futatsu:{no:'第三十二頁',title:'ふたつの頁',sub:'にているふたつの頁の、ちがいをさがす',art:'twin'},
     mado:{no:'第三十三頁',title:'窓あかり',sub:'夜の紙の町に、灯りをともす',art:'windows'},
     kuzu:{no:'第三十四頁',title:'星くず落とし',sub:'鋲にはねる星くずで、箱をねらう',art:'pegs'},
-    masume:{no:'第三十五頁',title:'升目うめ',sub:'たてにも、よこにも、同じ数はひとつ',art:'sudoku'}
+    masume:{no:'第三十五頁',title:'升目うめ',sub:'たてにも、よこにも、同じ数はひとつ',art:'sudoku'},
+    hondana:{no:'第三十六頁',title:'本だなうつし',sub:'大きな本を、小さな本の上にのせないで',art:'hanoi'}
   };
   function drawArt(g,kind,cx0,cy0,r){
     let sd=11;const rnd=()=>((sd=(sd*16807)%2147483647)/2147483647);
@@ -103,6 +104,8 @@
       const boat=(x,y,l,col)=>{g.fillStyle=col;g.beginPath();g.moveTo(x,y-r*.09);g.lineTo(x+l-r*.12,y-r*.09);g.lineTo(x+l,y);g.lineTo(x+l-r*.12,y+r*.09);g.lineTo(x,y+r*.09);g.fill()};
       boat(cx0-r*.6,cy0-r*.32,r*.7,'#e8574f');boat(cx0-r*.25,cy0+r*.03,r*.85,'#f2d43f');boat(cx0-r*.7,cy0+r*.4,r*.6,'#58c46a');
       for(let i=0;i<12;i++){g.fillStyle=`rgba(255,235,140,${.4+rnd()*.5})`;g.beginPath();g.arc(cx0-r+rnd()*2*r,cy0-r+rnd()*2*r,r*.025,0,6.28);g.fill()}}
+    else if(kind==='hanoi'){g.fillStyle='#3a2418';g.fillRect(cx0-r,cy0-r,2*r,2*r);g.fillStyle='#7a4a2a';g.fillRect(cx0-r,cy0+r*.45,2*r,r*.1);const C=['#8e2f2a','#b0843a','#4c6b4a','#2f5d9a'],bh=r*.13;
+      [[0,[4,3]],[1,[1]],[2,[2]]].forEach(([p,ks])=>ks.forEach((k,i)=>{const w=r*(.2+.12*k),x=cx0-r*.65+p*r*.65-w/2,y=cy0+r*.45-(i+1)*bh;g.fillStyle=C[k-1];g.fillRect(x,y,w,bh-1.5);g.fillStyle='#d9b45a';g.fillRect(x+2,y+1,1.5,bh-3.5)}))}
     else if(kind==='sudoku'){g.fillStyle='#efe2c4';g.fillRect(cx0-r,cy0-r,2*r,2*r);const s=r*.38,x0=cx0-2*s,y0=cy0-2*s,K=['一','二','三','四'];const m=[[1,0,3,0],[0,4,0,2],[2,0,4,0],[0,3,0,1]];
       g.textAlign='center';g.textBaseline='middle';g.font=`800 ${Math.round(s*.55)}px serif`;m.forEach((row,y)=>row.forEach((v,x)=>{if(v){g.fillStyle=(x+y)%3?'#3a2a1c':'#8e2f2a';g.fillText(K[v-1],x0+x*s+s/2,y0+y*s+s/2)}}));
       g.strokeStyle='rgba(120,90,60,.4)';g.lineWidth=1;for(let k=0;k<=4;k++){g.lineWidth=k%2?1:2.5;g.strokeStyle=k%2?'rgba(120,90,60,.4)':'#5a3a22';g.beginPath();g.moveTo(x0+k*s,y0);g.lineTo(x0+k*s,y0+4*s);g.moveTo(x0,y0+k*s);g.lineTo(x0+4*s,y0+k*s);g.stroke()}}
