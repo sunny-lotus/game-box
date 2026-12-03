@@ -79,7 +79,8 @@
     furou:{no:'第二十六頁',title:'封蝋そろえ',sub:'手紙の封蝋を、三つならべる',art:'seals'},
     tsuru:{no:'第二十七頁',title:'折り鶴とび',sub:'本の山のあいだを、はばたいてぬける',art:'crane'},
     sumie:{no:'第二十八頁',title:'墨絵とき',sub:'数をたよりに、かくれた墨絵をうかべる',art:'nonogram'},
-    mamori:{no:'第二十九頁',title:'灯りまもり',sub:'墨の蛾から、ランプの灯をまもる',art:'moths'}
+    mamori:{no:'第二十九頁',title:'灯りまもり',sub:'墨の蛾から、ランプの灯をまもる',art:'moths'},
+    hitofude:{no:'第三十頁',title:'ひと筆がき',sub:'すべてのマスを、ひと筆で',art:'stroke'}
   };
   function drawArt(g,kind,cx0,cy0,r){
     let sd=11;const rnd=()=>((sd=(sd*16807)%2147483647)/2147483647);
@@ -97,6 +98,10 @@
       const boat=(x,y,l,col)=>{g.fillStyle=col;g.beginPath();g.moveTo(x,y-r*.09);g.lineTo(x+l-r*.12,y-r*.09);g.lineTo(x+l,y);g.lineTo(x+l-r*.12,y+r*.09);g.lineTo(x,y+r*.09);g.fill()};
       boat(cx0-r*.6,cy0-r*.32,r*.7,'#e8574f');boat(cx0-r*.25,cy0+r*.03,r*.85,'#f2d43f');boat(cx0-r*.7,cy0+r*.4,r*.6,'#58c46a');
       for(let i=0;i<12;i++){g.fillStyle=`rgba(255,235,140,${.4+rnd()*.5})`;g.beginPath();g.arc(cx0-r+rnd()*2*r,cy0-r+rnd()*2*r,r*.025,0,6.28);g.fill()}}
+    else if(kind==='stroke'){g.fillStyle='#efe2c4';g.fillRect(cx0-r,cy0-r,2*r,2*r);const s=r*.36,x0=cx0-s*2,y0=cy0-s*2;const P=[0,1,2,3,7,6,5,4,8,9,10,11,15,14,13];const C=i=>[x0+(i%4)*s+s/2,y0+Math.floor(i/4)*s+s/2];
+      g.fillStyle='#221c2c';const[bx,by]=C(12);g.beginPath();g.arc(bx,by,s*.35,0,6.28);g.fill();
+      g.strokeStyle='#1f1a24';g.lineWidth=s*.3;g.lineCap='round';g.lineJoin='round';g.beginPath();P.forEach((i,k)=>{const[x,y]=C(i);k?g.lineTo(x,y):g.moveTo(x,y)});g.stroke();
+      const[sx,sy]=C(0);g.fillStyle='#c9a24a';g.beginPath();g.arc(sx,sy,s*.25,0,6.28);g.fill()}
     else if(kind==='moths'){const bg=g.createLinearGradient(0,cy0-r,0,cy0+r);bg.addColorStop(0,'#12142a');bg.addColorStop(1,'#2a2034');g.fillStyle=bg;g.fillRect(cx0-r,cy0-r,2*r,2*r);
       const gl=g.createRadialGradient(cx0,cy0+r*.6,0,cx0,cy0+r*.6,r*.9);gl.addColorStop(0,'rgba(255,210,120,.5)');gl.addColorStop(1,'rgba(255,210,120,0)');g.fillStyle=gl;g.fillRect(cx0-r,cy0-r,2*r,2*r);
       [[-.4,-.45],[.1,-.6],[.45,-.3],[-.15,-.15]].forEach(([x,y])=>{const mx=cx0+x*r,my=cy0+y*r,s=r*.12;g.fillStyle='#2a2236';g.beginPath();g.ellipse(mx-s*.6,my,s*.7,s*.45,-.4,0,6.28);g.ellipse(mx+s*.6,my,s*.7,s*.45,.4,0,6.28);g.fill()});

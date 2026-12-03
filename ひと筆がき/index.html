@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>ひと筆がき</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../common/book.css">
+<script src="../common/book.js"></script>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  canvas{display:block;position:fixed;left:0;top:0}
+  #tools{position:fixed;left:0;right:0;bottom:28px;display:flex;justify-content:center;z-index:5}
+  #tools .bk-btn.sub{background:#f3e7cc;margin:0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
+<div id="tools"><button id="redo" class="bk-btn sub">はじめから</button></div>
+<div id="panel" class="bk-panel"><div class="bk-card">
+  <p class="chap">第 三 十 頁</p>
+  <h1>ひと筆がき</h1>
+  <span class="orn-slot"></span>
+  <p id="rules">金の丸から筆をおろして、<b>指をはなさずに</b>なぞろう。<br>墨のしみをよけて、<b>すべてのマスを1回ずつ</b>通ったら勝ち。<br>なぞった道をもどると、筆もそこまでもどる。砂時計がおちきる前に。</p>
+  <p id="result" class="big hide"></p>
+  <button id="start" class="bk-btn">はじめる</button>
+</div></div>
+<script>
+(()=>{
+const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
+const MUTE=/[?&]mute=1/.test(location.search);
+const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
+let W,H,DPR,win,N=5,cs,gx,gy;
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
+  win={x:16,y:16,w:W-32,h:H-32,r:16};layout()}
+function layout(){cs=Math.floor(Math.min((win.w-30)/N,(win.h-220)/N,70));gx=Math.round(W/2-cs*N/2);gy=Math.round(win.y+110+Math.max(0,(win.h-220-cs*N)/2))}
+let ac=null;
+function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+let level=1;try{level=Math.max(1,+localStorage.getItem('hitofude-level')||1)}catch(e){}
+let mode='title',blots=new Set(),start0=0,path=[],sol=[],timeLeft=0,time0=0,t=0,last=0,endT=0,drawing=false;
+const nb=i=>{const x=i%N,y=Math.floor(i/N),o=[];if(x>0)o.push(i-1);if(x<N-1)o.push(i+1);if(y>0)o.push(i-N);if(y<N-1)o.push(i+N);return o};
+// build a long random path with a "fewest exits first" rule; cells it never visits become ink blots, so a solution always exists
+function gen(){N=Math.min(8,5+Math.floor((level-1)/2));layout();let best=null;
+  for(let tries=0;tries<300;tries++){const s=Math.floor(Math.random()*N*N),vis=new Set([s]),p=[s];let cur=s;
+    while(true){const opts=nb(cur).filter(j=>!vis.has(j));if(!opts.length)break;opts.sort((a,b)=>nb(a).filter(j=>!vis.has(j)).length-nb(b).filter(j=>!vis.has(j)).length+(Math.random()-.5)*.9);cur=opts[0];vis.add(cur);p.push(cur)}
+    if(!best||p.length>best.length)best=p;const need=Math.max(N*N-Math.max(2,Math.floor(N*N*.12)),N*N*.8);if(p.length>=need)break}
+  sol=best;blots=new Set();for(let i=0;i<N*N;i++)if(!sol.includes(i))blots.add(i);start0=sol[0];path=[start0];time0=timeLeft=Math.round(15+sol.length*1.1)}
+function cellAt(x,y){const c=Math.floor((x-gx)/cs),r=Math.floor((y-gy)/cs);if(r<0||c<0||r>=N||c>=N)return-1;
+  // only count it when the finger is near the cell centre, so diagonal slips don't jump
+  const cxp=gx+c*cs+cs/2,cyp=gy+r*cs+cs/2;return Math.hypot(x-cxp,y-cyp)<cs*.45?r*N+c:-1}
+function stepTo(i){if(mode!=='run'||i<0)return false;const end=path[path.length-1];if(i===end)return false;
+  if(path.length>1&&i===path[path.length-2]){path.pop();tone(330,.03,'sine',.03);return true}
+  const at=path.indexOf(i);if(at>=0){path=path.slice(0,at+1);tone(300,.05,'sine',.03);return true}
+  if(blots.has(i)||!nb(end).includes(i))return false;path.push(i);tone(400+path.length*6,.04,'triangle',.04);
+  if(path.length===N*N-blots.size){mode='win';endT=0;tone(523,.15,'triangle',.08,.05);tone(659,.15,'triangle',.08,.17);tone(784,.3,'triangle',.08,.29)}return true}
+cv.addEventListener('pointerdown',e=>{if(mode!=='run')return;const i=cellAt(e.clientX,e.clientY);if(i<0)return;if(path.includes(i)){drawing=true;stepTo(i)}});
+addEventListener('pointermove',e=>{if(!drawing)return;stepTo(cellAt(e.clientX,e.clientY))});
+addEventListener('pointerup',()=>drawing=false);
+$('redo').onclick=()=>{if(mode==='run'){path=[start0]}};
+function begin(){gen();mode='run';$('panel').classList.add('hide');tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
+$('start').onclick=begin;
+function showEnd(win){$('rules').classList.add('hide');$('result').classList.remove('hide');
+  if(win){try{localStorage.setItem('hitofude-level',level+1)}catch(e){}$('result').innerHTML=`${level} 頁目 かきあげた！<br><span style="font-size:15px">のこり ${Math.ceil(timeLeft)} びょう</span>`;level++;$('start').textContent=`つぎへ（${level}頁目）`}
+  else{$('result').innerHTML=`砂時計がおちきった…<br><span style="font-size:15px">${path.length} / ${N*N-blots.size} マス</span>`;$('start').textContent='もう一度'}
+  $('panel').classList.remove('hide');mode='title'}
+function update(dt){if(mode==='run'){timeLeft-=dt;if(timeLeft<=0){timeLeft=0;mode='lose';endT=0;tone(300,.5,'sine',.08,0,.5)}}
+  if(mode==='win'||mode==='lose'){endT+=dt;if(endT>1.2)showEnd(mode==='win')}}
+// ---------- drawing ----------
+const C=i=>[gx+(i%N)*cs+cs/2,gy+Math.floor(i/N)*cs+cs/2];
+function draw(){Book.windowBegin(cx,W,H,win);cx.fillStyle='#4a2e22';cx.fillRect(win.x,win.y,win.w,win.h);
+  if(sol.length){Book.cutout(cx,p=>Book.rr(p,gx-10,gy-10,cs*N+20,cs*N+20,8),'#efe2c4',{shadow:6,grain:.5,edge:'#c9a24a',edgeW:1.5});
+    for(let i=0;i<N*N;i++){const[x,y]=C(i);if(blots.has(i)){cx.fillStyle='#221c2c';cx.beginPath();for(let k=0;k<12;k++){const a=k/12*6.28,r=cs*(.36+.06*Math.sin(k*2.7+i));cx.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r)}cx.closePath();cx.fill()}
+      else{cx.fillStyle=path.includes(i)?'rgba(201,162,74,.18)':'rgba(120,90,60,.18)';cx.beginPath();cx.arc(x,y,cs*.12,0,6.28);cx.fill()}}
+    cx.strokeStyle='rgba(120,90,60,.18)';cx.lineWidth=1;for(let k=1;k<N;k++){cx.beginPath();cx.moveTo(gx+k*cs,gy);cx.lineTo(gx+k*cs,gy+N*cs);cx.moveTo(gx,gy+k*cs);cx.lineTo(gx+N*cs,gy+k*cs);cx.stroke()}
+    // brush stroke along the path
+    if(path.length>1){cx.lineCap='round';cx.lineJoin='round';cx.strokeStyle=mode==='win'?'#8e2f2a':'#1f1a24';cx.lineWidth=cs*.32;cx.beginPath();path.forEach((i,k)=>{const[x,y]=C(i);k?cx.lineTo(x,y):cx.moveTo(x,y)});cx.stroke();
+      cx.strokeStyle='rgba(255,255,255,.12)';cx.lineWidth=cs*.08;cx.stroke()}
+    const[sx,sy]=C(start0);cx.fillStyle='#c9a24a';cx.beginPath();cx.arc(sx,sy,cs*.26,0,6.28);cx.fill();cx.strokeStyle='#fff3d0';cx.lineWidth=2;cx.stroke();
+    const[ex,ey]=C(path[path.length-1]);cx.fillStyle='#f3e7cc';cx.beginPath();cx.arc(ex,ey,cs*.14,0,6.28);cx.fill();cx.strokeStyle='#8e2f2a';cx.lineWidth=2;cx.stroke()}
+  Book.windowEnd(cx,win);
+  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 24px ${MINCHO}`;cx.fillStyle='#fff3d0';cx.fillText(`${level} 頁目`,W/2,win.y+32);
+  if(time0){const bw=Math.min(220,win.w*.55),bx=W/2-bw/2,by=win.y+56;cx.fillStyle='rgba(0,0,0,.35)';Book.rr(cx,bx,by,bw,10,5);cx.fill();cx.fillStyle=timeLeft/time0<.25?'#e07050':'#e8c890';Book.rr(cx,bx,by,bw*timeLeft/time0,10,5);cx.fill();
+    cx.font=`600 13px ${MINCHO}`;cx.fillStyle='rgba(255,240,200,.9)';cx.fillText(`砂時計 ${Math.ceil(timeLeft)} びょう　${path.length} / ${N*N-blots.size} マス`,W/2,by+26)}}
+function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
+addEventListener('resize',resize);resize();$('start').textContent=`はじめる（${level}頁目）`;requestAnimationFrame(frame);
+window.__game={begin,stepTo,step:update,get sol(){return sol},get path(){return path},get mode(){return mode},get N(){return N},set level(v){level=v},get level(){return level},get blots(){return blots}};
+})();
+</script>
+</body>
+</html>
