@@ -84,7 +84,8 @@
     ehagaki:{no:'第三十一頁',title:'絵はがきならべ',sub:'ばらばらの絵はがきを、もとの絵に',art:'slide'},
     futatsu:{no:'第三十二頁',title:'ふたつの頁',sub:'にているふたつの頁の、ちがいをさがす',art:'twin'},
     mado:{no:'第三十三頁',title:'窓あかり',sub:'夜の紙の町に、灯りをともす',art:'windows'},
-    kuzu:{no:'第三十四頁',title:'星くず落とし',sub:'鋲にはねる星くずで、箱をねらう',art:'pegs'}
+    kuzu:{no:'第三十四頁',title:'星くず落とし',sub:'鋲にはねる星くずで、箱をねらう',art:'pegs'},
+    masume:{no:'第三十五頁',title:'升目うめ',sub:'たてにも、よこにも、同じ数はひとつ',art:'sudoku'}
   };
   function drawArt(g,kind,cx0,cy0,r){
     let sd=11;const rnd=()=>((sd=(sd*16807)%2147483647)/2147483647);
@@ -102,6 +103,9 @@
       const boat=(x,y,l,col)=>{g.fillStyle=col;g.beginPath();g.moveTo(x,y-r*.09);g.lineTo(x+l-r*.12,y-r*.09);g.lineTo(x+l,y);g.lineTo(x+l-r*.12,y+r*.09);g.lineTo(x,y+r*.09);g.fill()};
       boat(cx0-r*.6,cy0-r*.32,r*.7,'#e8574f');boat(cx0-r*.25,cy0+r*.03,r*.85,'#f2d43f');boat(cx0-r*.7,cy0+r*.4,r*.6,'#58c46a');
       for(let i=0;i<12;i++){g.fillStyle=`rgba(255,235,140,${.4+rnd()*.5})`;g.beginPath();g.arc(cx0-r+rnd()*2*r,cy0-r+rnd()*2*r,r*.025,0,6.28);g.fill()}}
+    else if(kind==='sudoku'){g.fillStyle='#efe2c4';g.fillRect(cx0-r,cy0-r,2*r,2*r);const s=r*.38,x0=cx0-2*s,y0=cy0-2*s,K=['一','二','三','四'];const m=[[1,0,3,0],[0,4,0,2],[2,0,4,0],[0,3,0,1]];
+      g.textAlign='center';g.textBaseline='middle';g.font=`800 ${Math.round(s*.55)}px serif`;m.forEach((row,y)=>row.forEach((v,x)=>{if(v){g.fillStyle=(x+y)%3?'#3a2a1c':'#8e2f2a';g.fillText(K[v-1],x0+x*s+s/2,y0+y*s+s/2)}}));
+      g.strokeStyle='rgba(120,90,60,.4)';g.lineWidth=1;for(let k=0;k<=4;k++){g.lineWidth=k%2?1:2.5;g.strokeStyle=k%2?'rgba(120,90,60,.4)':'#5a3a22';g.beginPath();g.moveTo(x0+k*s,y0);g.lineTo(x0+k*s,y0+4*s);g.moveTo(x0,y0+k*s);g.lineTo(x0+4*s,y0+k*s);g.stroke()}}
     else if(kind==='pegs'){g.fillStyle='#22284a';g.fillRect(cx0-r,cy0-r,2*r,2*r);g.fillStyle='#c9a24a';for(let row=0;row<5;row++)for(let i=0;i<6;i++){g.beginPath();g.arc(cx0-r*.75+i*r*.3+(row%2?r*.15:0),cy0-r*.6+row*r*.25,r*.035,0,6.28);g.fill()}
       for(let i=1;i<5;i++)g.fillRect(cx0-r+i*r*.4-1,cy0+r*.65,2,r*.35);g.fillStyle='#fff6c8';g.beginPath();g.arc(cx0+r*.1,cy0-r*.25,r*.06,0,6.28);g.fill();g.fillStyle='#fff0c8';g.beginPath();g.arc(cx0-r*.4,cy0+r*.4,r*.09,.6,5.6);g.fill()}
     else if(kind==='windows'){const bg=g.createLinearGradient(0,cy0-r,0,cy0+r);bg.addColorStop(0,'#141a3a');bg.addColorStop(1,'#34305a');g.fillStyle=bg;g.fillRect(cx0-r,cy0-r,2*r,2*r);
