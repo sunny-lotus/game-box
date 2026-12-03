@@ -78,7 +78,8 @@
     fusen:{no:'第二十五頁',title:'紙風船うち',sub:'おなじ色の紙風船を、ぽんとそろえる',art:'balloons'},
     furou:{no:'第二十六頁',title:'封蝋そろえ',sub:'手紙の封蝋を、三つならべる',art:'seals'},
     tsuru:{no:'第二十七頁',title:'折り鶴とび',sub:'本の山のあいだを、はばたいてぬける',art:'crane'},
-    sumie:{no:'第二十八頁',title:'墨絵とき',sub:'数をたよりに、かくれた墨絵をうかべる',art:'nonogram'}
+    sumie:{no:'第二十八頁',title:'墨絵とき',sub:'数をたよりに、かくれた墨絵をうかべる',art:'nonogram'},
+    mamori:{no:'第二十九頁',title:'灯りまもり',sub:'墨の蛾から、ランプの灯をまもる',art:'moths'}
   };
   function drawArt(g,kind,cx0,cy0,r){
     let sd=11;const rnd=()=>((sd=(sd*16807)%2147483647)/2147483647);
@@ -96,6 +97,11 @@
       const boat=(x,y,l,col)=>{g.fillStyle=col;g.beginPath();g.moveTo(x,y-r*.09);g.lineTo(x+l-r*.12,y-r*.09);g.lineTo(x+l,y);g.lineTo(x+l-r*.12,y+r*.09);g.lineTo(x,y+r*.09);g.fill()};
       boat(cx0-r*.6,cy0-r*.32,r*.7,'#e8574f');boat(cx0-r*.25,cy0+r*.03,r*.85,'#f2d43f');boat(cx0-r*.7,cy0+r*.4,r*.6,'#58c46a');
       for(let i=0;i<12;i++){g.fillStyle=`rgba(255,235,140,${.4+rnd()*.5})`;g.beginPath();g.arc(cx0-r+rnd()*2*r,cy0-r+rnd()*2*r,r*.025,0,6.28);g.fill()}}
+    else if(kind==='moths'){const bg=g.createLinearGradient(0,cy0-r,0,cy0+r);bg.addColorStop(0,'#12142a');bg.addColorStop(1,'#2a2034');g.fillStyle=bg;g.fillRect(cx0-r,cy0-r,2*r,2*r);
+      const gl=g.createRadialGradient(cx0,cy0+r*.6,0,cx0,cy0+r*.6,r*.9);gl.addColorStop(0,'rgba(255,210,120,.5)');gl.addColorStop(1,'rgba(255,210,120,0)');g.fillStyle=gl;g.fillRect(cx0-r,cy0-r,2*r,2*r);
+      [[-.4,-.45],[.1,-.6],[.45,-.3],[-.15,-.15]].forEach(([x,y])=>{const mx=cx0+x*r,my=cy0+y*r,s=r*.12;g.fillStyle='#2a2236';g.beginPath();g.ellipse(mx-s*.6,my,s*.7,s*.45,-.4,0,6.28);g.ellipse(mx+s*.6,my,s*.7,s*.45,.4,0,6.28);g.fill()});
+      g.fillStyle='#fff6c8';[[0,.25],[.03,.05],[-.02,-.1]].forEach(([x,y])=>{g.beginPath();g.arc(cx0+x*r,cy0+y*r,r*.025,0,6.28);g.fill()});
+      g.fillStyle='#c9a24a';g.beginPath();g.ellipse(cx0,cy0+r*.68,r*.14,r*.05,0,0,6.28);g.fill();g.fillStyle='#ffd27a';g.beginPath();g.moveTo(cx0,cy0+r*.42);g.quadraticCurveTo(cx0+r*.05,cy0+r*.55,cx0,cy0+r*.62);g.quadraticCurveTo(cx0-r*.05,cy0+r*.55,cx0,cy0+r*.42);g.fill()}
     else if(kind==='nonogram'){g.fillStyle='#efe2c4';g.fillRect(cx0-r,cy0-r,2*r,2*r);const m=['.#.#.','#####','#####','.###.','..#..'],s=r*.28,x0=cx0-s*2.2,y0=cy0-s*2.2;
       g.fillStyle='#3a2a1c';g.font=`800 ${Math.round(s*.5)}px serif`;g.textAlign='center';g.textBaseline='middle';['1 1','5','5','3','1'].forEach((v,i)=>g.fillText(v,x0-s*.7,y0+i*s+s/2));
       m.forEach((row,y)=>[...row].forEach((ch,x)=>{g.fillStyle=(x+y)%2?'#f6ecd6':'#f1e5cb';g.fillRect(x0+x*s,y0+y*s,s,s);if(ch==='#'){g.fillStyle='#1f1a24';g.beginPath();g.arc(x0+x*s+s/2,y0+y*s+s/2,s*.44,0,6.28);g.fill()}}));

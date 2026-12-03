@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>灯りまもり</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../common/book.css">
+<script src="../common/book.js"></script>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  canvas{display:block;position:fixed;left:0;top:0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
+<div id="panel" class="bk-panel"><div class="bk-card">
+  <p class="chap">第 二 十 九 頁</p>
+  <h1>灯りまもり</h1>
+  <span class="orn-slot"></span>
+  <p id="rules">夜の書斎に、墨の蛾がむれでおりてくる。<br>指を<b>左右にうごかす</b>と、ランプがついてくる。光のつぶは自動でとぶ。<br>蛾が下までおりたり、ランプにさわったりすると、灯りがへる。<br>3つきえたらおしまい。</p>
+  <p id="result" class="big hide"></p>
+  <button id="start" class="bk-btn">はじめる</button>
+</div></div>
+<script>
+(()=>{
+const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
+const MUTE=/[?&]mute=1/.test(location.search);
+const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
+let W,H,DPR,win,K;
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
+  win={x:16,y:16,w:W-32,h:H-32,r:16};K=Math.max(.8,Math.min(1.25,Math.min(W/400,H/760)))}
+addEventListener('resize',resize);resize();
+let ac=null;
+function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+let best=0;try{best=+localStorage.getItem('akarimamori-best')||0}catch(e){}
+let mode='title',lamp,shots=[],moths=[],dust=[],drops=[],lives=3,score=0,wave=0,waveT=0,fireT=0,power=1,powerT=0,t=0,last=0,endT=0,hurt=0,target=null,keys={};
+const lampY=()=>win.y+win.h-70*K;
+function spawnWave(){wave++;const n=Math.min(16,5+wave*2),big=wave%5===0;const rows=Math.ceil(n/5);
+  for(let i=0;i<n;i++){const col=i%5,row=Math.floor(i/5);moths.push({x:win.x+win.w*(.15+col*.175),y:win.y-40-row*55*K,bx:win.x+win.w*(.15+col*.175),ph:Math.random()*6,hp:big&&i===0?14+wave:1+Math.floor(wave/4),max:big&&i===0?14+wave:1+Math.floor(wave/4),big:big&&i===0,vy:(26+wave*3.5)*K,sw:(20+Math.random()*30)*K})}
+  waveT=0;tone(260,.4,'sine',.05,0,1.5)}
+function reset(){lamp={x:W/2};shots=[];moths=[];dust=[];drops=[];lives=3;score=0;wave=0;fireT=0;power=1;powerT=0;hurt=0;endT=0;spawnWave()}
+cv.addEventListener('pointerdown',e=>{target=e.clientX});addEventListener('pointermove',e=>{if(target!==null||e.pointerType==='mouse')target=e.clientX});addEventListener('pointerup',e=>{if(e.pointerType!=='mouse')target=null});
+addEventListener('keydown',e=>{keys[e.code]=1});addEventListener('keyup',e=>{keys[e.code]=0});
+function start(){reset();mode='run';$('panel').classList.add('hide');tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
+$('start').onclick=start;
+function showEnd(){const nb=score>best;if(nb){best=score;try{localStorage.setItem('akarimamori-best',best)}catch(e){}}
+  $('rules').classList.add('hide');$('result').innerHTML=`${score} 点<br><span style="font-size:15px">${wave} 番目のむれまで　${nb?'新記録！':'さいこう '+best+' 点'}</span>`;$('result').classList.remove('hide');
+  $('start').textContent='もう一度';$('panel').classList.remove('hide');mode='title'}
+function loseLife(){lives--;hurt=.6;tone(200,.3,'sawtooth',.05,0,.6);if(lives<=0){mode='lose';endT=0;tone(150,.7,'sine',.08,0,.5)}}
+function update(dt){for(const d of dust){d.t+=dt;d.x+=d.vx*dt;d.y+=d.vy*dt;d.vy+=120*dt}dust=dust.filter(d=>d.t<.8);hurt=Math.max(0,hurt-dt);
+  if(mode!=='run'){if(mode==='lose'){endT+=dt;if(endT>1.2)showEnd()}return}
+  const kd=(keys.ArrowRight||keys.KeyD?1:0)-(keys.ArrowLeft||keys.KeyA?1:0);if(kd)lamp.x+=kd*420*K*dt;else if(target!==null)lamp.x+=(target-lamp.x)*Math.min(1,dt*12);
+  lamp.x=Math.max(win.x+24*K,Math.min(win.x+win.w-24*K,lamp.x));
+  powerT=Math.max(0,powerT-dt);if(powerT<=0)power=1;
+  fireT-=dt;if(fireT<=0){fireT=.16;const ly=lampY()-26*K;const spread=power===1?[0]:power===2?[-.12,.12]:[-.2,0,.2];for(const a of spread)shots.push({x:lamp.x,y:ly,vx:Math.sin(a)*700*K,vy:-Math.cos(a)*700*K});if(Math.random()<.3)tone(1400+Math.random()*300,.03,'triangle',.015)}
+  for(const s of shots){s.x+=s.vx*dt;s.y+=s.vy*dt}shots=shots.filter(s=>s.y>win.y-20&&!s.dead);
+  for(const m of moths){m.y+=m.vy*dt*(m.big?.6:1);m.ph+=dt*2.5;m.x=m.bx+Math.sin(m.ph)*m.sw;
+    for(const s of shots){if(!s.dead&&Math.hypot(s.x-m.x,s.y-m.y)<(m.big?34:16)*K){s.dead=true;m.hp--;m.hit=.08;if(m.hp<=0){m.dead=true;score+=m.big?50:10;tone(500+Math.random()*300,.06,'square',.03);
+        for(let i=0;i<8;i++){const a=Math.random()*6.28;dust.push({x:m.x,y:m.y,vx:Math.cos(a)*90,vy:Math.sin(a)*90,t:0})}if(Math.random()<(m.big?1:.07))drops.push({x:m.x,y:m.y})}break}}
+    if(m.hit)m.hit=Math.max(0,m.hit-dt);
+    if(!m.dead&&Math.abs(m.x-lamp.x)<26*K&&Math.abs(m.y-lampY())<30*K){m.dead=true;loseLife()}
+    if(!m.dead&&m.y>win.y+win.h-14){m.dead=true;loseLife()}}
+  moths=moths.filter(m=>!m.dead);
+  for(const d of drops){d.y+=110*K*dt;if(Math.abs(d.x-lamp.x)<28*K&&Math.abs(d.y-lampY())<30*K){d.got=true;power=Math.min(3,power+1);powerT=10;tone(880,.12,'triangle',.07);tone(1320,.15,'triangle',.05,.06)}}drops=drops.filter(d=>!d.got&&d.y<win.y+win.h);
+  waveT+=dt;if(!moths.length||waveT>14)spawnWave()}
+// ---------- drawing ----------
+function moth(m){const s=(m.big?30:14)*K,fl=Math.sin(t*16+m.ph*3)*.35;cx.save();cx.translate(m.x,m.y);
+  for(const sd of[-1,1]){cx.save();cx.scale(sd,1);cx.rotate(fl*sd*0+fl);cx.fillStyle=m.hit?'#b0a0d0':'#5a4e78';cx.strokeStyle='rgba(225,210,255,.55)';cx.lineWidth=1.2;cx.beginPath();cx.moveTo(0,-s*.1);cx.quadraticCurveTo(s*1.1,-s*.9,s*1.2,-s*.1);cx.quadraticCurveTo(s*.9,s*.3,0,s*.1);cx.fill();cx.stroke();
+    cx.beginPath();cx.moveTo(0,s*.1);cx.quadraticCurveTo(s*.8,s*.3,s*.6,s*.8);cx.quadraticCurveTo(s*.2,s*.6,0,s*.25);cx.fill();cx.stroke();
+    cx.fillStyle='rgba(200,180,240,.35)';cx.beginPath();cx.arc(s*.65,-s*.35,s*.16,0,6.28);cx.fill();cx.restore()}
+  cx.fillStyle='#1a1424';cx.beginPath();cx.ellipse(0,s*.1,s*.13,s*.45,0,0,6.28);cx.fill();cx.strokeStyle='#1a1424';cx.lineWidth=1.2;cx.beginPath();cx.moveTo(-2,-s*.3);cx.quadraticCurveTo(-s*.3,-s*.8,-s*.45,-s*.75);cx.moveTo(2,-s*.3);cx.quadraticCurveTo(s*.3,-s*.8,s*.45,-s*.75);cx.stroke();
+  if(m.big){cx.fillStyle='rgba(255,240,200,.85)';cx.fillRect(-s*.6,-s*1.25,s*1.2*m.hp/m.max,4)}
+  cx.restore()}
+function draw(){Book.windowBegin(cx,W,H,win);
+  const bg=cx.createLinearGradient(0,win.y,0,win.y+win.h);bg.addColorStop(0,'#12142a');bg.addColorStop(1,'#2a2034');cx.fillStyle=bg;cx.fillRect(win.x,win.y,win.w,win.h);
+  // tall study window with moonlight
+  cx.fillStyle='rgba(120,140,200,.12)';Book.rr(cx,W/2-70*K,win.y+40,140*K,220*K,70*K);cx.fill();cx.strokeStyle='rgba(201,162,74,.25)';cx.lineWidth=3;cx.stroke();cx.beginPath();cx.moveTo(W/2,win.y+40);cx.lineTo(W/2,win.y+40+220*K);cx.stroke();
+  for(let i=0;i<26;i++){cx.fillStyle=`rgba(255,250,220,${.15+.3*Math.abs(Math.sin(t*.6+i))})`;cx.fillRect(win.x+(i*137.5)%win.w,win.y+(i*71.3)%(win.h*.7),1.6,1.6)}
+  // lamp glow on the desk
+  const ly=lampY();const gl=cx.createRadialGradient(lamp.x,ly,0,lamp.x,ly,200*K);gl.addColorStop(0,`rgba(255,210,120,${hurt?.15:.35})`);gl.addColorStop(1,'rgba(255,210,120,0)');cx.fillStyle=gl;cx.fillRect(win.x,win.y,win.w,win.h);
+  Book.cutout(cx,p=>{p.beginPath();p.rect(win.x-10,win.y+win.h-30*K,win.w+20,40*K)},'#5a3420',{shadow:0,grain:.5,edge:'rgba(255,220,170,.35)'});
+  for(const d of drops){cx.fillStyle='#ffd76a';cx.beginPath();for(let i=0;i<10;i++){const a=i*Math.PI/5-Math.PI/2+t*2,q=i%2?5*K:12*K;cx.lineTo(d.x+Math.cos(a)*q,d.y+Math.sin(a)*q)}cx.closePath();cx.fill()}
+  for(const m of moths)moth(m);
+  for(const s of shots){cx.fillStyle='rgba(255,230,150,.35)';cx.beginPath();cx.arc(s.x,s.y,6*K,0,6.28);cx.fill();cx.fillStyle='#fff6c8';cx.beginPath();cx.arc(s.x,s.y,2.6*K,0,6.28);cx.fill()}
+  for(const d of dust){cx.fillStyle=`rgba(60,50,80,${1-d.t/.8})`;cx.fillRect(d.x-2,d.y-2,4,4)}
+  // the lamp: brass base, glass chimney, flame
+  if(mode!=='title'||true){const x=lamp.x,s=K;cx.save();if(hurt)cx.translate(Math.sin(t*60)*3,0);
+    cx.fillStyle='#b08a3a';cx.beginPath();cx.ellipse(x,ly+22*s,22*s,7*s,0,0,6.28);cx.fill();cx.fillRect(x-6*s,ly+4*s,12*s,18*s);cx.fillStyle='#c9a24a';cx.beginPath();cx.ellipse(x,ly+4*s,16*s,8*s,0,0,6.28);cx.fill();
+    cx.fillStyle='rgba(220,235,255,.25)';cx.beginPath();cx.moveTo(x-9*s,ly+2*s);cx.quadraticCurveTo(x-14*s,ly-14*s,x-6*s,ly-28*s);cx.lineTo(x+6*s,ly-28*s);cx.quadraticCurveTo(x+14*s,ly-14*s,x+9*s,ly+2*s);cx.closePath();cx.fill();cx.strokeStyle='rgba(230,240,255,.6)';cx.lineWidth=1.5;cx.stroke();
+    const f=1+.1*Math.sin(t*20);cx.fillStyle='#ffd27a';cx.beginPath();cx.moveTo(x,ly-18*s*f);cx.quadraticCurveTo(x+6*s,ly-6*s,x,ly-2*s);cx.quadraticCurveTo(x-6*s,ly-6*s,x,ly-18*s*f);cx.fill();cx.restore()}
+  Book.windowEnd(cx,win);
+  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 28px ${MINCHO}`;cx.fillStyle='#fff3d0';cx.fillText(score,W/2,win.y+36);
+  cx.font=`600 13px ${MINCHO}`;cx.fillStyle='rgba(255,240,200,.85)';cx.fillText(`${wave} 番目のむれ${power>1?'　光が'+power+'すじ':''}`,W/2,win.y+62);
+  for(let i=0;i<3;i++){const x=win.x+win.w-24-i*22,y=win.y+30;cx.fillStyle=i<lives?'#ffd27a':'rgba(255,210,122,.2)';cx.beginPath();cx.moveTo(x,y-9);cx.quadraticCurveTo(x+6,y,x,y+5);cx.quadraticCurveTo(x-6,y,x,y-9);cx.fill()}}
+function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
+reset();requestAnimationFrame(frame);
+window.__game={start,step:update,set target(v){target=v},get lamp(){return lamp},get moths(){return moths},get mode(){return mode},get score(){return score},get wave(){return wave},get lives(){return lives}};
+})();
+</script>
+</body>
+</html>
