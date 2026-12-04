@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>しおりぶらんこ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../common/book.css">
+<script src="../common/book.js"></script>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  canvas{display:block;position:fixed;left:0;top:0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
+<div id="panel" class="bk-panel"><div class="bk-card">
+  <p class="chap">第 六 十 頁</p>
+  <h1>しおりぶらんこ</h1>
+  <span class="orn-slot"></span>
+  <p id="rules">紙人形が、しおりのひもで<b>金の留めピン</b>から留めピンへとぶらさがってすすむ。<br><b>おしているあいだ</b>、いちばん近い前のピンにひもをかける。<b>はなす</b>とひもがはずれて、とんでいく。<br>下の墨の海に落ちないように、<b>ひらいた本</b>までたどりつこう。</p>
+  <p id="result" class="big hide"></p>
+  <button id="start" class="bk-btn">はじめる</button>
+</div></div>
+<script>
+(()=>{
+const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
+const MUTE=/[?&]mute=1/.test(location.search);
+const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
+let W,H,DPR,win,U,TOP,FLOOR;
+let level=1;try{level=Math.max(1,+localStorage.getItem('shiori-level')||1)}catch(e){}
+let mode='title',pins=[],P={x:0,y:0,vx:0,vy:0},hook=null,L=0,hold=false,camX=0,goalX=1000,t=0,last=0,endT=0,trail=[],best=0,shelves=[];
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
+  win={x:16,y:16,w:W-32,h:H-32,r:16};U=Math.min(win.w/360,win.h/700);TOP=win.y+70;FLOOR=Math.min(win.y+win.h-50*U,TOP+500*U)}
+addEventListener('resize',resize);resize();
+let ac=null;
+function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+const R=()=>270*U,G=()=>980*U;
+function setup(){pins=[];let x=0;const span=FLOOR-TOP;const gap=Math.min(235,150+level*8)*U,vary=Math.min(.42,.18+level*.025);
+  goalX=(2400+level*400)*U;
+  while(x<goalX-60*U){pins.push({x,y:TOP+span*(.1+Math.random()*vary)});x+=gap*(.85+Math.random()*.35)}
+  hook=pins[0];L=Math.min(R()*.8,span*.42);P={x:hook.x-L*Math.sin(.9),y:hook.y+L*Math.cos(.9),vx:200*U*Math.cos(.9),vy:200*U*Math.sin(.9)};hold=true;camX=P.x-win.w*.22;trail=[];best=0;
+  shelves=[];for(let i=0;i<60;i++)shelves.push({x:i*70*U+Math.random()*30,h:(30+Math.random()*30)*U,c:['#5a3a32','#3a4a5e','#4a5a3c','#6a5a36'][i%4]})}
+function nearestAhead(){let b=null,bd=1e9;for(const p of pins){if(p.x<P.x-30*U||p.x>P.x+R()*1.25)continue;const d=Math.hypot(p.x-P.x,p.y-P.y);if(d<bd){bd=d;b=p}}return b}
+function grab(){hold=true;if(mode!=='run'||hook)return;const p=nearestAhead();if(p){hook=p;L=Math.max(60*U,Math.hypot(P.x-p.x,P.y-p.y));tone(700,.06,'triangle',.05)}}
+function release(){hold=false;if(hook){hook=null;tone(500,.08,'sine',.04,0,1.4)}}
+cv.addEventListener('pointerdown',e=>{if(mode==='run')grab()});cv.addEventListener('pointerup',release);cv.addEventListener('pointercancel',release);
+addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat)grab()});addEventListener('keyup',e=>{if(e.code==='Space')release()});
+function begin(){setup();mode='run';hold=false;$('panel').classList.add('hide');tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
+$('start').onclick=begin;
+function showEnd(){$('rules').classList.add('hide');$('result').classList.remove('hide');const pc=Math.round(Math.min(1,best/goalX)*100);
+  if(mode==='win'){try{localStorage.setItem('shiori-level',level+1)}catch(e){}$('result').innerHTML=`ひらいた本にとうちゃく！`;level++;$('start').textContent=`つぎの書庫へ（${level}つ目）`}
+  else{$('result').innerHTML=`墨の海に落ちた…<br>${pc}% まですすんだ<br><span style="font-size:15px">ふりこが前に上がるときにはなそう</span>`;$('start').textContent='もう一度'}
+  $('panel').classList.remove('hide');mode='title'}
+function update(dt){t+=dt;
+  if(mode==='win'||mode==='lose'){endT+=dt;if(endT>1.5)showEnd();if(mode==='lose')return}
+  if(mode!=='run'&&mode!=='win')return;
+  const n=3,h=dt/n;for(let k=0;k<n;k++){
+    P.vy+=G()*h;
+    if(hook){const dx=P.x-hook.x,dy=P.y-hook.y,d=Math.hypot(dx,dy)||1,tx=-dy/d,ty=dx/d;const vt=P.vx*tx+P.vy*ty;
+      // a small push along the swing so a good rhythm keeps the height
+      const fw=tx>=0?1:-1,push=fw*(dy>0?520:160)*U*h;P.vx+=tx*push;P.vy+=ty*push;if(L>R()*.85)L=Math.max(R()*.85,L-320*U*h)}
+    const sp=Math.hypot(P.vx,P.vy),mx=1100*U;if(sp>mx){P.vx*=mx/sp;P.vy*=mx/sp}
+    P.x+=P.vx*h;P.y+=P.vy*h;
+    if(hook){const dx=P.x-hook.x,dy=P.y-hook.y,d=Math.hypot(dx,dy);if(d>L){const nx=dx/d,ny=dy/d;P.x=hook.x+nx*L;P.y=hook.y+ny*L;const vr=P.vx*nx+P.vy*ny;if(vr>0){P.vx-=vr*nx;P.vy-=vr*ny}}}
+    if(P.y<TOP-20*U){P.y=TOP-20*U;if(P.vy<0)P.vy*=-.3}}
+  if(mode!=='run')return;
+  best=Math.max(best,P.x);trail.push({x:P.x,y:P.y});if(trail.length>24)trail.shift();
+  camX+=(P.x-win.w*.22-camX)*Math.min(1,dt*4);
+  if(P.x>=goalX){mode='win';endT=0;hook=null;tone(523,.15,'triangle',.08);tone(659,.15,'triangle',.08,.12);tone(784,.35,'triangle',.08,.24)}
+  else if(P.y>FLOOR){mode='lose';endT=0;hook=null;tone(260,.5,'sine',.08,0,.5)}}
+function star(x,y,r,c){cx.fillStyle=c;cx.beginPath();for(let q=0;q<10;q++){const a=-Math.PI/2+q*Math.PI/5,s=q%2?r*.45:r;cx.lineTo(x+Math.cos(a)*s,y+Math.sin(a)*s)}cx.closePath();cx.fill()}
+function doll(x,y,a){cx.save();cx.translate(x,y);cx.rotate(a);const s=U*1.6;
+  cx.fillStyle='rgba(0,0,0,.25)';cx.beginPath();cx.moveTo(-9*s+2,4*s+2);cx.lineTo(9*s+2,4*s+2);cx.lineTo(2,-10*s+2);cx.fill();
+  cx.fillStyle='#f4ecd8';cx.beginPath();cx.moveTo(-10*s,6*s);cx.lineTo(10*s,6*s);cx.lineTo(0,-10*s);cx.closePath();cx.fill();
+  cx.strokeStyle='#f4ecd8';cx.lineWidth=2.4*s;cx.lineCap='round';cx.beginPath();cx.moveTo(-4*s,5*s);cx.lineTo(-5*s,13*s);cx.moveTo(4*s,5*s);cx.lineTo(5*s,13*s);cx.stroke();
+  cx.beginPath();cx.moveTo(0,-6*s);cx.lineTo(0,-16*s);cx.stroke();
+  cx.fillStyle='#f4ecd8';cx.beginPath();cx.arc(0,-16*s,7*s,0,6.28);cx.fill();cx.fillStyle='#3a2a20';cx.beginPath();cx.arc(-2.4*s,-16.5*s,1*s,0,6.28);cx.arc(2.4*s,-16.5*s,1*s,0,6.28);cx.fill();
+  cx.fillStyle='#b5413a';cx.fillRect(-6*s,-1*s,12*s,2.4*s);cx.restore()}
+function draw(){Book.windowBegin(cx,W,H,win);
+  const bg=cx.createLinearGradient(0,win.y,0,win.y+win.h);bg.addColorStop(0,'#1e1a30');bg.addColorStop(.6,'#3a2c3c');bg.addColorStop(1,'#2a1c18');cx.fillStyle=bg;cx.fillRect(win.x,win.y,win.w,win.h);
+  // far shelves (slow parallax)
+  for(let r=0;r<3;r++){const sy=TOP+(FLOOR-TOP)*(.32+r*.3),ox=-(camX*.3)%(70*U*60);cx.fillStyle='rgba(60,40,30,.6)';cx.fillRect(win.x,sy,win.w,5*U);
+    for(const s of shelves){const x=win.x+((s.x+ox+r*23)%(70*U*60)+70*U*60)%(70*U*60)-40;if(x<win.x-30||x>win.x+win.w+30)continue;cx.globalAlpha=.35;cx.fillStyle=s.c;cx.fillRect(x,sy-s.h,12*U,s.h);cx.fillRect(x+15*U,sy-s.h*.8,9*U,s.h*.8);cx.fillRect(x+27*U,sy-s.h*.9,11*U,s.h*.9);cx.globalAlpha=1}}
+  cx.save();cx.translate(win.x-camX,0);
+  // ceiling beam
+  cx.fillStyle='#4a3020';cx.fillRect(camX,win.y,win.w,TOP-win.y-30*U);
+  // goal: a big open book standing on the ink sea
+  const gx=goalX+40*U,gy=FLOOR;Book.cutout(cx,p=>{p.beginPath();p.moveTo(gx-10*U,gy);p.lineTo(gx-10*U,gy-200*U);p.quadraticCurveTo(gx+40*U,gy-220*U,gx+90*U,gy-200*U);p.lineTo(gx+90*U,gy);p.closePath()},'#f1e4c4',{shadow:6,grain:.5,edge:'rgba(160,120,60,.6)'});
+  cx.strokeStyle='rgba(120,90,50,.35)';for(let k=1;k<7;k++){cx.beginPath();cx.moveTo(gx,gy-200*U+k*26*U);cx.lineTo(gx+80*U,gy-200*U+k*26*U);cx.stroke()}
+  star(gx+40*U,gy-232*U,14*U,'#f3d27a');
+  // pins
+  const nx=mode==='run'&&!hook?nearestAhead():null;
+  for(const p of pins){if(p.x<camX-40||p.x>camX+win.w+40)continue;cx.strokeStyle='rgba(201,162,74,.35)';cx.lineWidth=1;cx.beginPath();cx.moveTo(p.x,TOP-30*U);cx.lineTo(p.x,p.y-10*U);cx.stroke();
+    if(p===nx){cx.strokeStyle=`rgba(243,210,122,${.5+.3*Math.sin(t*8)})`;cx.lineWidth=2;cx.beginPath();cx.arc(p.x,p.y,21*U,0,6.28);cx.stroke()}
+    cx.fillStyle='rgba(0,0,0,.3)';cx.beginPath();cx.arc(p.x+2,p.y+3,12*U,0,6.28);cx.fill();star(p.x,p.y,14*U,p===hook?'#fff0b0':'#d9b04e');cx.fillStyle='#7a5a20';cx.beginPath();cx.arc(p.x,p.y,2.4*U,0,6.28);cx.fill()}
+  // trail
+  for(let i=0;i<trail.length;i++){cx.globalAlpha=i/trail.length*.4;cx.fillStyle='#f3d27a';cx.beginPath();cx.arc(trail[i].x,trail[i].y,2*U,0,6.28);cx.fill()}cx.globalAlpha=1;
+  // ribbon rope
+  if(hook){cx.strokeStyle='#b5413a';cx.lineWidth=3*U;cx.beginPath();cx.moveTo(hook.x,hook.y);cx.lineTo(P.x,P.y-18*U);cx.stroke()}
+  const ang=hook?Math.atan2(P.x-hook.x,hook.y-P.y)+Math.PI:Math.atan2(P.vx,-P.vy)*.3;doll(P.x,P.y,hook?Math.atan2(-(P.x-hook.x),P.y-hook.y):Math.max(-.6,Math.min(.6,P.vx/1500)));
+  // ink sea
+  cx.fillStyle='#1a1426';cx.beginPath();cx.moveTo(camX-20,win.y+win.h);for(let x=camX-20;x<=camX+win.w+20;x+=8){cx.lineTo(x,FLOOR+6*U+Math.sin(x*.04+t*2)*4*U)}cx.lineTo(camX+win.w+20,win.y+win.h);cx.fill();
+  for(let k=1;k<4;k++){cx.fillStyle=['','#251c38','#2e2444','#382c50'][k];cx.beginPath();cx.moveTo(camX-20,win.y+win.h);for(let x=camX-20;x<=camX+win.w+20;x+=8){cx.lineTo(x,FLOOR+6*U+k*34*U+Math.sin(x*.03+k*1.7+t*(1+k*.3))*6*U)}cx.lineTo(camX+win.w+20,win.y+win.h);cx.fill()}
+  cx.restore();
+  Book.windowEnd(cx,win);
+  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 20px ${MINCHO}`;cx.fillStyle='#fff3d0';cx.fillText(`${level} つ目の書庫`,W/2,win.y+24);
+  const bx=win.x+50,bw=win.w-100,by=win.y+46;cx.fillStyle='rgba(0,0,0,.35)';Book.rr(cx,bx,by,bw,8,4);cx.fill();cx.fillStyle='#e8d6a8';Book.rr(cx,bx,by,Math.max(8,bw*Math.min(1,Math.max(0,P.x)/goalX)),8,4);cx.fill();star(bx+bw+12,by+4,7,'#f3d27a');
+  if(mode==='run'&&t<5&&best<200*U){cx.font=`600 13px ${MINCHO}`;cx.fillStyle='rgba(255,240,200,.8)';cx.fillText(hook?'はなすと とぶ':'おすと ひもをかける',W/2,FLOOR-30*U)}}
+function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;update(dt);draw();requestAnimationFrame(frame)}
+setup();$('start').textContent=`はじめる（${level}つ目）`;requestAnimationFrame(frame);
+window.__game={begin,step:update,grab,release,get P(){return P},get hook(){return hook},get mode(){return mode},get progress(){return best/goalX},nearestAhead,set level(v){level=v}};
+})();
+</script>
+</body>
+</html>
