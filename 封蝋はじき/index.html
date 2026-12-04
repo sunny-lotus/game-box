@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>封蝋はじき</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../common/book.css">
+<script src="../common/book.js"></script>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  canvas{display:block;position:fixed;left:0;top:0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
+<div id="panel" class="bk-panel"><div class="bk-card">
+  <p class="chap">第 四 十 五 頁</p>
+  <h1>封蝋はじき</h1>
+  <span class="orn-slot"></span>
+  <p id="rules">机の上をすべる<b>封蝋のコマ</b>を、指で動かす<b>文鎮</b>ではじき合う。<br>上の<b>墨の相手</b>のすきまに入れたら1点。自分のすきまに入れられたら相手の1点。<br>先に<b>5点</b>とったほうの勝ち。</p>
+  <p id="result" class="big hide"></p>
+  <button id="start" class="bk-btn">はじめる</button>
+</div></div>
+<script>
+(()=>{
+const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
+const MUTE=/[?&]mute=1/.test(location.search);
+const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
+const GOAL_TO=5;
+let W,H,DPR,win,F,PR,MR,GW;
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
+  win={x:16,y:16,w:W-32,h:H-32,r:16};const fw=Math.min(win.w-24,(win.h-90)*.62);const fh=Math.min(win.h-90,fw/.62);F={x:W/2-fw/2,y:win.y+70+Math.max(0,(win.h-90-fh)/2),w:fw,h:fh};PR=F.w*.055;MR=F.w*.085;GW=F.w*.38}
+addEventListener('resize',resize);resize();
+let ac=null;
+function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+let level=1;try{level=Math.max(1,+localStorage.getItem('furouhajiki-level')||1)}catch(e){}
+let stuckT=0,anchor={x:0,y:0},note=0;
+let mode='title',puck,me,cpu,target=null,sMe=0,sCpu=0,t=0,last=0,endT=0,pause=0,flash=0,lastGoal='';
+const cpuSpeed=()=>F.h*(.55+Math.min(1.1,level*.12)),cpuReact=()=>Math.max(.05,.22-level*.02);
+function place(towardMe){puck={x:F.x+F.w/2+(Math.random()-.5)*F.w*.5,y:F.y+F.h/2+(towardMe?F.h*.12:-F.h*.12),vx:0,vy:0};}
+function setupRound(towardMe){place(towardMe);me={x:F.x+F.w/2,y:F.y+F.h*.85,vx:0,vy:0};cpu={x:F.x+F.w/2,y:F.y+F.h*.15,vx:0,vy:0,aim:0};target={x:me.x,y:me.y};pause=.8}
+function setup(){sMe=0;sCpu=0;lastGoal="";setupRound(true)}
+cv.addEventListener('pointerdown',e=>{target={x:e.clientX,y:e.clientY-MR*1.2}});
+cv.addEventListener('pointermove',e=>{if(e.buttons||e.pointerType==='touch')target={x:e.clientX,y:e.clientY-MR*1.2}});
+function clampMallet(m,top){m.x=Math.max(F.x+MR,Math.min(F.x+F.w-MR,m.x));const mid=F.y+F.h/2;if(top)m.y=Math.max(F.y+MR,Math.min(mid-MR,m.y));else m.y=Math.max(mid+MR,Math.min(F.y+F.h-MR,m.y))}
+function moveMallet(m,tx,ty,maxV,dt,top){const dx=tx-m.x,dy=ty-m.y,d=Math.hypot(dx,dy),step=Math.min(d,maxV*dt);const ox=m.x,oy=m.y;if(d>0){m.x+=dx/d*step;m.y+=dy/d*step}clampMallet(m,top);m.vx=(m.x-ox)/dt;m.vy=(m.y-oy)/dt}
+function hit(m){const dx=puck.x-m.x,dy=puck.y-m.y,d=Math.hypot(dx,dy),min=PR+MR;if(d>=min||d===0)return;const nx=dx/d,ny=dy/d;
+  puck.x=m.x+nx*min;puck.y=m.y+ny*min;const rv=(puck.vx-m.vx)*nx+(puck.vy-m.vy)*ny;if(rv<0){puck.vx-=1.9*rv*nx;puck.vy-=1.9*rv*ny;puck.vx+=(Math.random()-.5)*F.w*.4}
+  const L=F.x+PR,R=F.x+F.w-PR;if(puck.x<L||puck.x>R){puck.x=Math.max(L,Math.min(R,puck.x));puck.vx=(puck.x===L?1:-1)*Math.abs(puck.vx);puck.vy+=(puck.y<m.y?-1:1)*F.h*.6;const ex=puck.x-m.x;if(Math.hypot(ex,puck.y-m.y)<min){const ey=Math.sqrt(Math.max(0,min*min-ex*ex))+1;puck.y=m.y+(puck.y<m.y?-ey:ey)}}
+  const gl=F.x+F.w/2-GW/2,gr=F.x+F.w/2+GW/2,mouth=puck.x>gl+PR*.5&&puck.x<gr-PR*.5;if(!mouth&&(puck.y<F.y+PR||puck.y>F.y+F.h-PR)){puck.y=Math.max(F.y+PR,Math.min(F.y+F.h-PR,puck.y));puck.vx+=(puck.x<m.x?-1:1)*F.w*.8;const ey=puck.y-m.y;if(Math.hypot(puck.x-m.x,ey)<min){const ex=Math.sqrt(Math.max(0,min*min-ey*ey))+1;puck.x=m.x+(puck.x<m.x?-ex:ex);puck.x=Math.max(F.x+PR,Math.min(F.x+F.w-PR,puck.x))}}
+  const sp=Math.hypot(puck.vx,puck.vy),mx=F.h*2.2;if(sp>mx){puck.vx*=mx/sp;puck.vy*=mx/sp}tone(320+Math.min(400,sp*.3),.05,'triangle',.06)}
+function physics(dt){puck.x+=puck.vx*dt;puck.y+=puck.vy*dt;const fr=Math.pow(.6,dt);puck.vx*=fr;puck.vy*=fr;
+  const L=F.x+PR,R=F.x+F.w-PR,gl=F.x+F.w/2-GW/2,gr=F.x+F.w/2+GW/2;
+  if(puck.x<L){puck.x=L;puck.vx=Math.abs(puck.vx)*.9;tone(220,.04,'sine',.04)}if(puck.x>R){puck.x=R;puck.vx=-Math.abs(puck.vx)*.9;tone(220,.04,'sine',.04)}
+  const inMouth=puck.x>gl+PR*.5&&puck.x<gr-PR*.5;
+  if(puck.y<F.y+PR&&!inMouth){puck.y=F.y+PR;puck.vy=Math.abs(puck.vy)*.9}if(puck.y>F.y+F.h-PR&&!inMouth){puck.y=F.y+F.h-PR;puck.vy=-Math.abs(puck.vy)*.9}
+  if(puck.y<F.y-PR)goal(true);else if(puck.y>F.y+F.h+PR)goal(false)}
+function goal(mine){if(mode!=='run')return;if(mine)sMe++;else sCpu++;lastGoal=mine?'me':'cpu';flash=1;tone(mine?784:300,.25,'triangle',.08);mine&&tone(1046,.25,'triangle',.07,.12);
+  if(sMe>=GOAL_TO||sCpu>=GOAL_TO){mode=sMe>=GOAL_TO?'win':'lose';endT=0;mode==='win'?(tone(523,.15,'triangle',.08,.3),tone(659,.15,'triangle',.08,.42),tone(784,.35,'triangle',.08,.54)):tone(260,.5,'sine',.08,.3,.5);return}
+  setupRound(!mine)}
+function cpuThink(dt){cpu.aim-=dt;const mid=F.y+F.h/2;let tx,ty;
+  if(puck.y<mid+PR){// the puck is on its side: get behind it, then strike through it toward a spot in the bottom goal
+    if(cpu.gx==null)cpu.gx=F.x+F.w/2+(Math.random()-.5)*GW*.7;const gx=cpu.gx,gy=F.y+F.h,ax=gx-puck.x,ay=gy-puck.y,al=Math.hypot(ax,ay),ux=ax/al,uy=ay/al;
+    const bx=puck.x-ux*(MR+PR)*1.1,by=puck.y-uy*(MR+PR)*1.1;
+    if(Math.hypot(cpu.x-bx,cpu.y-by)<MR*.7||cpu.strike>0){cpu.strike=(cpu.strike||.25)-dt;tx=puck.x+ux*MR*2;ty=puck.y+uy*MR*2}
+    else{tx=bx;ty=by;if(puck.y<cpu.y-PR){tx=puck.x+(puck.x<F.x+F.w/2?MR*1.3:-MR*1.3);ty=F.y+MR}}
+    cpu.tx=tx;cpu.ty=ty}
+  else{cpu.gx=null;cpu.strike=0;if(cpu.aim<=0){cpu.tx=F.x+F.w/2+(puck.x-(F.x+F.w/2))*.6;cpu.ty=F.y+F.h*.14;cpu.aim=cpuReact()}}
+  moveMallet(cpu,cpu.tx,cpu.ty,cpuSpeed(),dt,true)}
+function step(dt){if(mode!=='run')return;if(pause>0){pause-=dt;moveMallet(me,target.x,target.y,F.h*6,dt,false);return}
+  const n=4;for(let i=0;i<n;i++){const d=dt/n;moveMallet(me,target.x,target.y,F.h*6,d,false);cpuThink(d);physics(d);if(mode!=='run')return;hit(me);hit(cpu)}
+  // a puck that stays in one small spot (pinned in a corner or against a wall) goes back to the middle
+  if(Math.hypot(puck.x-anchor.x,puck.y-anchor.y)<PR*2)stuckT+=dt;else{anchor={x:puck.x,y:puck.y};stuckT=0}
+  if(stuckT>2.5){const mine=puck.y>F.y+F.h/2;place(!mine);stuckT=0;note=1.2;tone(440,.12,'triangle',.05)}
+  // nudge a puck that has stopped dead
+  if(Math.hypot(puck.vx,puck.vy)<F.h*.02){puck.vy+=(puck.y<F.y+F.h/2?1:-1)*F.h*.04*dt;puck.vx+=(Math.random()-.5)*F.w*.05*dt}}
+function begin(){setup();mode='run';$('panel').classList.add('hide');tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
+$('start').onclick=begin;
+function showEnd(won){$('rules').classList.add('hide');$('result').classList.remove('hide');
+  if(won){try{localStorage.setItem('furouhajiki-level',level+1)}catch(e){}$('result').innerHTML=`${sMe} 対 ${sCpu}　勝ち！<br><span style="font-size:15px">${level} 人目の相手に勝った</span>`;level++;$('start').textContent=`つぎの相手へ（${level}人目）`}
+  else{$('result').innerHTML=`${sMe} 対 ${sCpu}　まけ…<br><span style="font-size:15px">文鎮でコマの後ろから押しだすと強く飛ぶ</span>`;$('start').textContent='もう一度'}
+  $('panel').classList.remove('hide');mode='title'}
+function update(dt){flash=Math.max(0,flash-dt*1.5);note=Math.max(0,note-dt);step(dt);if(mode==='win'||mode==='lose'){endT+=dt;if(endT>1.5)showEnd(mode==='win')}}
+function mallet(m,col,ring){Book.cutout(cx,p=>{p.beginPath();p.arc(m.x,m.y,MR,0,6.28)},col,{shadow:6,grain:.45,edge:ring});cx.fillStyle='rgba(255,255,255,.18)';cx.beginPath();cx.arc(m.x,m.y,MR*.55,0,6.28);cx.fill();
+  cx.fillStyle=col;cx.beginPath();cx.arc(m.x,m.y,MR*.32,0,6.28);cx.fill()}
+function draw(){Book.windowBegin(cx,W,H,win);cx.fillStyle='#3a2418';cx.fillRect(win.x,win.y,win.w,win.h);
+  // the desk: an open book's two pages
+  Book.cutout(cx,p=>Book.rr(p,F.x-8,F.y-8,F.w+16,F.h+16,10),'#6a4128',{shadow:8,grain:.5,edge:'rgba(255,220,170,.4)'});
+  cx.fillStyle='#efe2c4';cx.fillRect(F.x,F.y,F.w,F.h);const mid=F.y+F.h/2;
+  const sg=cx.createLinearGradient(0,mid-14,0,mid+14);sg.addColorStop(0,'rgba(120,80,40,0)');sg.addColorStop(.5,'rgba(120,80,40,.28)');sg.addColorStop(1,'rgba(120,80,40,0)');cx.fillStyle=sg;cx.fillRect(F.x,mid-14,F.w,28);
+  cx.strokeStyle='rgba(120,90,60,.25)';cx.lineWidth=1;for(let y=F.y+18;y<F.y+F.h;y+=18){cx.beginPath();cx.moveTo(F.x+10,y);cx.lineTo(F.x+F.w-10,y);cx.stroke()}
+  cx.strokeStyle='rgba(142,47,42,.35)';cx.lineWidth=2;cx.beginPath();cx.arc(F.x+F.w/2,mid,F.w*.16,0,6.28);cx.stroke();
+  // goal mouths
+  for(const top of[true,false]){const y=top?F.y-8:F.y+F.h;cx.fillStyle='#1a1210';cx.fillRect(F.x+F.w/2-GW/2,y,GW,8);
+    cx.strokeStyle=top?'rgba(60,50,80,.6)':'rgba(201,162,74,.8)';cx.lineWidth=3;cx.beginPath();cx.arc(F.x+F.w/2,top?F.y:F.y+F.h,GW/2,top?0:Math.PI,top?Math.PI:6.28);cx.stroke()}
+  if(flash>0){cx.fillStyle=lastGoal==='me'?`rgba(255,220,120,${flash*.35})`:`rgba(60,40,80,${flash*.35})`;cx.fillRect(F.x,F.y,F.w,F.h)}
+  // the wax seal puck
+  Book.cutout(cx,p=>{p.beginPath();for(let k=0;k<=16;k++){const a=k/16*6.28,r=PR*(1+.07*Math.sin(a*5));p.lineTo(puck.x+Math.cos(a)*r,puck.y+Math.sin(a)*r)}p.closePath()},'#a3282a',{shadow:4,grain:.35,edge:'rgba(255,200,160,.5)'});
+  cx.strokeStyle='rgba(255,210,170,.6)';cx.lineWidth=1.5;cx.beginPath();cx.arc(puck.x,puck.y,PR*.55,0,6.28);cx.stroke();
+  mallet(cpu,'#26222c','rgba(160,150,190,.6)');mallet(me,'#c9a24a','rgba(255,240,200,.8)');
+  Book.windowEnd(cx,win);
+  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 22px ${MINCHO}`;cx.fillStyle='#fff3d0';cx.fillText(`${level} 人目　あなた ${sMe} 対 ${sCpu} 墨`,W/2,win.y+34);
+  if(note>0){cx.font=`800 18px ${MINCHO}`;cx.fillStyle=`rgba(58,36,24,${Math.min(1,note)*.75})`;cx.fillText('コマをまん中にもどした',W/2,F.y+F.h/2-30)}
+  if(mode==='run'&&pause>0){cx.font=`800 26px ${MINCHO}`;cx.fillStyle='rgba(58,36,24,.7)';cx.fillText(lastGoal===''?'はじめ':lastGoal==='me'?'1点！':'とられた…',W/2,mid)}}
+function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
+$('start').textContent=`はじめる（${level}人目）`;setup();requestAnimationFrame(frame);
+window.__game={begin,step:update,aim:(x,y)=>target={x,y},get puck(){return puck},get me(){return me},get F(){return F},get MR(){return MR},get mode(){return mode},get score(){return[sMe,sCpu]},set level(v){level=v}};
+})();
+</script>
+</body>
+</html>
