@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>かくれ舟</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../common/book.css">
+<script src="../common/book.js"></script>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  canvas{display:block;position:fixed;left:0;top:0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
+<div id="panel" class="bk-panel"><div class="bk-card">
+  <p class="chap">第 五 十 六 頁</p>
+  <h1>かくれ舟</h1>
+  <span class="orn-slot"></span>
+  <p id="rules">上の池には、墨の相手の<b>紙の舟</b>が5そう、かくれている。下の池はあなたの舟。<br>上の池のマスをタップして<b>小石</b>を落とそう。舟に当たれば<b>赤いしるし</b>、はずれなら波の輪。<br>こうたいで1つずつ。先に相手の舟をぜんぶしずめたほうが勝ち。</p>
+  <p id="result" class="big hide"></p>
+  <button id="start" class="bk-btn">はじめる</button>
+</div></div>
+<script>
+(()=>{
+const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
+const MUTE=/[?&]mute=1/.test(location.search);
+const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
+const N=8,FLEET=[4,3,3,2,2];
+let W,H,DPR,win,ES,EX,EY,OS,OX,OY;
+let level=1;try{level=Math.max(1,+localStorage.getItem('kakure-level')||1)}catch(e){}
+let mode='title',turn=1,boards=[],think=0,t=0,last=0,endT=0,msg='',msgT=0,fx=[];
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
+  win={x:16,y:16,w:W-32,h:H-32,r:16};const avail=win.h-90-40;ES=Math.floor(Math.min((win.w-30)/N,avail*.6/N,52));OS=Math.floor(Math.min(ES*.75,(avail-ES*N-40)/N));
+  EX=W/2-ES*N/2;EY=win.y+92;OX=W/2-OS*N/2;OY=EY+ES*N+40}
+addEventListener('resize',resize);resize();
+let ac=null;
+function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+// a board: ships (cell lists) and shots (0 unknown, 1 miss, 2 hit, 3 sunk)
+function place(){for(;;){const ships=[],occ=new Array(N*N).fill(-1);let ok=true;
+    for(const L of FLEET){let done=false;for(let k=0;k<200&&!done;k++){const hz=Math.random()<.5,x=Math.floor(Math.random()*(hz?N-L+1:N)),y=Math.floor(Math.random()*(hz?N:N-L+1));const cells=[];
+        for(let i=0;i<L;i++)cells.push((y+(hz?0:i))*N+x+(hz?i:0));
+        // keep ships from touching each other, like a calm pond
+        if(cells.some(c=>{const cx_=c%N,cy_=(c/N)|0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const nx=cx_+dx,ny=cy_+dy;if(nx>=0&&ny>=0&&nx<N&&ny<N&&occ[ny*N+nx]>=0)return true}return false}))continue;
+        cells.forEach(c=>occ[c]=ships.length);ships.push({cells,hz,sunk:false});done=true}if(!done){ok=false;break}}
+    if(ok)return{ships,occ,shots:new Array(N*N).fill(0)}}}
+function fire(b,c){if(b.shots[c])return null;const s=b.occ[c];if(s<0){b.shots[c]=1;return 'miss'}b.shots[c]=2;const sh=b.ships[s];if(sh.cells.every(q=>b.shots[q]>=2)){sh.cells.forEach(q=>b.shots[q]=3);sh.sunk=true;return b.ships.every(x=>x.sunk)?'all':'sunk'}return 'hit'}
+// the ink player's choice of cell, by level
+function aiPick(b,lv){const unk=[];for(let i=0;i<N*N;i++)if(!b.shots[i])unk.push(i);const hits=[];for(let i=0;i<N*N;i++)if(b.shots[i]===2)hits.push(i);
+  const rnd=a=>a[Math.floor(Math.random()*a.length)];if(lv<=1)return rnd(unk);
+  if(lv>=6){const left=b.ships.filter(s=>!s.sunk).map(s=>s.cells.length);const sc=new Array(N*N).fill(0);
+    for(const L of left)for(let y=0;y<N;y++)for(let x=0;x<N;x++)for(const hz of[1,0]){if(hz&&x+L>N||!hz&&y+L>N)continue;let ok=true,h=0;const cs=[];for(let i=0;i<L;i++){const c=(y+(hz?0:i))*N+x+(hz?i:0);const s=b.shots[c];if(s===1||s===3){ok=false;break}if(s===2)h++;cs.push(c)}
+      if(!ok)continue;const w=hits.length?(h?Math.pow(30,h):0):1;for(const c of cs)if(!b.shots[c])sc[c]+=w}
+    let best=-1,bv=-1;for(const c of unk){const v=sc[c]+Math.random()*.01;if(v>bv){bv=v;best=c}}return best}
+  if(hits.length){const cand=[];const inLine=hits.length>=2;const hz=inLine&&hits.every(h=>((h/N)|0)===((hits[0]/N)|0)),vt=inLine&&hits.every(h=>h%N===hits[0]%N);
+    for(const h of hits){const x=h%N,y=(h/N)|0;for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){if(hz&&dy||vt&&dx)continue;const nx=x+dx,ny=y+dy;if(nx>=0&&ny>=0&&nx<N&&ny<N&&!b.shots[ny*N+nx])cand.push(ny*N+nx)}}
+    if(cand.length)return rnd(cand)}
+  if(lv>=4){const par=unk.filter(c=>((c%N)+((c/N)|0))%2===0);if(par.length)return rnd(par)}return rnd(unk)}
+function setup(){boards=[null,place(),place()];turn=1;think=0;fx=[];msg='';msgT=0}
+// boards[1] = your pond (the ink player shoots it), boards[2] = the ink player's pond (you shoot it)
+function shoot(c){if(mode!=='run'||turn!==1||think>0)return null;const r=fire(boards[2],c);if(!r)return null;after(2,c,r);return r}
+function after(side,c,r){fx.push({side,c,t:0,r});const who=side===2?'あなた':'墨';
+  if(r==='miss'){tone(300,.1,'sine',.05);msg=side===2?'はずれ。波の輪がひろがった':'墨の小石ははずれた'}
+  else if(r==='hit'){tone(520,.08,'triangle',.07);tone(700,.1,'triangle',.06,.06);msg=side===2?'当たり！':'あなたの舟に当たった…'}
+  else{tone(400,.12,'triangle',.07);tone(260,.3,'sine',.06,.1);msg=side===2?'相手の舟をしずめた！':'あなたの舟がしずんだ…'}msgT=1.6;
+  if(r==='all'){mode=side===2?'win':'lose';endT=0;if(side===2){tone(523,.15,'triangle',.08,.3);tone(659,.15,'triangle',.08,.42);tone(784,.35,'triangle',.08,.54)}return}
+  turn=side===2?2:1;if(turn===2)think=.7}
+cv.addEventListener('pointerdown',e=>{if(mode!=='run'||turn!==1)return;const gx=Math.floor((e.clientX-EX)/ES),gy=Math.floor((e.clientY-EY)/ES);if(gx<0||gy<0||gx>=N||gy>=N)return;shoot(gy*N+gx)});
+function begin(){setup();mode='run';$('panel').classList.add('hide');tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
+$('start').onclick=begin;
+const shotsBy=s=>boards[s].shots.filter(v=>v).length;
+function showEnd(won){$('rules').classList.add('hide');$('result').classList.remove('hide');
+  if(won){try{localStorage.setItem('kakure-level',level+1)}catch(e){}$('result').innerHTML=`墨の舟をぜんぶしずめた！<br><span style="font-size:15px">${shotsBy(2)} こ目の小石で勝った</span>`;level++;$('start').textContent=`つぎの池へ（${level}人目）`}
+  else{const left=boards[2].ships.filter(s=>!s.sunk).length;$('result').innerHTML=`あなたの舟がぜんぶしずんだ…<br><span style="font-size:15px">墨の舟はあと ${left} そう。当たったら、そのとなりをねらおう</span>`;$('start').textContent='もう一度'}
+  $('panel').classList.remove('hide');mode='title'}
+function update(dt){for(const f of fx)f.t+=dt;fx=fx.filter(f=>f.t<1.2);msgT=Math.max(0,msgT-dt);
+  if(mode==='run'&&turn===2){think-=dt;if(think<=0){think=0;const c=aiPick(boards[1],level<=1?1:level<=3?2:level<=5?4:6);after(1,c,fire(boards[1],c))}}
+  if(mode==='win'||mode==='lose'){endT+=dt;if(endT>2.2)showEnd(mode==='win')}}
+function pond(x,y,s){const g=cx.createLinearGradient(x,y,x,y+s*N);g.addColorStop(0,'#7fb0b0');g.addColorStop(1,'#4f8a94');
+  Book.cutout(cx,p=>Book.rr(p,x-6,y-6,s*N+12,s*N+12,8),'#efe2c4',{shadow:6,grain:.5,edge:'rgba(160,120,70,.5)'});cx.fillStyle=g;cx.fillRect(x,y,s*N,s*N);
+  cx.strokeStyle='rgba(255,255,255,.18)';cx.lineWidth=1;for(let i=1;i<N;i++){cx.beginPath();cx.moveTo(x+i*s,y);cx.lineTo(x+i*s,y+s*N);cx.moveTo(x,y+i*s);cx.lineTo(x+s*N,y+i*s);cx.stroke()}}
+function boat(x,y,s,sh,col){const c0=sh.cells[0],c1=sh.cells[sh.cells.length-1],x0=x+(c0%N)*s,y0=y+((c0/N)|0)*s,x1=x+(c1%N+1)*s,y1=y+(((c1/N)|0)+1)*s,p=s*.12;
+  cx.save();cx.translate((x0+x1)/2,(y0+y1)/2);if(!sh.hz)cx.rotate(Math.PI/2);const L=(sh.hz?x1-x0:y1-y0)/2-p,h=s/2-p;
+  cx.fillStyle=col;cx.beginPath();cx.moveTo(-L,-h*.2);cx.lineTo(L,-h*.2);cx.lineTo(L*.8,h);cx.lineTo(-L*.8,h);cx.closePath();cx.fill();
+  cx.fillStyle='rgba(255,255,255,.55)';cx.beginPath();cx.moveTo(-L*.3,-h*.2);cx.lineTo(0,-h);cx.lineTo(L*.3,-h*.2);cx.closePath();cx.fill();cx.strokeStyle='rgba(120,90,60,.5)';cx.lineWidth=1;cx.stroke();cx.restore()}
+function marks(b,x,y,s,side){for(let i=0;i<N*N;i++){const v=b.shots[i];if(!v)continue;const px=x+(i%N+.5)*s,py=y+(((i/N)|0)+.5)*s;
+    if(v===1){cx.strokeStyle='rgba(255,255,255,.75)';cx.lineWidth=1.4;cx.beginPath();cx.arc(px,py,s*.2,0,6.28);cx.stroke();cx.fillStyle='rgba(60,50,40,.6)';cx.beginPath();cx.arc(px,py,s*.07,0,6.28);cx.fill()}
+    else{cx.fillStyle=v===3?'#7a1f1a':'#c0392b';cx.beginPath();for(let k=0;k<=10;k++){const a=k/10*6.283,rr=s*.28*(1+.25*Math.sin(a*3+i));k?cx.lineTo(px+Math.cos(a)*rr,py+Math.sin(a)*rr):cx.moveTo(px+Math.cos(a)*rr,py+Math.sin(a)*rr)}cx.fill()}}
+  for(const f of fx){if(f.side!==side)continue;const px=x+(f.c%N+.5)*s,py=y+(((f.c/N)|0)+.5)*s,k=f.t/1.2;cx.strokeStyle=`rgba(255,255,255,${.8*(1-k)})`;cx.lineWidth=2;cx.beginPath();cx.arc(px,py,s*(.2+k*.9),0,6.28);cx.stroke()}}
+function draw(){Book.windowBegin(cx,W,H,win);
+  const bg=cx.createLinearGradient(0,win.y,0,win.y+win.h);bg.addColorStop(0,'#3a2418');bg.addColorStop(1,'#5a3a26');cx.fillStyle=bg;cx.fillRect(win.x,win.y,win.w,win.h);
+  if(boards.length){pond(EX,EY,ES);for(const sh of boards[2].ships)if(sh.sunk||mode==='lose')boat(EX,EY,ES,sh,sh.sunk?'rgba(60,50,60,.75)':'rgba(40,34,54,.5)');marks(boards[2],EX,EY,ES,2);
+    pond(OX,OY,OS);for(const sh of boards[1].ships)boat(OX,OY,OS,sh,sh.sunk?'rgba(120,100,90,.6)':'#efe2c4');marks(boards[1],OX,OY,OS,1);
+    if(mode==='run'&&turn===1){cx.strokeStyle=`rgba(255,220,120,${.5+.3*Math.sin(t*5)})`;cx.lineWidth=2.5;Book.rr(cx,EX-8,EY-8,ES*N+16,ES*N+16,9);cx.stroke()}
+    cx.fillStyle='rgba(255,240,200,.85)';cx.font=`600 12px ${MINCHO}`;cx.textAlign='center';cx.textBaseline='middle';
+    const leftE=boards[2].ships.filter(s=>!s.sunk).length,leftM=boards[1].ships.filter(s=>!s.sunk).length;
+    cx.fillText(`墨の池　のこり ${leftE} そう`,W/2,EY-20);cx.fillText(`あなたの池　のこり ${leftM} そう`,W/2,OY-18)}
+  Book.windowEnd(cx,win);
+  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 22px ${MINCHO}`;cx.fillStyle='#fff3d0';cx.fillText(`${level} 人目の相手`,W/2,win.y+26);
+  cx.font=`600 13px ${MINCHO}`;cx.fillStyle=msgT>0?'#f3d27a':'rgba(255,240,200,.85)';cx.fillText(msgT>0?msg:mode!=='run'?'':turn===1?'あなたの番（上の池をタップ）':'墨が考えている…',W/2,win.y+50)}
+function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
+setup();$('start').textContent=`はじめる（${level}人目）`;requestAnimationFrame(frame);
+window.__game={begin,shoot,step:update,ai:lv=>aiPick(boards[2],lv),get turn(){return turn},get mode(){return mode},get boards(){return boards},set level(v){level=v},cell:c=>({x:EX+(c%N+.5)*ES,y:EY+(((c/N)|0)+.5)*ES})};
+})();
+</script>
+</body>
+</html>
