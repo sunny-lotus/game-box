@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>しずく受け</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../common/book.css">
+<script src="../common/book.js"></script>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  canvas{display:block;position:fixed;left:0;top:0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
+<div id="panel" class="bk-panel"><div class="bk-card">
+  <p class="chap">第 五 十 四 頁</p>
+  <h1>しずく受け</h1>
+  <span class="orn-slot"></span>
+  <p id="rules">かたむいたインク瓶から、<b>光のしずく</b>がこぼれてくる。<br>指で<b>墨の線</b>をひいて道をつくり、しずくを<b>ガラス瓶</b>へみちびこう。<br>線がひけたら「ながす」。墨は使える長さが決まっている。<br>ガラス瓶の<b>線まで</b>ためれば勝ち。</p>
+  <p id="result" class="big hide"></p>
+  <button id="start" class="bk-btn">はじめる</button>
+</div></div>
+<script>
+(()=>{
+const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
+const MUTE=/[?&]mute=1/.test(location.search);
+const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
+const DR=4.2,STEP=1/120,GRAV=900,NDROP=110,LW=5;
+let W,H,DPR,win,AX,AY,AW,AH,btnE,btnP;
+let level=1;try{level=Math.max(1,+localStorage.getItem('shizuku-level')||1)}catch(e){}
+let mode='title',phase='draw',strokes=[],cur=null,ink=0,inkMax=0,spout={x:0,y:0,dir:1},jar={x:0,y:0,w:0,h:0},blocks=[],drops=[],emitted=0,emitT=0,settleT=0,need=0,acc=0,t=0,last=0,endT=0,inJar=0,shake=0;
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
+  win={x:16,y:16,w:W-32,h:H-32,r:16};AX=win.x+8;AW=win.w-16;AY=win.y+84;AH=win.h-84-80;const by=win.y+win.h-62,bw=Math.min(130,(win.w-50)/2);btnE={x:W/2-bw-8,y:by,w:bw,h:42};btnP={x:W/2+8,y:by,w:bw,h:42}}
+addEventListener('resize',resize);resize();
+let ac=null;
+function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+const R=(a,b)=>a+Math.random()*(b-a);
+// segment vs rectangle test, used to keep a straight ramp possible
+function segHitsRect(x1,y1,x2,y2,r,pad){for(let k=0;k<=40;k++){const x=x1+(x2-x1)*k/40,y=y1+(y2-y1)*k/40;if(x>r.x-pad&&x<r.x+r.w+pad&&y>r.y-pad&&y<r.y+r.h+pad)return true}return false}
+function setup(){const k=Math.min(1,(level-1)/8);
+  for(let tries=0;tries<200;tries++){const dir=Math.random()<.5?1:-1;spout={x:AX+AW*(dir>0?R(.08,.22):R(.78,.92)),y:AY+R(30,AH*.18),dir};
+    const jw=Math.max(54,AW*(.3-.1*k)),jh=Math.max(70,AH*.17);jar={w:jw,h:jh,x:0,y:level<3?AY+AH-jh-R(0,AH*.1):Math.min(AY+AH-jh-30,spout.y+AH*R(.32,.48))};
+    const off=AW*R(.36+.16*k,.52+.16*k);jar.x=Math.max(AX+6,Math.min(AX+AW-jw-6,spout.x+dir*off-jw/2));if(Math.abs(jar.x+jw/2-spout.x)<jw*.9)continue;
+    blocks=[];const nb=level<2?0:level<5?1:2;let bad=false;
+    for(let i=0;i<nb;i++){const b={w:R(50,AW*.32),h:R(18,30)};b.x=R(AX,AX+AW-b.w);b.y=R(spout.y+70,jar.y-30);blocks.push(b)}
+    const rx1=spout.x+dir*6,ry1=spout.y+38,rx2=jar.x+jw/2,ry2=jar.y-24;for(const b of blocks)if(segHitsRect(rx1,ry1,rx2,ry2,b,14)||segHitsRect(spout.x,spout.y,spout.x,spout.y+40,b,10)||b.y+b.h>jar.y-10&&b.x<jar.x+jw&&b.x+b.w>jar.x)bad=true;if(bad)continue;
+    // something should stand in the straight fall from the spout, so the player must draw
+    inkMax=Math.hypot(rx2-rx1,ry2-ry1)*(1.7-.4*k)+60;need=Math.round(NDROP*(.42+.18*k));
+    // pour once with no line at all: if the jar fills by itself, this page is too easy
+    if(jar.y+jh<AY+AH-4)blocks.push({x:jar.x-2,y:jar.y+jh,w:jw+4,h:AY+AH-jar.y-jh,ped:true});
+    if(tries<120&&(trial(null)>need*.3||trial([{x:spout.x+dir*4,y:spout.y+38},{x:spout.x+dir*40,y:spout.y+60}])>need*.6))continue;break}
+  strokes=[];cur=null;ink=inkMax;drops=[];emitted=0;emitT=0;settleT=0;phase='draw';inJar=0}
+let sim=false;function trial(line){strokes=line?[line]:[];SEG=segs();drops=[];emitted=0;emitT=0;settleT=0;inJar=0;sim=true;let best=0;for(let i=0;i<120*6&&sim;i++){physics(STEP);best=Math.max(best,inJar)}sim=false;drops=[];strokes=[];return best}
+function segs(){const s=[];for(const st of strokes)for(let i=1;i<st.length;i++)s.push([st[i-1].x,st[i-1].y,st[i].x,st[i].y,LW/2]);
+  const j=jar;s.push([j.x,j.y,j.x,j.y+j.h,3],[j.x+j.w,j.y,j.x+j.w,j.y+j.h,3],[j.x,j.y+j.h,j.x+j.w,j.y+j.h,3]);
+  for(const b of blocks){s.push([b.x,b.y,b.x+b.w,b.y,2],[b.x,b.y+b.h,b.x+b.w,b.y+b.h,2],[b.x,b.y,b.x,b.y+b.h,2],[b.x+b.w,b.y,b.x+b.w,b.y+b.h,2])}return s}
+let SEG=[];
+function pour(){if(mode!=='run'||phase!=='draw')return false;phase='pour';SEG=segs();tone(660,.1,'triangle',.06);return true}
+function erase(){if(mode!=='run'||phase!=='draw')return false;strokes=[];ink=inkMax;tone(300,.08,'triangle',.04);return true}
+function addPoint(x,y){if(!cur)return;const p=cur[cur.length-1],d=Math.hypot(x-p.x,y-p.y);if(d<6)return;if(d>ink){if(ink<2)return;const k=ink/d;x=p.x+(x-p.x)*k;y=p.y+(y-p.y)*k}ink-=Math.hypot(x-p.x,y-p.y);cur.push({x,y})}
+function physics(dt){if(emitted<NDROP){emitT-=dt;while(emitT<=0&&emitted<NDROP){emitT+=.028;emitted++;drops.push({x:spout.x+spout.dir*10+R(-2,2),y:spout.y+10,vx:spout.dir*R(20,50),vy:R(30,60)})}}
+  for(const d of drops){d.vy+=GRAV*dt;d.x+=d.vx*dt;d.y+=d.vy*dt}
+  // drops against each other (a little, so they pile like water)
+  const cell=DR*2.2,grid=new Map();drops.forEach((d,i)=>{const k=Math.floor(d.x/cell)+','+Math.floor(d.y/cell);(grid.get(k)||grid.set(k,[]).get(k)).push(i)});
+  drops.forEach((a,i)=>{const gx=Math.floor(a.x/cell),gy=Math.floor(a.y/cell);for(let ox=-1;ox<=1;ox++)for(let oy=-1;oy<=1;oy++){const l=grid.get((gx+ox)+','+(gy+oy));if(!l)continue;for(const j of l){if(j<=i)continue;const b=drops[j],dx=b.x-a.x,dy=b.y-a.y,dd=Math.hypot(dx,dy);if(dd>=DR*2||dd===0)continue;
+      const nx=dx/dd,ny=dy/dd,ov=(DR*2-dd)/2;a.x-=nx*ov;a.y-=ny*ov;b.x+=nx*ov;b.y+=ny*ov;const rv=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny;if(rv<0){a.vx+=rv*nx*.5;a.vy+=rv*ny*.5;b.vx-=rv*nx*.5;b.vy-=rv*ny*.5}}}});
+  for(const d of drops){for(const[x1,y1,x2,y2,th]of SEG){const ex=x2-x1,ey=y2-y1,L2=ex*ex+ey*ey||1;let u=((d.x-x1)*ex+(d.y-y1)*ey)/L2;u=Math.max(0,Math.min(1,u));const px=x1+ex*u,py=y1+ey*u,dx=d.x-px,dy=d.y-py,dd=Math.hypot(dx,dy),m=DR+th;
+      if(dd<m&&dd>0){const nx=dx/dd,ny=dy/dd;d.x=px+nx*m;d.y=py+ny*m;const vn=d.vx*nx+d.vy*ny;if(vn<0){d.vx-=1.04*vn*nx;d.vy-=1.04*vn*ny}d.vx*=.997;d.vy*=.997}}
+    // nothing may sit inside a book block; drops squeezed into the stand go back into the jar
+    for(const bl of blocks){if(d.x>bl.x&&d.x<bl.x+bl.w&&d.y>bl.y&&d.y<bl.y+bl.h){if(bl.ped&&d.x>jar.x+3&&d.x<jar.x+jar.w-3){d.y=jar.y+jar.h-3-DR;d.vy=Math.min(0,d.vy)}else{const l=d.x-bl.x,r=bl.x+bl.w-d.x,u=d.y-bl.y,w=bl.y+bl.h-d.y,m=Math.min(l,r,u,w);if(m===u){d.y=bl.y-DR-2;d.vy=Math.min(0,d.vy)}else if(m===w){d.y=bl.y+bl.h+DR+2;d.vy=Math.max(0,d.vy)}else if(m===l){d.x=bl.x-DR-2;d.vx=Math.min(0,d.vx)}else{d.x=bl.x+bl.w+DR+2;d.vx=Math.max(0,d.vx)}}}}
+    if(d.x<AX+DR){d.x=AX+DR;d.vx=Math.abs(d.vx)*.3}if(d.x>AX+AW-DR){d.x=AX+AW-DR;d.vx=-Math.abs(d.vx)*.3}}
+  drops=drops.filter(d=>d.y<AY+AH+6);
+  inJar=drops.filter(d=>d.x>jar.x&&d.x<jar.x+jar.w&&d.y>jar.y&&d.y<jar.y+jar.h).length;
+  if(emitted>=NDROP){settleT+=dt;const moving=drops.some(d=>Math.hypot(d.vx,d.vy)>40&&!(d.x>jar.x&&d.x<jar.x+jar.w&&d.y>jar.y));if((settleT>1.2&&!moving)||settleT>5||inJar>=need&&settleT>.8)finish()}}
+function finish(){if(sim){sim=false;return}if(inJar>=need){mode='win';endT=0;tone(523,.15,'triangle',.08);tone(659,.15,'triangle',.08,.12);tone(784,.35,'triangle',.08,.24)}else{mode='lose';endT=0;tone(260,.5,'sine',.08,0,.5)}}
+const inBtn=(b,x,y)=>x>b.x&&x<b.x+b.w&&y>b.y&&y<b.y+b.h;
+cv.addEventListener('pointerdown',e=>{if(mode!=='run')return;const x=e.clientX,y=e.clientY;if(inBtn(btnE,x,y)){erase();return}if(inBtn(btnP,x,y)){pour();return}
+  if(phase!=='draw'||ink<4||y<AY-10||y>AY+AH+10){if(phase==='draw'&&ink<4)shake=.3;return}cur=[{x,y}];strokes.push(cur);try{cv.setPointerCapture(e.pointerId)}catch(_){}});
+cv.addEventListener('pointermove',e=>{if(cur)addPoint(e.clientX,e.clientY)});
+addEventListener('pointerup',()=>{if(cur&&cur.length<2)strokes.pop();cur=null});
+function draw2(pts){if(mode!=='run'||phase!=='draw')return false;cur=[pts[0]];strokes.push(cur);for(const p of pts.slice(1))addPoint(p.x,p.y);if(cur.length<2)strokes.pop();cur=null;return true}
+function begin(){setup();mode='run';acc=0;$('panel').classList.add('hide');tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
+$('start').onclick=begin;
+function showEnd(won){$('rules').classList.add('hide');$('result').classList.remove('hide');
+  if(won){try{localStorage.setItem('shizuku-level',level+1)}catch(e){}$('result').innerHTML=`ガラス瓶に光がたまった！<br><span style="font-size:15px">しずく ${inJar} こ（${need} こで線）</span>`;level++;$('start').textContent=`つぎの頁へ（${level}枚目）`}
+  else{$('result').innerHTML=`しずくがたりなかった…<br><span style="font-size:15px">${inJar} / ${need} こ。線のおわりを、瓶の口の真上にしてみよう</span>`;$('start').textContent='もう一度'}
+  $('panel').classList.remove('hide');mode='title'}
+function update(dt){shake=Math.max(0,shake-dt);if(mode==='run'&&phase==='pour'){acc+=dt;while(acc>=STEP&&mode==='run'){acc-=STEP;physics(STEP)}}
+  if(mode==='win'||mode==='lose'){endT+=dt;if(endT>1.8)showEnd(mode==='win')}}
+function tab(b,label,on){Book.cutout(cx,p=>Book.rr(p,b.x,b.y,b.w,b.h,10),on?'#efe2c4':'#8a7a68',{shadow:3,grain:.4,edge:'rgba(160,120,70,.5)'});cx.fillStyle=on?'#4a3020':'rgba(60,40,30,.6)';cx.font=`800 16px ${MINCHO}`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText(label,b.x+b.w/2,b.y+b.h/2+1)}
+function draw(){Book.windowBegin(cx,W,H,win);
+  const bg=cx.createLinearGradient(0,win.y,0,win.y+win.h);bg.addColorStop(0,'#26243e');bg.addColorStop(1,'#3e2e3a');cx.fillStyle=bg;cx.fillRect(win.x,win.y,win.w,win.h);
+  // a sheet of paper as the play area
+  Book.cutout(cx,p=>Book.rr(p,AX,AY-6,AW,AH+12,6),'#ece0c4',{shadow:6,grain:.5,edge:'rgba(160,120,70,.4)'});
+  cx.strokeStyle='rgba(120,150,190,.18)';cx.lineWidth=1;for(let y=AY+20;y<AY+AH;y+=22){cx.beginPath();cx.moveTo(AX+8,y);cx.lineTo(AX+AW-8,y);cx.stroke()}
+  // book blocks
+  for(const b of blocks){if(b.ped){const C=['#8e2f2a','#2f5d9a','#4c7a4a','#b0843a'];let y=b.y,i=0;while(y<b.y+b.h){const h=Math.min(16,b.y+b.h-y);cx.fillStyle=C[i++%4];cx.fillRect(b.x+(i%2?3:-2),y,b.w-1,h);cx.fillStyle='rgba(255,240,200,.25)';cx.fillRect(b.x+(i%2?3:-2),y+2,b.w-1,2);y+=h}continue}
+    cx.fillStyle='#7a4a2a';cx.fillRect(b.x,b.y,b.w,b.h);cx.fillStyle='#efe2c4';cx.fillRect(b.x+2,b.y+b.h-5,b.w-4,3);cx.fillStyle='rgba(255,230,180,.3)';cx.fillRect(b.x,b.y+3,b.w,2)}
+  // the jar: glass with a fill line
+  const j=jar,ly=Math.max(j.y+4,j.y+j.h-need*(DR*2)*(DR*2)*.95/j.w);cx.fillStyle='rgba(200,230,240,.18)';cx.fillRect(j.x,j.y,j.w,j.h);
+  cx.strokeStyle='rgba(200,150,60,.9)';cx.setLineDash([5,4]);cx.lineWidth=1.5;cx.beginPath();cx.moveTo(j.x+3,ly);cx.lineTo(j.x+j.w-3,ly);cx.stroke();cx.setLineDash([]);
+  cx.strokeStyle='rgba(90,120,140,.95)';cx.lineWidth=4;cx.lineCap='round';cx.beginPath();cx.moveTo(j.x,j.y-4);cx.lineTo(j.x,j.y+j.h);cx.lineTo(j.x+j.w,j.y+j.h);cx.lineTo(j.x+j.w,j.y-4);cx.stroke();
+  cx.fillStyle='rgba(255,255,255,.35)';cx.fillRect(j.x+5,j.y+6,3,j.h-14);
+  // the tipped ink bottle
+  cx.save();cx.translate(spout.x-spout.dir*14,spout.y-6);cx.rotate(spout.dir*.9);cx.fillStyle='#2f5d9a';Book.rr(cx,-12,-16,24,30,5);cx.fill();cx.fillStyle='#6a4128';cx.fillRect(-6,-22,12,7);cx.fillStyle='rgba(255,255,255,.3)';cx.fillRect(-8,-10,3,18);cx.restore();
+  cx.fillStyle='rgba(255,220,120,.5)';cx.beginPath();cx.arc(spout.x+spout.dir*6,spout.y+8,4,0,6.28);cx.fill();
+  // ink strokes
+  cx.strokeStyle='#22203a';cx.lineWidth=LW;cx.lineCap='round';cx.lineJoin='round';for(const st of strokes){cx.beginPath();st.forEach((p,i)=>i?cx.lineTo(p.x,p.y):cx.moveTo(p.x,p.y));cx.stroke()}
+  // drops of light
+  for(const d of drops){cx.fillStyle='rgba(255,210,110,.25)';cx.beginPath();cx.arc(d.x,d.y,DR*2,0,6.28);cx.fill()}
+  for(const d of drops){cx.fillStyle='#ffd877';cx.beginPath();cx.arc(d.x,d.y,DR,0,6.28);cx.fill()}
+  if(mode==='run'&&phase==='draw'&&!strokes.length){cx.fillStyle=`rgba(80,60,40,${.55+.3*Math.sin(t*4)})`;cx.font=`600 14px ${MINCHO}`;cx.textAlign='center';cx.fillText('指で墨の線をひいてね',W/2,AY+AH*.5)}
+  tab(btnE,'けす',phase==='draw'&&strokes.length>0);tab(btnP,'ながす',phase==='draw');
+  Book.windowEnd(cx,win);
+  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 22px ${MINCHO}`;cx.fillStyle='#fff3d0';cx.fillText(`${level} 枚目`,W/2,win.y+26);
+  cx.font=`600 12px ${MINCHO}`;cx.fillStyle=inJar>=need?'#f3d27a':'rgba(255,240,200,.85)';cx.textAlign='right';cx.fillText(`しずく ${inJar}/${need}`,win.x+win.w-12,win.y+54);
+  const bw=Math.min(110,win.w-230),bx=W/2-bw/2-20,by=win.y+50,sh=shake?Math.sin(shake*80)*3:0;cx.font=`600 12px ${MINCHO}`;cx.fillStyle='rgba(255,240,200,.85)';cx.textAlign='right';cx.fillText('墨',bx-8+sh,by+4);
+  cx.fillStyle='rgba(0,0,0,.35)';cx.fillRect(bx+sh,by,bw,8);cx.fillStyle='#bfb3e0';cx.fillRect(bx+sh,by,bw*Math.max(0,ink/inkMax),8)}
+function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
+setup();$('start').textContent=`はじめる（${level}枚目）`;requestAnimationFrame(frame);
+window.__game={begin,pour,erase,draw:draw2,step:update,get spout(){return spout},get jar(){return jar},get blocks(){return blocks},get ink(){return ink},get inJar(){return inJar},get need(){return need},get mode(){return mode},get phase(){return phase},set level(v){level=v}};
+})();
+</script>
+</body>
+</html>

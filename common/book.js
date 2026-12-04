@@ -103,7 +103,8 @@
     yottsu:{no:'第五十頁',title:'よっつ灯し',sub:'墨より先に、灯りを4つ',art:'connect4'},
     tourou:{no:'第五十一頁',title:'灯籠のぼり',sub:'手鏡で、灯籠をまもる',art:'riseup'},
     enpitsu:{no:'第五十二頁',title:'えんぴつ橋',sub:'のばして、たおして、わたる',art:'stick'},
-    hitotsu:{no:'第五十三頁',title:'ひとつ残し',sub:'とびこえて、1つだけ残す',art:'pegs'}
+    hitotsu:{no:'第五十三頁',title:'ひとつ残し',sub:'とびこえて、1つだけ残す',art:'pegs'},
+    shizuku:{no:'第五十四頁',title:'しずく受け',sub:'墨の線で、光をみちびく',art:'glass'}
   };
   function drawArt(g,kind,cx0,cy0,r){
     let sd=11;const rnd=()=>((sd=(sd*16807)%2147483647)/2147483647);
@@ -190,6 +191,10 @@
     else if(kind==='pegs'){g.fillStyle='#3a2418';g.fillRect(cx0-r,cy0-r,2*r,2*r);const s=r*.26,x0=cx0-s*3,y0=cy0-s*3;g.fillStyle='#efe2c4';g.fillRect(x0+s*1.5,y0-s*.5,s*3,s*7);g.fillRect(x0-s*.5,y0+s*1.5,s*7,s*3);
       const on={'3,1':1,'2,3':1,'3,3':1,'4,4':1,'3,5':1,'5,3':1};for(let y=0;y<7;y++)for(let x=0;x<7;x++){if(!((x>=2&&x<=4)||(y>=2&&y<=4)))continue;const k=on[x+','+y];g.fillStyle=k?'#9a2e28':'rgba(90,60,35,.45)';g.beginPath();g.arc(x0+x*s,y0+y*s,k?s*.38:s*.16,0,6.28);g.fill()}
       g.strokeStyle='#c9a24a';g.lineWidth=r*.02;g.beginPath();g.arc(x0+3*s,y0+3*s,s*.6,0,6.28);g.stroke()}
+    else if(kind==='glass'){g.fillStyle='#ece0c4';g.fillRect(cx0-r,cy0-r,2*r,2*r);g.save();g.translate(cx0-r*.55,cy0-r*.55);g.rotate(.9);g.fillStyle='#2f5d9a';g.fillRect(-r*.14,-r*.2,r*.28,r*.36);g.restore();
+      g.strokeStyle='#22203a';g.lineWidth=r*.07;g.lineCap='round';g.beginPath();g.moveTo(cx0-r*.5,cy0-r*.25);g.lineTo(cx0,cy0+r*.05);g.lineTo(cx0+r*.3,cy0+r*.15);g.stroke();
+      g.fillStyle='#ffd877';for(let i=0;i<6;i++){const u=i/5;g.beginPath();g.arc(cx0-r*.45+u*r*.85,cy0-r*.3+u*r*.42+(u>.8?r*.15:0),r*.05,0,6.28);g.fill()}
+      g.fillStyle='rgba(200,230,240,.35)';g.fillRect(cx0+r*.25,cy0+r*.25,r*.5,r*.45);g.fillStyle='#ffd877';g.fillRect(cx0+r*.27,cy0+r*.5,r*.46,r*.18);g.strokeStyle='#5a7a8c';g.lineWidth=r*.05;g.beginPath();g.moveTo(cx0+r*.25,cy0+r*.25);g.lineTo(cx0+r*.25,cy0+r*.7);g.lineTo(cx0+r*.75,cy0+r*.7);g.lineTo(cx0+r*.75,cy0+r*.25);g.stroke()}
     else if(kind==='hanoi'){g.fillStyle='#3a2418';g.fillRect(cx0-r,cy0-r,2*r,2*r);g.fillStyle='#7a4a2a';g.fillRect(cx0-r,cy0+r*.45,2*r,r*.1);const C=['#8e2f2a','#b0843a','#4c6b4a','#2f5d9a'],bh=r*.13;
       [[0,[4,3]],[1,[1]],[2,[2]]].forEach(([p,ks])=>ks.forEach((k,i)=>{const w=r*(.2+.12*k),x=cx0-r*.65+p*r*.65-w/2,y=cy0+r*.45-(i+1)*bh;g.fillStyle=C[k-1];g.fillRect(x,y,w,bh-1.5);g.fillStyle='#d9b45a';g.fillRect(x+2,y+1,1.5,bh-3.5)}))}
     else if(kind==='sudoku'){g.fillStyle='#efe2c4';g.fillRect(cx0-r,cy0-r,2*r,2*r);const s=r*.38,x0=cx0-2*s,y0=cy0-2*s,K=['一','二','三','四'];const m=[[1,0,3,0],[0,4,0,2],[2,0,4,0],[0,3,0,1]];
