@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>色の暗号</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../common/book.css">
+<script src="../common/book.js"></script>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  canvas{display:block;position:fixed;left:0;top:0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
+<div id="panel" class="bk-panel"><div class="bk-card">
+  <p class="chap">第 四 十 三 頁</p>
+  <h1>色の暗号</h1>
+  <span class="orn-slot"></span>
+  <p id="rules">封をされた手紙に、<b>4つのインクの色</b>がならんだ暗号がかくれている。<br>下のインク瓶をタップして色をならべ、<b>おくる</b>。<br><b>金の点</b>＝色も場所もあっている。<b>銀の輪</b>＝色はあるけど場所がちがう。<br>決まった回数のうちに暗号をあてよう。</p>
+  <p id="result" class="big hide"></p>
+  <button id="start" class="bk-btn">はじめる</button>
+</div></div>
+<script>
+(()=>{
+const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
+const MUTE=/[?&]mute=1/.test(location.search);
+const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
+const INK=['#c0392b','#2f5d9a','#4c8a4a','#d9a63a','#7a4a9a','#efe4c8','#2f8a8a'];
+const L=4;
+let W,H,DPR,win,RH,PX,PY,top0,pal=[],sendBtn;
+let level=1;try{level=Math.max(1,+localStorage.getItem('ironoango-level')||1)}catch(e){}
+let mode='title',secret=[],rows=[],cur=[],maxRows=10,nColors=5,repeats=false,t=0,last=0,endT=0,shake=0,reveal=0;
+function rules(){nColors=level<2?5:level<6?6:7;repeats=level>=3;maxRows=level<4?10:Math.max(8,13-level)}
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
+  win={x:16,y:16,w:W-32,h:H-32,r:16};layout()}
+function layout(){const avail=win.h-80-70-150;RH=Math.floor(Math.min(46,avail/(maxRows+.3)));PX=Math.min(46,(win.w-40)/nColors);top0=win.y+80+60;
+  const py=win.y+win.h-110;pal=[];for(let i=0;i<nColors;i++)pal.push({x:W/2-PX*nColors/2+PX*i+PX/2,y:py,i});sendBtn={x:W/2-60,y:win.y+win.h-62,w:120,h:38}}
+addEventListener('resize',resize);resize();
+let ac=null;
+function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+function score(g,s){let gold=0,silver=0;const a=[],b=[];for(let i=0;i<L;i++){if(g[i]===s[i])gold++;else{a.push(g[i]);b.push(s[i])}}
+  for(const c of a){const k=b.indexOf(c);if(k>=0){silver++;b.splice(k,1)}}return[gold,silver]}
+function randomCode(){const c=[];const pool=[...Array(nColors).keys()];for(let i=0;i<L;i++){if(repeats)c.push(Math.floor(Math.random()*nColors));else c.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0])}return c}
+function setup(){rules();layout();secret=randomCode();rows=[];cur=[];reveal=0}
+function addColor(c){if(mode!=='run'||cur.length>=L)return false;if(!repeats&&cur.includes(c)){shake=.25;tone(180,.08,'square',.03);return false}cur.push(c);tone(500+c*60,.06,'triangle',.05);return true}
+function removeAt(i){if(mode!=='run'||i>=cur.length)return false;cur.splice(i,1);tone(300,.05,'triangle',.04);return true}
+function send(){if(mode!=='run'||cur.length<L){shake=.25;return false}const fb=score(cur,secret);rows.push({g:cur,fb,t:0});cur=[];
+  fb[0]&&tone(880,.1,'triangle',.06);fb[1]&&tone(660,.1,'triangle',.05,.08);
+  if(fb[0]===L){mode='win';endT=0;tone(523,.15,'triangle',.08,.2);tone(659,.15,'triangle',.08,.32);tone(784,.35,'triangle',.08,.44)}
+  else if(rows.length>=maxRows){mode='lose';endT=0;tone(260,.5,'sine',.08,.1,.5)}return fb}
+function guess(g){if(mode!=='run')return null;cur=[...g];return send()}
+const slotX=i=>W/2-RH*2.25+i*RH*1.05,fbX=W/2+RH*2.15,rowY=r=>top0+r*RH+RH/2;
+cv.addEventListener('pointerdown',e=>{if(mode!=='run')return;const x=e.clientX,y=e.clientY;
+  for(const p of pal)if(Math.hypot(x-p.x,y-p.y)<PX*.5){addColor(p.i);return}
+  if(x>sendBtn.x&&x<sendBtn.x+sendBtn.w&&y>sendBtn.y&&y<sendBtn.y+sendBtn.h){send();return}
+  const ry=rowY(rows.length);if(Math.abs(y-ry)<RH/2)for(let i=0;i<cur.length;i++)if(Math.abs(x-slotX(i))<RH/2){removeAt(i);return}});
+function begin(){setup();mode='run';$('panel').classList.add('hide');tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
+$('start').onclick=begin;
+function showEnd(won){$('rules').classList.add('hide');$('result').classList.remove('hide');
+  if(won){try{localStorage.setItem('ironoango-level',level+1)}catch(e){}$('result').innerHTML=`暗号がとけた！<br><span style="font-size:15px">${rows.length} 回目であてた（${maxRows} 回まで）</span>`;level++;$('start').textContent=`つぎの手紙へ（${level}通目）`}
+  else{$('result').innerHTML=`暗号がとけなかった…<br><span style="font-size:15px">金の点の色はそのまま、銀の輪の色は場所をかえてみよう</span>`;$('start').textContent='もう一度'}
+  $('panel').classList.remove('hide');mode='title'}
+function update(dt){shake=Math.max(0,shake-dt);rows.forEach(r=>r.t+=dt);if(mode==='win'||mode==='lose'){reveal=Math.min(1,reveal+dt*2);endT+=dt;if(endT>2)showEnd(mode==='win')}}
+function drop(x,y,r,c){if(c==null){cx.fillStyle='rgba(60,40,25,.22)';cx.beginPath();cx.arc(x,y,r*.85,0,6.28);cx.fill();cx.strokeStyle='rgba(120,90,60,.35)';cx.lineWidth=1;cx.stroke();return}
+  Book.cutout(cx,p=>{p.beginPath();p.arc(x,y,r,0,6.28)},INK[c],{shadow:2,grain:.35,edge:'rgba(255,255,255,.35)'});cx.fillStyle='rgba(255,255,255,.35)';cx.beginPath();cx.arc(x-r*.3,y-r*.3,r*.25,0,6.28);cx.fill()}
+function bottle(x,y,s,c){Book.cutout(cx,p=>{p.beginPath();p.moveTo(x-s*.12,y-s*.42);p.lineTo(x+s*.12,y-s*.42);p.lineTo(x+s*.12,y-s*.24);p.quadraticCurveTo(x+s*.34,y-s*.18,x+s*.34,y+s*.05);p.lineTo(x+s*.34,y+s*.3);p.quadraticCurveTo(x+s*.34,y+s*.38,x+s*.26,y+s*.38);p.lineTo(x-s*.26,y+s*.38);p.quadraticCurveTo(x-s*.34,y+s*.38,x-s*.34,y+s*.3);p.lineTo(x-s*.34,y+s*.05);p.quadraticCurveTo(x-s*.34,y-s*.18,x-s*.12,y-s*.24);p.closePath()},INK[c],{shadow:3,grain:.4,edge:'rgba(255,255,255,.45)'});
+  cx.fillStyle='#6a4128';cx.fillRect(x-s*.14,y-s*.48,s*.28,s*.08);cx.fillStyle='rgba(255,255,255,.3)';cx.fillRect(x-s*.24,y,s*.06,s*.26)}
+function draw(){Book.windowBegin(cx,W,H,win);
+  const bg=cx.createLinearGradient(0,win.y,0,win.y+win.h);bg.addColorStop(0,'#3a2418');bg.addColorStop(1,'#5a3a26');cx.fillStyle=bg;cx.fillRect(win.x,win.y,win.w,win.h);
+  // the letter
+  const lw=Math.min(win.w-24,RH*6.4),lx=W/2-lw/2,ly=top0-56,lh=maxRows*RH+66;
+  Book.cutout(cx,p=>Book.rr(p,lx,ly,lw,lh,6),'#efe2c4',{shadow:7,grain:.5,edge:'rgba(160,120,70,.5)'});
+  // the secret, under wax seals until the end
+  for(let i=0;i<L;i++){const x=slotX(i),y=ly+26;if(mode==='win'||mode==='lose'){drop(x,y,RH*.36,secret[i]);if(reveal<1){cx.globalAlpha=1-reveal;cx.fillStyle='#8e2f2a';cx.beginPath();cx.arc(x,y-reveal*10,RH*.4,0,6.28);cx.fill();cx.globalAlpha=1}}
+    else{cx.fillStyle='#8e2f2a';cx.beginPath();cx.arc(x,y,RH*.4,0,6.28);cx.fill();cx.strokeStyle='#c9a24a';cx.lineWidth=1.5;cx.beginPath();cx.arc(x,y,RH*.26,0,6.28);cx.stroke()}}
+  cx.strokeStyle='rgba(120,90,60,.4)';cx.beginPath();cx.moveTo(lx+12,ly+50);cx.lineTo(lx+lw-12,ly+50);cx.stroke();
+  for(let r=0;r<maxRows;r++){const y=rowY(r),row=rows[r],isCur=r===rows.length&&mode==='run';
+    if(isCur){const sh=shake?Math.sin(shake*80)*3:0;cx.fillStyle='rgba(255,220,120,.35)';Book.rr(cx,lx+6+sh,y-RH/2+2,lw-12,RH-4,6);cx.fill()}
+    cx.fillStyle='rgba(120,90,60,.6)';cx.font=`600 11px ${MINCHO}`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText(r+1,lx+14,y);
+    for(let i=0;i<L;i++)drop(slotX(i),y,RH*.34,row?row.g[i]:isCur?cur[i]:null);
+    // feedback: gold dots first, then silver rings, in a 2x2 grid
+    const fx=fbX,s=RH*.2;for(let k=0;k<L;k++){const px=fx+(k%2)*s*2,py=y-s+Math.floor(k/2)*s*2;
+      if(row&&k<row.fb[0]){cx.fillStyle='#d9a63a';cx.beginPath();cx.arc(px,py,s*.62,0,6.28);cx.fill()}
+      else if(row&&k<row.fb[0]+row.fb[1]){cx.strokeStyle='#8f8f9a';cx.lineWidth=2;cx.beginPath();cx.arc(px,py,s*.5,0,6.28);cx.stroke()}
+      else{cx.fillStyle='rgba(120,90,60,.2)';cx.beginPath();cx.arc(px,py,s*.25,0,6.28);cx.fill()}}}
+  // ink bottles and the send button
+  for(const p of pal){const used=!repeats&&cur.includes(p.i);cx.globalAlpha=used?.35:1;bottle(p.x,p.y,PX*.9,p.i);cx.globalAlpha=1}
+  const ready=cur.length===L&&mode==='run';Book.cutout(cx,p=>Book.rr(p,sendBtn.x,sendBtn.y,sendBtn.w,sendBtn.h,19),ready?'#8e2f2a':'#7a5a48',{shadow:3,grain:.4,edge:'rgba(255,220,170,.5)'});
+  cx.fillStyle=ready?'#fff3d0':'rgba(255,243,208,.5)';cx.font=`800 16px ${MINCHO}`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText('おくる',W/2,sendBtn.y+sendBtn.h/2+1);
+  Book.windowEnd(cx,win);
+  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 22px ${MINCHO}`;cx.fillStyle='#fff3d0';cx.fillText(`${level} 通目`,W/2,win.y+28);
+  cx.font=`600 12px ${MINCHO}`;cx.fillStyle='rgba(255,240,200,.85)';cx.fillText(`${nColors} 色から4つ　${repeats?'おなじ色もあり':'おなじ色はなし'}　のこり ${maxRows-rows.length} 回`,W/2,win.y+52)}
+function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
+rules();layout();$('start').textContent=`はじめる（${level}通目）`;setup();requestAnimationFrame(frame);
+window.__game={begin,guess,addColor,send,step:update,score,get rows(){return rows},get mode(){return mode},get nColors(){return nColors},get repeats(){return repeats},get maxRows(){return maxRows},set level(v){level=v},get secret(){return secret}};
+})();
+</script>
+</body>
+</html>
