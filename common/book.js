@@ -97,7 +97,8 @@
     hashi:{no:'第四十四頁',title:'橋かけ島',sub:'島の数だけ、紙の橋を',art:'bridges'},
     hajiki:{no:'第四十五頁',title:'封蝋はじき',sub:'文鎮で、封蝋のコマをはじけ',art:'hockey'},
     bunchin:{no:'第四十六頁',title:'文鎮すべり',sub:'引いて、はなして、的のまん中へ',art:'curling'},
-    kakomi:{no:'第四十七頁',title:'ます囲み',sub:'4つめの線で、ますをもらう',art:'boxes'}
+    kakomi:{no:'第四十七頁',title:'ます囲み',sub:'4つめの線で、ますをもらう',art:'boxes'},
+    nijimi:{no:'第四十八頁',title:'にじみ染め',sub:'筆のすみから、紙いちめんを1色に',art:'flood'}
   };
   function drawArt(g,kind,cx0,cy0,r){
     let sd=11;const rnd=()=>((sd=(sd*16807)%2147483647)/2147483647);
@@ -157,6 +158,10 @@
       g.fillStyle='rgba(217,180,90,.5)';g.fillRect(x0+2,y0+2,s-4,s-4);g.fillStyle='rgba(38,34,44,.4)';g.fillRect(x0+s*2+2,y0+s+2,s-4,s-4);g.lineWidth=2.5;g.lineCap='round';
       [[0,0,1,0,'#b8862a'],[0,0,0,1,'#b8862a'],[1,0,1,1,'#b8862a'],[0,1,1,1,'#b8862a'],[2,1,3,1,'#26222c'],[3,1,3,2,'#26222c'],[2,2,3,2,'#26222c'],[2,1,2,2,'#26222c'],[1,2,1,3,'#b8862a'],[1,3,2,3,'#26222c']].forEach(([a,b,c,d,col])=>{g.strokeStyle=col;g.beginPath();g.moveTo(x0+a*s,y0+b*s);g.lineTo(x0+c*s,y0+d*s);g.stroke()});
       g.fillStyle='#5a3a22';for(let y=0;y<4;y++)for(let x=0;x<4;x++){g.beginPath();g.arc(x0+x*s,y0+y*s,r*.03,0,6.28);g.fill()}}
+    else if(kind==='flood'){g.fillStyle='#3a2418';g.fillRect(cx0-r,cy0-r,2*r,2*r);const n=6,s=r*1.3/n,x0=cx0-r*.65,y0=cy0-r*.65,C=['#b8382c','#2f5d9a','#4c8a4a','#d9a63a'];
+      const m=[1,1,1,0,3,3, 1,1,2,2,3,0, 1,1,1,2,0,0, 3,1,2,2,1,0, 3,3,0,1,1,2, 2,3,0,0,1,2];for(let i=0;i<36;i++){g.fillStyle=C[m[i]];g.fillRect(x0+(i%n)*s,y0+Math.floor(i/n)*s,s+.5,s+.5)}
+      g.fillStyle='rgba(255,245,220,.18)';g.fillRect(x0,y0,s*3,s*2);g.fillRect(x0,y0+s*2,s*3,s);g.strokeStyle='#fff3d0';g.lineWidth=2;g.beginPath();g.moveTo(x0,y0);g.lineTo(x0+s*3,y0);g.lineTo(x0+s*3,y0+s*3);g.lineTo(x0,y0+s*3);g.closePath();g.stroke();
+      g.lineCap='round';g.strokeStyle='#7a4a2a';g.lineWidth=r*.07;g.beginPath();g.moveTo(x0-r*.2,y0+r*.12);g.lineTo(x0+r*.05,y0-r*.13);g.stroke();g.strokeStyle='#26222c';g.lineWidth=r*.1;g.beginPath();g.moveTo(x0+r*.08,y0-r*.03);g.lineTo(x0+r*.15,y0+r*.06);g.stroke()}
     else if(kind==='hanoi'){g.fillStyle='#3a2418';g.fillRect(cx0-r,cy0-r,2*r,2*r);g.fillStyle='#7a4a2a';g.fillRect(cx0-r,cy0+r*.45,2*r,r*.1);const C=['#8e2f2a','#b0843a','#4c6b4a','#2f5d9a'],bh=r*.13;
       [[0,[4,3]],[1,[1]],[2,[2]]].forEach(([p,ks])=>ks.forEach((k,i)=>{const w=r*(.2+.12*k),x=cx0-r*.65+p*r*.65-w/2,y=cy0+r*.45-(i+1)*bh;g.fillStyle=C[k-1];g.fillRect(x,y,w,bh-1.5);g.fillStyle='#d9b45a';g.fillRect(x+2,y+1,1.5,bh-3.5)}))}
     else if(kind==='sudoku'){g.fillStyle='#efe2c4';g.fillRect(cx0-r,cy0-r,2*r,2*r);const s=r*.38,x0=cx0-2*s,y0=cy0-2*s,K=['一','二','三','四'];const m=[[1,0,3,0],[0,4,0,2],[2,0,4,0],[0,3,0,1]];

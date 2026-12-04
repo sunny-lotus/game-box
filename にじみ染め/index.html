@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>にじみ染め</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../common/book.css">
+<script src="../common/book.js"></script>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  canvas{display:block;position:fixed;left:0;top:0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
+<div id="panel" class="bk-panel"><div class="bk-card">
+  <p class="chap">第 四 十 八 頁</p>
+  <h1>にじみ染め</h1>
+  <span class="orn-slot"></span>
+  <p id="rules">左上のすみに<b>筆</b>がおいてある。<br>下のインク瓶をタップすると、筆のところから<b>つながった色ぜんぶ</b>がその色にそまり、となりの同じ色もいっしょになる。<br>決まった回数のうちに、<b>紙いちめんを1つの色</b>にそめよう。</p>
+  <p id="result" class="big hide"></p>
+  <button id="start" class="bk-btn">はじめる</button>
+</div></div>
+<script>
+(()=>{
+const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
+const MUTE=/[?&]mute=1/.test(location.search);
+const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
+const INK=['#b8382c','#2f5d9a','#4c8a4a','#d9a63a','#7a4a9a','#2f8a8a'];
+let W,H,DPR,win,S,CS,BX,BY,pots=[],grain=null;
+let level=1;try{level=Math.max(1,+localStorage.getItem('nijimi-level')||1)}catch(e){}
+let mode='title',N=8,C=4,grid=[],old=[],delay=[],moves=0,limit=20,t=0,last=0,endT=0,shake=0,wave=0;
+function rules(){N=level<=1?8:level<=3?10:level<=6?12:14;C=level<=2?4:level<=5?5:6}
+function slack(){return level<=2?3:level<=5?2:level<=8?1:0}
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
+  win={x:16,y:16,w:W-32,h:H-32,r:16};layout()}
+function layout(){const PX=Math.min(72,(win.w-30)/C),py=win.y+win.h-PX*.55-30,top=win.y+76,bot=py-PX*.55-18;
+  S=Math.floor(Math.min(win.w-28,bot-top,560));CS=S/N;BX=W/2-S/2;BY=top+(bot-top-S)/2;pots=[];for(let i=0;i<C;i++)pots.push({x:W/2-PX*C/2+PX*i+PX/2,y:py,i,s:PX*.9});makeGrain()}
+function makeGrain(){const g=document.createElement('canvas');g.width=g.height=128;const q=g.getContext('2d'),d=q.createImageData(128,128);
+  for(let i=0;i<d.data.length;i+=4){const v=Math.random()*255;d.data[i]=d.data[i+1]=d.data[i+2]=v;d.data[i+3]=Math.random()*40}q.putImageData(d,0,0);grain=cx.createPattern(g,'repeat')}
+addEventListener('resize',resize);resize();
+let ac=null;
+function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+// the region connected to the brush corner, with distance from it
+function region(g){const seen=new Int16Array(N*N).fill(-1),c=g[0],q=[0];seen[0]=0;
+  for(let h=0;h<q.length;h++){const i=q[h],x=i%N,y=(i/N)|0;for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=N||ny>=N)continue;const j=ny*N+nx;if(seen[j]<0&&g[j]===c){seen[j]=seen[i]+1;q.push(j)}}}return{q,seen}}
+function apply(g,c){const{q}=region(g);for(const i of q)g[i]=c;return g}
+function done(g){for(let i=1;i<g.length;i++)if(g[i]!==g[0])return false;return true}
+// greedy with one step of look-ahead: used to set a move limit that can always be met
+function greedyMove(g){let best=-1,bs=-1;for(let c=0;c<C;c++){if(c===g[0])continue;const a=apply(g.slice(),c);let s=region(a).q.length*10;
+    let s2=0;for(let d=0;d<C;d++){if(d===c)continue;s2=Math.max(s2,region(apply(a.slice(),d)).q.length)}s+=s2;if(s>bs){bs=s;best=c}}return best}
+function greedyCount(g){g=g.slice();let n=0;while(!done(g)&&n<200){g=apply(g,greedyMove(g));n++}return n}
+function setup(){rules();layout();grid=[];for(let i=0;i<N*N;i++)grid.push(Math.floor(Math.random()*C));
+  // small same-color patches make the dye look natural
+  for(let k=0;k<N*N*.25;k++){const i=Math.floor(Math.random()*N*N),x=i%N,y=(i/N)|0;const j=x<N-1?i+1:i-1;grid[j]=grid[i]}
+  limit=greedyCount(grid)+slack();moves=0;old=grid.slice();delay=new Float32Array(N*N).fill(0)}
+function play(c){if(mode!=='run'||c<0||c>=C)return false;if(c===grid[0]){shake=.25;tone(180,.08,'square',.03);return false}
+  const before=region(grid).q.length;old=grid.slice();apply(grid,c);const{seen,q}=region(grid);
+  delay=new Float32Array(N*N).fill(-1);for(const i of q)if(old[i]!==c)delay[i]=seen[i]*.035;wave=0;moves++;
+  const gain=q.length-before;tone(300+c*50,.12,'triangle',.06);if(gain>0)tone(420+Math.min(gain,30)*12,.18,'sine',.05,.06);
+  if(done(grid)){mode='win';endT=0;tone(523,.15,'triangle',.08,.3);tone(659,.15,'triangle',.08,.42);tone(784,.35,'triangle',.08,.54)}
+  else if(moves>=limit){mode='lose';endT=0;tone(260,.5,'sine',.08,.2,.5)}return true}
+cv.addEventListener('pointerdown',e=>{if(mode!=='run')return;const x=e.clientX,y=e.clientY;
+  for(const p of pots)if(Math.abs(x-p.x)<p.s*.5&&Math.abs(y-p.y)<p.s*.55){play(p.i);return}
+  if(x>BX&&x<BX+S&&y>BY&&y<BY+S){const gx=Math.floor((x-BX)/CS),gy=Math.floor((y-BY)/CS);play(grid[gy*N+gx])}});
+function begin(){setup();mode='run';$('panel').classList.add('hide');tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
+$('start').onclick=begin;
+function showEnd(won){$('rules').classList.add('hide');$('result').classList.remove('hide');
+  if(won){try{localStorage.setItem('nijimi-level',level+1)}catch(e){}$('result').innerHTML=`紙いちめん、そまった！<br><span style="font-size:15px">${moves} 回でそめた（${limit} 回まで）</span>`;level++;$('start').textContent=`つぎの紙へ（${level}枚目）`}
+  else{const left=new Set(grid).size;$('result').innerHTML=`そめきれなかった…<br><span style="font-size:15px">のこり ${left} 色。筆のまわりで、いちばん多くつながる色をえらんでみよう</span>`;$('start').textContent='もう一度'}
+  $('panel').classList.remove('hide');mode='title'}
+function update(dt){shake=Math.max(0,shake-dt);wave+=dt;if(mode==='win'||mode==='lose'){endT+=dt;if(endT>2.2)showEnd(mode==='win')}}
+function bottle(x,y,s,c){Book.cutout(cx,p=>{p.beginPath();p.moveTo(x-s*.12,y-s*.42);p.lineTo(x+s*.12,y-s*.42);p.lineTo(x+s*.12,y-s*.24);p.quadraticCurveTo(x+s*.34,y-s*.18,x+s*.34,y+s*.05);p.lineTo(x+s*.34,y+s*.3);p.quadraticCurveTo(x+s*.34,y+s*.38,x+s*.26,y+s*.38);p.lineTo(x-s*.26,y+s*.38);p.quadraticCurveTo(x-s*.34,y+s*.38,x-s*.34,y+s*.3);p.lineTo(x-s*.34,y+s*.05);p.quadraticCurveTo(x-s*.34,y-s*.18,x-s*.12,y-s*.24);p.closePath()},INK[c],{shadow:3,grain:.4,edge:'rgba(255,255,255,.45)'});
+  cx.fillStyle='#6a4128';cx.fillRect(x-s*.14,y-s*.48,s*.28,s*.08);cx.fillStyle='rgba(255,255,255,.3)';cx.fillRect(x-s*.24,y,s*.06,s*.26)}
+function draw(){Book.windowBegin(cx,W,H,win);
+  const bg=cx.createLinearGradient(0,win.y,0,win.y+win.h);bg.addColorStop(0,'#3a2418');bg.addColorStop(1,'#5a3a26');cx.fillStyle=bg;cx.fillRect(win.x,win.y,win.w,win.h);
+  // the paper being dyed
+  const pad=8;Book.cutout(cx,p=>Book.rr(p,BX-pad,BY-pad,S+pad*2,S+pad*2,5),'#efe2c4',{shadow:8,grain:.5,edge:'rgba(160,120,70,.5)'});
+  const{seen}=mode==='title'?{seen:null}:region(grid);
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x,d=delay[i];let col=INK[grid[i]];
+    const px=BX+x*CS,py=BY+y*CS;
+    if(d>=0&&wave<d+.25){const k=Math.max(0,Math.min(1,(wave-d)/.25));cx.fillStyle=INK[old[i]];cx.fillRect(px,py,CS+.5,CS+.5);
+      if(k>0){cx.fillStyle=col;cx.beginPath();cx.arc(px+CS/2,py+CS/2,CS*.75*k+.1,0,6.28);cx.save();cx.clip();cx.fillRect(px,py,CS+.5,CS+.5);cx.restore()}continue}
+    cx.fillStyle=col;cx.fillRect(px,py,CS+.5,CS+.5)}
+  // soft paper texture over the dye, and a lighter wash on cells already soaked
+  cx.save();cx.fillStyle=grain;cx.fillRect(BX,BY,S,S);cx.restore();
+  if(seen){cx.fillStyle='rgba(255,245,220,.13)';for(let i=0;i<N*N;i++)if(seen[i]>=0)cx.fillRect(BX+(i%N)*CS,BY+((i/N)|0)*CS,CS+.5,CS+.5);
+    // outline of the soaked region
+    cx.strokeStyle='rgba(255,240,200,.85)';cx.lineWidth=2;cx.beginPath();
+    for(let i=0;i<N*N;i++){if(seen[i]<0)continue;const x=i%N,y=(i/N)|0,px=BX+x*CS,py=BY+y*CS;
+      if(y===0||seen[i-N]<0){cx.moveTo(px,py);cx.lineTo(px+CS,py)}if(y===N-1||seen[i+N]<0){cx.moveTo(px,py+CS);cx.lineTo(px+CS,py+CS)}
+      if(x===0||seen[i-1]<0){cx.moveTo(px,py);cx.lineTo(px,py+CS)}if(x===N-1||seen[i+1]<0){cx.moveTo(px+CS,py);cx.lineTo(px+CS,py+CS)}}cx.stroke()}
+  // the brush resting on the corner
+  const bx=BX+CS*.5,by=BY+CS*.5;cx.save();cx.translate(bx,by);cx.rotate(-.7);cx.fillStyle='#7a4a2a';cx.fillRect(-3,-CS*1.4,6,CS*1.1);cx.fillStyle='#c9a24a';cx.fillRect(-3.5,-CS*.35,7,4);
+  cx.fillStyle='#26222c';cx.beginPath();cx.moveTo(-4,-CS*.3);cx.quadraticCurveTo(-5,0,0,CS*.25);cx.quadraticCurveTo(5,0,4,-CS*.3);cx.fill();cx.restore();
+  // ink bottles
+  for(const p of pots){const cur=mode!=='title'&&p.i===grid[0];const sh=cur&&shake?Math.sin(shake*80)*3:0;cx.globalAlpha=cur?.35:1;bottle(p.x+sh,p.y,p.s,p.i);cx.globalAlpha=1}
+  Book.windowEnd(cx,win);
+  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 22px ${MINCHO}`;cx.fillStyle='#fff3d0';cx.fillText(`${level} 枚目`,W/2,win.y+28);
+  const rest=limit-moves;cx.font=`600 13px ${MINCHO}`;cx.fillStyle=rest<=2&&mode==='run'?'#ffb08a':'rgba(255,240,200,.85)';cx.fillText(`${N}×${N}の紙　${C}色　のこり ${rest} 回`,W/2,win.y+54)}
+function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
+rules();$('start').textContent=`はじめる（${level}枚目）`;setup();requestAnimationFrame(frame);
+window.__game={begin,play,step:update,greedyMove:()=>greedyMove(grid),done:()=>done(grid),get grid(){return grid},get mode(){return mode},get moves(){return moves},get limit(){return limit},get C(){return C},get N(){return N},set level(v){level=v},
+  cell:(x,y)=>({x:BX+(x+.5)*CS,y:BY+(y+.5)*CS}),pot:i=>({x:pots[i].x,y:pots[i].y})};
+})();
+</script>
+</body>
+</html>
