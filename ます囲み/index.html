@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>ます囲み</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../common/book.css">
+<script src="../common/book.js"></script>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  canvas{display:block;position:fixed;left:0;top:0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
+<div id="panel" class="bk-panel"><div class="bk-card">
+  <p class="chap">第 四 十 七 頁</p>
+  <h1>ます囲み</h1>
+  <span class="orn-slot"></span>
+  <p id="rules">頁にならんだ点と点のあいだを<b>タップ</b>して、線を1本ずつひく。墨の相手とこうたい。<br>ますの<b>4つめの線</b>をひいた人が、そのますをもらって、<b>もう1本</b>ひける。<br>ますを多くとったほうの勝ち。3本目をひくと、相手にとられやすいので気をつけて。</p>
+  <p id="result" class="big hide"></p>
+  <button id="start" class="bk-btn">はじめる</button>
+</div></div>
+<script>
+(()=>{
+const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
+const MUTE=/[?&]mute=1/.test(location.search);
+const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
+const ME=1,CPU=2;
+let W,H,DPR,win,N=4,S,GX,GY;
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
+  win={x:16,y:16,w:W-32,h:H-32,r:16};S=Math.floor(Math.min((win.w-50)/N,(win.h-230)/N,84));GX=Math.round(W/2-S*N/2);GY=Math.round(win.y+110+Math.max(0,(win.h-230-S*N)*.4))}
+addEventListener('resize',resize);
+let ac=null;
+function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+let level=1;try{level=Math.max(1,+localStorage.getItem('masukakomi-level')||1)}catch(e){}
+// edges: horizontal h[y][x] (y 0..N, x 0..N-1), vertical v[y][x] (y 0..N-1, x 0..N); owner 0/ME/CPU; boxes b[y][x]
+let mode='title',h,v,b,turn=ME,think=0,t=0,last=0,endT=0,lastEdge=null,anim=[];
+const edges=()=>{const out=[];for(let y=0;y<=N;y++)for(let x=0;x<N;x++)if(!h[y][x])out.push(['h',x,y]);for(let y=0;y<N;y++)for(let x=0;x<=N;x++)if(!v[y][x])out.push(['v',x,y]);return out};
+const sides=(x,y)=>(h[y][x]?1:0)+(h[y+1][x]?1:0)+(v[y][x]?1:0)+(v[y][x+1]?1:0);
+const boxesOf=([k,x,y])=>k==='h'?[[x,y-1],[x,y]].filter(([a,c])=>c>=0&&c<N):[[x-1,y],[x,y]].filter(([a,c])=>a>=0&&a<N);
+function setup(){N=level<=2?3:level<=5?5:7;/* odd sizes, so there is never a tie */resize();h=[...Array(N+1)].map(()=>Array(N).fill(0));v=[...Array(N)].map(()=>Array(N+1).fill(0));b=[...Array(N)].map(()=>Array(N).fill(0));turn=ME;lastEdge=null;anim=[]}
+function draw1(e,p){if(mode!=='run'||turn!==p)return false;const[k,x,y]=e;const arr=k==='h'?h:v;if(arr[y][x])return false;arr[y][x]=p;lastEdge=e;let got=0;
+  for(const[a,c]of boxesOf(e))if(sides(a,c)===4&&!b[c][a]){b[c][a]=p;got++;anim.push({x:a,y:c,t:0})}
+  tone(p===ME?520:380,.06,'triangle',.05);if(got)tone(p===ME?880:300,.15,'triangle',.07,.05);
+  if(!edges().length){mode='end';endT=0;const m=count(ME),o=count(CPU);m>o?(tone(523,.15,'triangle',.08,.2),tone(659,.15,'triangle',.08,.32),tone(784,.35,'triangle',.08,.44)):tone(260,.5,'sine',.08,.2,.5);return true}
+  if(!got){turn=p===ME?CPU:ME}think=turn===CPU?.55:0;return true}
+const count=p=>b.flat().filter(q=>q===p).length;
+// ---- the ink player
+function giveaway(e){return boxesOf(e).some(([a,c])=>sides(a,c)===2)}
+function completes(e){return boxesOf(e).some(([a,c])=>sides(a,c)===3)}
+function chainSize(e){// how many boxes the other side could take after this line (rough, by flood)
+  const[k,x,y]=e;const arr=k==='h'?h:v;arr[y][x]=9;let total=0;const seen=new Set();
+  for(const[a,c]of boxesOf(e)){if(sides(a,c)!==3)continue;let q=[[a,c]];while(q.length){const[p,r]=q.pop();const key=p+','+r;if(seen.has(key))continue;seen.add(key);if(sides(p,r)<3)continue;total++;
+      // open sides lead to neighbours
+      if(!h[r][p]&&r>0)q.push([p,r-1]);if(!h[r+1][p]&&r<N-1)q.push([p,r+1]);if(!v[r][p]&&p>0)q.push([p-1,r]);if(!v[r][p+1]&&p<N-1)q.push([p+1,r])}}
+  arr[y][x]=0;return total}
+function pick(lv){const es=edges();if(!es.length)return null;const rnd=a=>a[Math.floor(Math.random()*a.length)];
+  const take=es.filter(completes);if(take.length&&(lv>=2||Math.random()<.6))return rnd(take);
+  const safe=es.filter(e=>!giveaway(e)&&!completes(e));if(safe.length&&(lv>=2||Math.random()<.5))return rnd(safe);
+  if(lv>=4){let best=null,bs=1e9;for(const e of es){const s=chainSize(e);if(s<bs){bs=s;best=e}}return best}
+  return rnd(es)}
+function cpuMove(){const e=pick(level);if(e)draw1(e,CPU)}
+cv.addEventListener('pointerdown',ev=>{if(mode!=='run'||turn!==ME)return;let best=null,bd=S*.35;
+  for(const e of edges()){const[k,x,y]=e,mx=GX+(k==='h'?x+.5:x)*S,my=GY+(k==='h'?y:y+.5)*S,d=Math.hypot(ev.clientX-mx,ev.clientY-my);if(d<bd){bd=d;best=e}}
+  if(best)draw1(best,ME)});
+function begin(){setup();mode='run';$('panel').classList.add('hide');tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
+$('start').onclick=begin;
+function showEnd(){const m=count(ME),o=count(CPU),won=m>o;$('rules').classList.add('hide');$('result').classList.remove('hide');
+  if(won){try{localStorage.setItem('masukakomi-level',level+1)}catch(e){}$('result').innerHTML=`${m} 対 ${o}　勝ち！<br><span style="font-size:15px">${level} 人目の相手に勝った</span>`;level++;$('start').textContent=`つぎの相手へ（${level}人目）`}
+  else{$('result').innerHTML=`${m} 対 ${o}　${m===o?'ひきわけ':'まけ'}…<br><span style="font-size:15px">さいごは、つながったますを相手にわたす数を少なく</span>`;$('start').textContent='もう一度'}
+  $('panel').classList.remove('hide');mode='title'}
+function update(dt){anim.forEach(a=>a.t+=dt*3);if(mode==='run'&&turn===CPU){think-=dt;if(think<=0){cpuMove();think=.45}}if(mode==='end'){endT+=dt;if(endT>1.6)showEnd()}}
+function stamp(x,y,p,k){const cx0=GX+x*S+S/2,cy0=GY+y*S+S/2,r=S*.34*Math.min(1,k*1.2);
+  if(p===ME){Book.cutout(cx,q=>{q.beginPath();for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,rr=i%2?r*.5:r;q.lineTo(cx0+Math.cos(a)*rr,cy0+Math.sin(a)*rr)}q.closePath()},'#d9b45a',{shadow:3,grain:.4,edge:'rgba(255,240,200,.7)'})}
+  else{Book.cutout(cx,q=>{q.beginPath();for(let i=0;i<=14;i++){const a=i/14*6.28,rr=r*(1+.1*Math.sin(a*5));q.lineTo(cx0+Math.cos(a)*rr,cy0+Math.sin(a)*rr)}q.closePath()},'#26222c',{shadow:3,grain:.3,edge:'rgba(160,150,190,.5)'})}}
+function draw(){Book.windowBegin(cx,W,H,win);cx.fillStyle='#3a2418';cx.fillRect(win.x,win.y,win.w,win.h);
+  const pad=S*.45;Book.cutout(cx,p=>Book.rr(p,GX-pad,GY-pad,S*N+pad*2,S*N+pad*2,8),'#efe2c4',{shadow:7,grain:.5,edge:'rgba(160,120,70,.5)'});
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(!b[y][x])continue;const a=anim.find(q=>q.x===x&&q.y===y);cx.fillStyle=b[y][x]===ME?'rgba(217,180,90,.18)':'rgba(38,34,44,.12)';cx.fillRect(GX+x*S+2,GY+y*S+2,S-4,S-4);stamp(x,y,b[y][x],a?Math.min(1,a.t):1)}
+  // faint guides for open lines
+  cx.strokeStyle='rgba(120,90,60,.16)';cx.lineWidth=2;cx.setLineDash([3,6]);for(const[k,x,y]of edges()){cx.beginPath();cx.moveTo(GX+x*S,GY+y*S);cx.lineTo(GX+(k==='h'?x+1:x)*S,GY+(k==='h'?y:y+1)*S);cx.stroke()}cx.setLineDash([]);
+  const line=(k,x,y,p)=>{const isLast=lastEdge&&lastEdge[0]===k&&lastEdge[1]===x&&lastEdge[2]===y;cx.strokeStyle=p===ME?'#b8862a':'#26222c';cx.lineWidth=isLast?6:4.5;cx.lineCap='round';cx.beginPath();cx.moveTo(GX+x*S,GY+y*S);cx.lineTo(GX+(k==='h'?x+1:x)*S,GY+(k==='h'?y:y+1)*S);cx.stroke()};
+  for(let y=0;y<=N;y++)for(let x=0;x<N;x++)if(h[y][x])line('h',x,y,h[y][x]);for(let y=0;y<N;y++)for(let x=0;x<=N;x++)if(v[y][x])line('v',x,y,v[y][x]);
+  for(let y=0;y<=N;y++)for(let x=0;x<=N;x++){cx.fillStyle='#5a3a22';cx.beginPath();cx.arc(GX+x*S,GY+y*S,4.5,0,6.28);cx.fill()}
+  Book.windowEnd(cx,win);
+  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 22px ${MINCHO}`;cx.fillStyle='#fff3d0';cx.fillText(`あなた ${count(ME)} 対 ${count(CPU)} 墨`,W/2,win.y+30);
+  cx.font=`600 13px ${MINCHO}`;cx.fillStyle=turn===ME?'#ffe28a':'rgba(255,240,200,.8)';cx.fillText(`${level} 人目　`+(mode==='run'?(turn===ME?'あなたの番（金の線）':'墨の番…'):''),W/2,win.y+56)}
+function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
+$('start').textContent=`はじめる（${level}人目）`;setup();requestAnimationFrame(frame);
+window.__game={begin,step:update,play:e=>draw1(e,ME),pick,edges,get turn(){return turn},get mode(){return mode},count,set level(v){level=v},screen:([k,x,y])=>[GX+(k==='h'?x+.5:x)*S,GY+(k==='h'?y:y+.5)*S]};
+})();
+</script>
+</body>
+</html>
