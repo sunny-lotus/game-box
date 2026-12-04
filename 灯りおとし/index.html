@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>灯りおとし</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../common/book.css">
+<script src="../common/book.js"></script>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  canvas{display:block;position:fixed;left:0;top:0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
+<div id="panel" class="bk-panel"><div class="bk-card">
+  <p class="chap">第 五 十 五 頁</p>
+  <h1>灯りおとし</h1>
+  <span class="orn-slot"></span>
+  <p id="rules">まるい書庫の塔に、紙の床がぐるりとかさなっている。<br>灯りの玉はぽんぽんはずむ。指を<b>左右にすべらせて塔を回し</b>、床の<b>すきま</b>を玉の下へ。<br><b>墨の床</b>にのったらおしまい。3段いっきに落ちたら、つぎの床は墨でもわれる。<br>いちばん下の<b>金の床</b>までとどけば勝ち。</p>
+  <p id="result" class="big hide"></p>
+  <button id="start" class="bk-btn">はじめる</button>
+</div></div>
+<script>
+(()=>{
+const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
+const MUTE=/[?&]mute=1/.test(location.search);
+const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
+const TAU=Math.PI*2,S0=.25,FL=118,BR=10,GRAV=1500,BOUNCE=620,THK=9;
+let W,H,DPR,win,CX,RX,RY,RI,BY0;
+let level=1;try{level=Math.max(1,+localStorage.getItem('otoshi-level')||1)}catch(e){}
+let mode='title',floors=[],th=0,ball={y:0,vy:0,sq:0},cam=0,passed=0,streak=0,bits=[],t=0,last=0,endT=0,depthMax=0,smashFx=0;
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
+  win={x:16,y:16,w:W-32,h:H-32,r:16};CX=W/2;RX=Math.min(win.w*.44,230);RY=RX*.3;RI=.3;BY0=win.y+win.h*.36}
+addEventListener('resize',resize);resize();
+let ac=null;
+function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+const R=(a,b)=>a+Math.random()*(b-a),mod1=a=>((a%1)+1)%1;
+// a floor: segments around the ring, each [start, length, kind]; kinds: gap / paper / ink / gold
+function makeFloor(i,n){if(i===n-1)return{segs:[[0,1,'gold']],gone:false,fade:0};
+  const k=Math.min(1,(level-1)/10),gw=R(.2-.08*k,.26-.1*k),g0=Math.random(),segs=[[g0,gw,'gap']];
+  const inkN=i===0?0:Math.random()<.35+.5*k?1+(Math.random()<k?1:0):0;let rest=1-gw,pos=g0+gw;const parts=[];
+  for(let q=0;q<inkN;q++)parts.push(R(.06,.1+.06*k));const sum=parts.reduce((a,b)=>a+b,0);
+  // spread ink pieces between paper pieces, never right next to the gap
+  const free=rest-sum;let cuts=[];for(let q=0;q<inkN;q++)cuts.push(R(.04,free-.04));cuts.sort((a,b)=>a-b);let p=pos,used=0;
+  for(let q=0;q<inkN;q++){const pl=cuts[q]-used;if(pl>0)segs.push([mod1(p),pl,'paper']);p+=pl;used+=pl;segs.push([mod1(p),parts[q],'ink']);p+=parts[q]}
+  const last=g0+1-p;if(last>0)segs.push([mod1(p),last,'paper']);return{segs,gone:false,fade:0}}
+// where the ball lands after dropping through a gap must not be ink
+function safeBelow(f,c){for(const[s,l,k]of f.segs){if(k!=='ink')continue;for(let q=0;q<=8;q++){const a=mod1(s+l*q/8),d=Math.min(mod1(a-c),mod1(c-a));if(d<.13)return false}}return true}
+function setup(){const n=Math.min(42,10+level*2);floors=[];for(let i=0;i<n;i++){let f;for(let k=0;k<60;k++){f=makeFloor(i,n);if(i===0)break;const pg=floors[i-1].segs[0];if(safeBelow(f,mod1(pg[0]+pg[1]/2)))break}floors.push(f)}
+  th=mod1(S0-(floors[0].segs[0][0]+floors[0].segs[0][1]*.5)+.5);ball={y:FL-BR-60,vy:0,sq:0};cam=0;passed=0;streak=0;bits=[];depthMax=0}
+function kindAt(f,a){for(const[s,l,k]of f.segs){if(mod1(a-s)<l)return k}return 'paper'}
+const under=()=>mod1(S0-th);
+function rotate(d){if(mode==='run')th=mod1(th+d)}
+function shatter(i,col){const y=(i+1)*FL;for(let k=0;k<14;k++)bits.push({x:CX+R(-RX,RX),y:y+R(-RY,RY),vx:R(-120,120),vy:R(-160,20),r:R(0,6),l:1,c:col})}
+function physics(dt){ball.vy+=GRAV*dt;const y0=ball.y;ball.y+=ball.vy*dt;ball.sq=Math.max(0,ball.sq-dt*5);
+  for(let i=0;i<floors.length;i++){const f=floors[i];if(f.gone)continue;const fy=(i+1)*FL;
+    if(ball.vy>0&&y0+BR<=fy&&ball.y+BR>=fy){const k=kindAt(f,under());
+      if(k==='gap'){f.gone=true;f.fade=1;passed++;streak++;shatter(i,'#efe2c4');tone(500+streak*60,.08,'triangle',.05);continue}
+      if(k==='gold'){ball.y=fy-BR;mode='win';endT=0;tone(523,.15,'triangle',.08);tone(659,.15,'triangle',.08,.12);tone(784,.35,'triangle',.08,.24);return}
+      if(streak>=3){f.gone=true;f.fade=1;passed++;streak=0;smashFx=.5;shatter(i,k==='ink'?'#2a2236':'#efe2c4');tone(220,.2,'square',.06);ball.vy=-BOUNCE*.6;continue}
+      if(k==='ink'){ball.y=fy-BR;mode='lose';endT=0;tone(200,.5,'sawtooth',.06,0,.4);return}
+      ball.y=fy-BR;ball.vy=-BOUNCE;ball.sq=1;streak=0;tone(330,.05,'sine',.06);break}}
+  depthMax=Math.max(depthMax,ball.y)}
+function update(dt){for(const b of bits){b.x+=b.vx*dt;b.y+=b.vy*dt;b.vy+=900*dt;b.l-=dt*1.2}bits=bits.filter(b=>b.l>0);smashFx=Math.max(0,smashFx-dt);
+  for(const f of floors)if(f.gone&&f.fade>0)f.fade=Math.max(0,f.fade-dt*3);
+  if(mode==='run'){let n=Math.ceil(dt/.004);for(let i=0;i<n&&mode==='run';i++)physics(dt/n)}
+  const target=Math.max(0,ball.y-(FL*.55));cam+=(target-cam)*Math.min(1,dt*8);
+  if(mode==='win'||mode==='lose'){endT+=dt;if(endT>1.8)showEnd(mode==='win')}}
+// drag sideways turns the tower
+let px=null;
+cv.addEventListener('pointerdown',e=>{px=e.clientX;try{cv.setPointerCapture(e.pointerId)}catch(_){}});
+cv.addEventListener('pointermove',e=>{if(px==null)return;rotate(-(e.clientX-px)/(TAU*RX)*1.6);px=e.clientX});
+addEventListener('pointerup',()=>px=null);
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft')rotate(.03);if(e.key==='ArrowRight')rotate(-.03)});
+function begin(){setup();mode='run';$('panel').classList.add('hide');tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
+$('start').onclick=begin;
+function showEnd(won){$('rules').classList.add('hide');$('result').classList.remove('hide');
+  if(won){try{localStorage.setItem('otoshi-level',level+1)}catch(e){}$('result').innerHTML=`金の床にとどいた！<br><span style="font-size:15px">${floors.length-1} 段の塔をおりきった</span>`;level++;$('start').textContent=`つぎの塔へ（${level}本目）`}
+  else{$('result').innerHTML=`墨の床にのってしまった…<br><span style="font-size:15px">${passed} / ${floors.length-1} 段までおりた。玉が上にいるうちに回そう</span>`;$('start').textContent='もう一度'}
+  $('panel').classList.remove('hide');mode='title'}
+const COL={paper:['#efe2c4','#b8a27a'],ink:['#2a2236','#141019'],gold:['#f0c45a','#a87a28']};
+// draw an annular sector of the ring, limited to the front or back half
+function sector(y,a0,len,fill,half){const s=TAU*(a0+th),e=s+TAU*len;const ranges=half==='front'?[[0,Math.PI],[TAU,TAU+Math.PI]]:[[Math.PI,TAU],[TAU+Math.PI,TAU*2]];
+  const ss=((s%TAU)+TAU)%TAU,ee=ss+(e-s);for(const[r0,r1]of ranges){const a=Math.max(ss,r0),b=Math.min(ee,r1);if(b<=a)continue;
+    cx.beginPath();cx.ellipse(CX,y,RX,RY,0,a,b);cx.ellipse(CX,y,RX*RI,RY*RI,0,b,a,true);cx.closePath();cx.fillStyle=fill;cx.fill()}}
+function drawFloor(i,half){const f=floors[i];if(f.gone&&f.fade<=0)return;const y=BY0+(i+1)*FL-cam;if(y<win.y-60||y>win.y+win.h+60)return;cx.globalAlpha=f.gone?f.fade:1;
+  for(const[s,l,k]of f.segs){if(k==='gap')continue;if(half==='front')sector(y+THK,s,l,COL[k][1],half);sector(y,s,l,COL[k][0],half);
+    if(k==='paper'&&half==='front'){/* ruled lines on paper floors */}}
+  cx.globalAlpha=1}
+function draw(){Book.windowBegin(cx,W,H,win);
+  const bg=cx.createLinearGradient(0,win.y,0,win.y+win.h);bg.addColorStop(0,'#2a1e30');bg.addColorStop(1,'#4a3226');cx.fillStyle=bg;cx.fillRect(win.x,win.y,win.w,win.h);
+  // distant shelves drifting with the depth
+  for(let r=0;r<8;r++){const y=win.y+((r*130-cam*.35)%(130*8)+130*8)%(130*8)-40;cx.fillStyle='rgba(20,12,10,.35)';cx.fillRect(win.x,y+46,win.w,5);
+    for(let i=0;i<win.w/16;i++){const h=28+((i*37+r*11)%14);cx.fillStyle=`rgba(${130+((i*53+r*7)%60)},${80+((i*29)%40)},${70+((i*17)%40)},.16)`;cx.fillRect(win.x+i*16,y+46-h,13,h)}}
+  for(let i=0;i<floors.length;i++)drawFloor(i,'back');
+  // the central column
+  const pw=RX*RI*2;const pg=cx.createLinearGradient(CX-pw/2,0,CX+pw/2,0);pg.addColorStop(0,'#6a4128');pg.addColorStop(.5,'#a8743e');pg.addColorStop(1,'#5a3420');cx.fillStyle=pg;cx.fillRect(CX-pw/2,win.y,pw,win.h);
+  cx.fillStyle='rgba(255,230,180,.15)';for(let k=0;k<12;k++){const y=win.y+((k*70-cam)%840+840)%840;cx.fillRect(CX-pw/2,y,pw,3)}
+  for(let i=0;i<floors.length;i++)drawFloor(i,'front');
+  // the ball of light
+  const by=BY0+ball.y-cam+RY*(1+RI)/2,bx=CX,sq=ball.sq;const gl=cx.createRadialGradient(bx,by,2,bx,by,BR*3.2);gl.addColorStop(0,'rgba(255,220,130,.6)');gl.addColorStop(1,'rgba(255,220,130,0)');cx.fillStyle=gl;cx.beginPath();cx.arc(bx,by,BR*3.2,0,TAU);cx.fill();
+  cx.fillStyle=streak>=3?'#ff9a5a':'#ffe08a';cx.beginPath();cx.ellipse(bx,by+sq*3,BR*(1+sq*.25),BR*(1-sq*.25),0,0,TAU);cx.fill();cx.fillStyle='rgba(255,255,255,.7)';cx.beginPath();cx.arc(bx-BR*.35,by-BR*.35,BR*.3,0,TAU);cx.fill();
+  for(const b of bits){cx.globalAlpha=Math.max(0,b.l);cx.fillStyle=b.c;cx.save();cx.translate(b.x,BY0+b.y-cam);cx.rotate(b.r+b.l*4);cx.fillRect(-6,-3,12,6);cx.restore();cx.globalAlpha=1}
+  Book.windowEnd(cx,win);
+  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 22px ${MINCHO}`;cx.fillStyle='#fff3d0';cx.fillText(`${level} 本目の塔`,W/2,win.y+28);
+  const n=Math.max(1,floors.length-1),bw=Math.min(220,win.w-90),bx2=W/2-bw/2;cx.fillStyle='rgba(0,0,0,.35)';cx.fillRect(bx2,win.y+50,bw,6);cx.fillStyle='#f3d27a';cx.fillRect(bx2,win.y+50,bw*Math.min(1,passed/n),6);
+  cx.font=`600 12px ${MINCHO}`;cx.fillStyle='rgba(255,240,200,.85)';cx.fillText(`${passed} / ${n} 段`,W/2,win.y+68)}
+function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
+setup();$('start').textContent=`はじめる（${level}本目）`;requestAnimationFrame(frame);
+window.__game={begin,rotate,step:update,get th(){return th},get ball(){return ball},get floors(){return floors},get mode(){return mode},get passed(){return passed},get streak(){return streak},set level(v){level=v},under,kindAt,FL,BR};
+})();
+</script>
+</body>
+</html>
