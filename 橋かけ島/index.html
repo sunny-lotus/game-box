@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>橋かけ島</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../common/book.css">
+<script src="../common/book.js"></script>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  canvas{display:block;position:fixed;left:0;top:0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
+<div id="panel" class="bk-panel"><div class="bk-card">
+  <p class="chap">第 四 十 四 頁</p>
+  <h1>橋かけ島</h1>
+  <span class="orn-slot"></span>
+  <p id="rules">頁の海にうかぶ島に、紙の橋をかけよう。<br>島を<b>タップ</b>して、たてか横にならぶ島をもう一度タップすると橋がかかる。同じところをもう一度で<b>2本</b>、もう一度で消える。<br>島の<b>数</b>だけ橋をつなぎ、ぜんぶの島を1つにつなげたら完成。橋はななめにも、交差もできない。灯りが消える前に。</p>
+  <p id="result" class="big hide"></p>
+  <button id="start" class="bk-btn">はじめる</button>
+</div></div>
+<script>
+(()=>{
+const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
+const MUTE=/[?&]mute=1/.test(location.search);
+const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
+let W,H,DPR,win,N=5,S,GX,GY;
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
+  win={x:16,y:16,w:W-32,h:H-32,r:16};S=Math.floor(Math.min((win.w-30)/N,(win.h-200)/N,72));GX=Math.round(W/2-S*N/2);GY=Math.round(win.y+100+Math.max(0,(win.h-200-S*N)*.4))}
+addEventListener('resize',resize);
+let ac=null;
+function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+let level=1;try{level=Math.max(1,+localStorage.getItem('hashikake-level')||1)}catch(e){}
+// islands: {x,y,need}; bridges: Map "a-b" -> 1|2
+let mode='title',isl=[],bridges=new Map(),answer=new Map(),sel=-1,light=1,limit=0,t=0,last=0,endT=0,shake=0,done=[];
+const key=(a,b)=>a<b?a+'-'+b:b+'-'+a;
+function cellsBetween(a,b){const A=isl[a],B=isl[b],out=[];if(A.x===B.x){for(let y=Math.min(A.y,B.y)+1;y<Math.max(A.y,B.y);y++)out.push([A.x,y])}else if(A.y===B.y){for(let x=Math.min(A.x,B.x)+1;x<Math.max(A.x,B.x);x++)out.push([x,A.y])}return out}
+function occupiedBy(map,skip){const s=new Set();for(const[k]of map){if(k===skip)continue;const[a,b]=k.split('-').map(Number);for(const[x,y]of cellsBetween(a,b))s.add(x+','+y)}return s}
+const islandAt=(x,y)=>isl.findIndex(i=>i.x===x&&i.y===y);
+function canLink(a,b,map=bridges){const A=isl[a],B=isl[b];if(a===b||(A.x!==B.x&&A.y!==B.y))return false;const cs=cellsBetween(a,b);if(!cs.length&&Math.abs(A.x-B.x)+Math.abs(A.y-B.y)<1)return false;
+  if(cs.some(([x,y])=>islandAt(x,y)>=0))return false;const occ=occupiedBy(map,key(a,b));return!cs.some(([x,y])=>occ.has(x+','+y))}
+// ---- make a puzzle by growing islands outward with bridges, then read the numbers off
+function generate(){N=Math.min(9,5+Math.floor(level/2));const want=Math.min(N*N/3|0,5+level);resize();
+  for(let tries=0;tries<200;tries++){isl=[{x:Math.floor(Math.random()*N),y:Math.floor(Math.random()*N),need:0}];const map=new Map();
+    for(let g=0;g<400&&isl.length<want;g++){const a=Math.floor(Math.random()*isl.length),[dx,dy]=[[1,0],[-1,0],[0,1],[0,-1]][Math.floor(Math.random()*4)],d=2+Math.floor(Math.random()*(N/2));
+      const x=isl[a].x+dx*d,y=isl[a].y+dy*d;if(x<0||y<0||x>=N||y>=N||islandAt(x,y)>=0)continue;
+      // keep islands from touching side by side
+      if(isl.some(i=>Math.abs(i.x-x)+Math.abs(i.y-y)===1))continue;if(occupiedBy(map).has(x+','+y))continue;
+      isl.push({x,y,need:0});const b=isl.length-1;if(!canLink(a,b,map)){isl.pop();continue}map.set(key(a,b),Math.random()<.4?2:1)}
+    // a few extra loops where a straight clear line already exists
+    for(let a=0;a<isl.length;a++)for(let b=a+1;b<isl.length;b++){if(map.has(key(a,b))||Math.random()<.6)continue;if(canLink(a,b,map))map.set(key(a,b),1)}
+    if(isl.length<Math.min(want,4))continue;
+    isl.forEach(i=>i.need=0);for(const[k,v]of map){const[a,b]=k.split('-').map(Number);isl[a].need+=v;isl[b].need+=v}
+    if(isl.some(i=>i.need>8))continue;answer=map;return}
+  }
+function setup(){generate();bridges=new Map();sel=-1;limit=60+isl.length*12;light=1;done=[]}
+function connected(){if(!isl.length)return false;const adj=isl.map(()=>[]);for(const[k]of bridges){const[a,b]=k.split('-').map(Number);adj[a].push(b);adj[b].push(a)}
+  const seen=new Set([0]),q=[0];while(q.length){const v=q.pop();for(const w of adj[v])if(!seen.has(w)){seen.add(w);q.push(w)}}return seen.size===isl.length}
+const have=i=>{let s=0;for(const[k,v]of bridges){const[a,b]=k.split('-').map(Number);if(a===i||b===i)s+=v}return s};
+function link(a,b){if(mode!=='run')return false;if(!canLink(a,b)){shake=.3;tone(180,.08,'square',.03);return false}const k=key(a,b),v=(bridges.get(k)||0)+1;
+  if(v>2)bridges.delete(k);else bridges.set(k,v);tone(v>2?300:500+v*120,.08,'triangle',.06);check();return true}
+function check(){if(isl.every((_,i)=>have(i)===isl[i].need)&&connected()){mode='win';endT=0;tone(523,.15,'triangle',.08,.1);tone(659,.15,'triangle',.08,.22);tone(784,.35,'triangle',.08,.34)}}
+function islandAtPx(px,py){let best=-1,bd=S*.55;isl.forEach((i,k)=>{const d=Math.hypot(px-(GX+i.x*S+S/2),py-(GY+i.y*S+S/2));if(d<bd){bd=d;best=k}});return best}
+cv.addEventListener('pointerdown',e=>{if(mode!=='run')return;const k=islandAtPx(e.clientX,e.clientY);
+  if(k<0){sel=-1;return}if(sel<0||sel===k){sel=sel===k?-1:k;tone(700,.04,'sine',.04);return}const a=sel;sel=-1;link(a,k)});
+function begin(){setup();mode='run';$('panel').classList.add('hide');tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
+$('start').onclick=begin;
+function showEnd(won){$('rules').classList.add('hide');$('result').classList.remove('hide');
+  if(won){try{localStorage.setItem('hashikake-level',level+1)}catch(e){}$('result').innerHTML=`ぜんぶの島がつながった！<br><span style="font-size:15px">灯りのこり ${Math.round(light*100)}%</span>`;level++;$('start').textContent=`つぎへ（${level}頁目）`}
+  else{$('result').innerHTML=`灯りが消えてしまった…<br><span style="font-size:15px">「1」の島や、すみの島から決めていこう</span>`;$('start').textContent='もう一度'}
+  $('panel').classList.remove('hide');mode='title'}
+function update(dt){shake=Math.max(0,shake-dt);
+  if(mode==='run'){light-=dt/limit;if(light<=0){light=0;mode='lose';endT=0;tone(220,.6,'sine',.08,0,.5)}}
+  if(mode==='win'||mode==='lose'){endT+=dt;if(endT>1.5)showEnd(mode==='win')}}
+function draw(){Book.windowBegin(cx,W,H,win);
+  const bg=cx.createLinearGradient(0,win.y,0,win.y+win.h);bg.addColorStop(0,'#1f4a5a');bg.addColorStop(1,'#123040');cx.fillStyle=bg;cx.fillRect(win.x,win.y,win.w,win.h);
+  // paper wave lines
+  cx.strokeStyle='rgba(220,240,240,.12)';cx.lineWidth=2;for(let y=win.y+30;y<win.y+win.h;y+=34){cx.beginPath();for(let x=win.x;x<=win.x+win.w;x+=8)cx.lineTo(x,y+Math.sin(x*.05+y+t*.8)*3);cx.stroke()}
+  cx.fillStyle='rgba(220,240,240,.12)';for(let y=0;y<N;y++)for(let x=0;x<N;x++){cx.beginPath();cx.arc(GX+x*S+S/2,GY+y*S+S/2,1.5,0,6.28);cx.fill()}
+  // bridges as paper strips
+  for(const[k,v]of bridges){const[a,b]=k.split('-').map(Number),A=isl[a],B=isl[b],ax=GX+A.x*S+S/2,ay=GY+A.y*S+S/2,bx=GX+B.x*S+S/2,by=GY+B.y*S+S/2,hor=A.y===B.y;
+    const offs=v===1?[0]:[-S*.1,S*.1];for(const o of offs){const x0=Math.min(ax,bx),y0=Math.min(ay,by);
+      Book.cutout(cx,p=>{p.beginPath();if(hor)p.rect(x0,y0+o-S*.05,Math.abs(bx-ax),S*.1);else p.rect(x0+o-S*.05,y0,S*.1,Math.abs(by-ay))},'#e8d3a6',{shadow:2,grain:.4,edge:'rgba(120,80,40,.5)'})}}
+  // islands
+  isl.forEach((i,k)=>{const x=GX+i.x*S+S/2,y=GY+i.y*S+S/2,r=S*.42,h=have(k),ok=h===i.need,over=h>i.need,sh=(k===sel&&shake)?Math.sin(shake*80)*3:0;
+    if(k===sel){cx.fillStyle='rgba(255,226,140,.35)';cx.beginPath();cx.arc(x,y,r*1.35,0,6.28);cx.fill()}
+    Book.cutout(cx,p=>{p.beginPath();for(let q=0;q<=14;q++){const a=q/14*6.28,rr=r*(1+.08*Math.sin(a*4+k));p.lineTo(x+sh+Math.cos(a)*rr,y+Math.sin(a)*rr)}p.closePath()},ok?'#d9b45a':'#7a9a5a',{shadow:4,grain:.5,edge:'rgba(255,240,200,.5)'});
+    cx.fillStyle=over?'#8e2f2a':ok?'#3a2418':'#fff8e0';cx.font=`800 ${Math.round(r*1.05)}px ${MINCHO}`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText(i.need,x+sh,y+1)});
+  Book.windowEnd(cx,win);
+  const bw=Math.min(240,win.w-120),bx=W/2-bw/2,by=win.y+64;cx.fillStyle='rgba(0,0,0,.35)';Book.rr(cx,bx,by,bw,10,5);cx.fill();
+  const lgr=cx.createLinearGradient(bx,0,bx+bw,0);lgr.addColorStop(0,'#c9772a');lgr.addColorStop(1,'#ffe28a');cx.fillStyle=light<.2?'#d9583a':lgr;Book.rr(cx,bx,by,Math.max(0,bw*light),10,5);cx.fill();
+  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 22px ${MINCHO}`;cx.fillStyle='#fff3d0';cx.fillText(`${level} 頁目　島 ${isl.length}`,W/2,win.y+32)}
+function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
+$('start').textContent=`はじめる（${level}頁目）`;setup();requestAnimationFrame(frame);
+window.__game={begin,link,step:update,get isl(){return isl},get answer(){return answer},get bridges(){return bridges},get mode(){return mode},set level(v){level=v},toScreen:k=>[GX+isl[k].x*S+S/2,GY+isl[k].y*S+S/2]};
+})();
+</script>
+</body>
+</html>
