@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>よっつ灯し</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../common/book.css">
+<script src="../common/book.js"></script>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  canvas{display:block;position:fixed;left:0;top:0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
+<div id="panel" class="bk-panel"><div class="bk-card">
+  <p class="chap">第 五 十 頁</p>
+  <h1>よっつ灯し</h1>
+  <span class="orn-slot"></span>
+  <p id="rules">まどがならんだ紙のたなに、上から玉を落としていく。<br>あなたは<b>金の灯り</b>、相手は<b>墨のしずく</b>。こうたいで1つずつ。<br>たて・よこ・ななめのどれかに<b>4つならべた</b>ほうが勝ち。<br>落としたい列をタップしよう。</p>
+  <p id="result" class="big hide"></p>
+  <button id="start" class="bk-btn">はじめる</button>
+</div></div>
+<script>
+(()=>{
+const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
+const MUTE=/[?&]mute=1/.test(location.search);
+const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
+const NC=7,NR=6,ix=(c,r)=>c*NR+r,ORDER=[3,2,4,1,5,0,6];
+let W,H,DPR,win,CS,BX,BY,BW,BH;
+let level=1;try{level=Math.max(1,+localStorage.getItem('yottsu-level')||1)}catch(e){}
+let mode='title',B=new Array(NC*NR).fill(0),HT=new Array(NC).fill(0),turn=1,falling=null,think=0,line=null,t=0,last=0,endT=0,hover=-1,moves=0,result='';
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
+  win={x:16,y:16,w:W-32,h:H-32,r:16};CS=Math.floor(Math.min((win.w-36)/NC,(win.h-200)/(NR+1),64));BW=CS*NC;BH=CS*NR;BX=W/2-BW/2;BY=win.y+90+CS+Math.max(0,(win.h-110-CS-BH-60)/2)}
+addEventListener('resize',resize);resize();
+let ac=null;
+function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+// ---- rules and the ink player's search
+function fourAt(b,c,r,p){for(const[dc,dr]of[[1,0],[0,1],[1,1],[1,-1]]){const cells=[[c,r]];
+  for(const s of[1,-1]){let x=c+dc*s,y=r+dr*s;while(x>=0&&x<NC&&y>=0&&y<NR&&b[ix(x,y)]===p){cells.push([x,y]);x+=dc*s;y+=dr*s}}if(cells.length>=4)return cells.sort((a,b)=>a[0]-b[0]||a[1]-b[1])}return null}
+const WINS=[];for(let c=0;c<NC;c++)for(let r=0;r<NR;r++)for(const[dc,dr]of[[1,0],[0,1],[1,1],[1,-1]]){const w=[];for(let k=0;k<4;k++){const x=c+dc*k,y=r+dr*k;if(x<0||x>=NC||y<0||y>=NR)break;w.push(ix(x,y))}if(w.length===4)WINS.push(w)}
+function evalFor(b,p){const q=3-p;let s=0;for(const w of WINS){let a=0,o=0;for(const i of w){if(b[i]===p)a++;else if(b[i]===q)o++}
+    if(o===0){s+=a===3?50:a===2?6:a===1?1:0}if(a===0){s-=o===3?60:o===2?6:o===1?1:0}}
+  for(let r=0;r<NR;r++){if(b[ix(3,r)]===p)s+=4;else if(b[ix(3,r)]===q)s-=4}return s}
+function negamax(b,h,d,al,be,p){let any=false;for(const c of ORDER){if(h[c]>=NR)continue;any=true;const r=h[c];b[ix(c,r)]=p;h[c]++;
+    let v;if(fourAt(b,c,r,p))v=1000+d;else if(d<=1)v=evalFor(b,p);else v=-negamax(b,h,d-1,-be,-al,3-p);
+    b[ix(c,r)]=0;h[c]--;if(v>al)al=v;if(al>=be)break}return any?al:0}
+// full-window search per root move (a cut-off bound must not win a tie), then pick randomly among equals
+function bestMove(b,h,d,p){let best=[],bv=-Infinity;for(const c of ORDER){if(h[c]>=NR)continue;const r=h[c];b[ix(c,r)]=p;h[c]++;
+    const v=fourAt(b,c,r,p)?1000+d:d<=1?evalFor(b,p):-negamax(b,h,d-1,-Infinity,Infinity,3-p);b[ix(c,r)]=0;h[c]--;if(v>bv){bv=v;best=[c]}else if(v===bv)best.push(c)}return best[Math.floor(Math.random()*best.length)]}
+function cpuPick(){const legal=ORDER.filter(c=>HT[c]<NR);if(level<=1){
+    for(const p of[2,1])for(const c of legal){const r=HT[c];B[ix(c,r)]=p;const w=fourAt(B,c,r,p);B[ix(c,r)]=0;if(w&&Math.random()<(p===2?.8:.5))return c}
+    const wts=legal.map(c=>4-Math.abs(3-c));let s=Math.random()*wts.reduce((a,b)=>a+b,0);for(let i=0;i<legal.length;i++){s-=wts[i];if(s<=0)return legal[i]}return legal[0]}
+  const depth=Math.min(6,level);return bestMove(B.slice(),HT.slice(),depth,2)}
+function drop(c,p){if(mode!=='run'||falling||c<0||c>=NC||HT[c]>=NR||p!==turn)return false;const r=HT[c];HT[c]++;falling={c,r,p,y:-1,v:0,b:0};tone(p===1?620:330,.08,'triangle',.06);return true}
+function land(){const{c,r,p}=falling;B[ix(c,r)]=p;falling=null;moves++;tone(p===1?520:260,.12,'sine',.07);
+  const w=fourAt(B,c,r,p);if(w){line=w;mode=p===1?'win':'lose';endT=0;if(p===1){tone(523,.15,'triangle',.08,.15);tone(659,.15,'triangle',.08,.27);tone(784,.35,'triangle',.08,.39)}else tone(260,.5,'sine',.08,.15,.5);return}
+  if(moves>=NC*NR){mode='draw';endT=0;tone(440,.3,'sine',.06);return}turn=3-turn;if(turn===2)think=.55}
+cv.addEventListener('pointermove',e=>{const c=Math.floor((e.clientX-BX)/CS);hover=c>=0&&c<NC?c:-1});
+cv.addEventListener('pointerdown',e=>{if(mode!=='run'||turn!==1)return;const c=Math.floor((e.clientX-BX)/CS);if(c<0||c>=NC||e.clientY<BY-CS*1.6||e.clientY>BY+BH+20)return;hover=c;drop(c,1)});
+function begin(){B.fill(0);HT.fill(0);turn=1;falling=null;line=null;moves=0;think=0;mode='run';$('panel').classList.add('hide');tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
+$('start').onclick=begin;
+function showEnd(){$('rules').classList.add('hide');$('result').classList.remove('hide');const m=mode;
+  if(m==='win'){try{localStorage.setItem('yottsu-level',level+1)}catch(e){}$('result').innerHTML=`灯りが4つならんだ！<br><span style="font-size:15px">${Math.ceil(moves/2)} こ目で勝った</span>`;level++;$('start').textContent=`つぎの相手へ（${level}人目）`}
+  else if(m==='lose'){$('result').innerHTML=`墨が4つならんだ…<br><span style="font-size:15px">相手が3つならべたら、その先をふさごう</span>`;$('start').textContent='もう一度'}
+  else{$('result').innerHTML=`たながいっぱい、引き分け<br><span style="font-size:15px">もう一度やってみよう</span>`;$('start').textContent='もう一度'}
+  $('panel').classList.remove('hide');mode='title'}
+function update(dt){if(falling){const f=falling;f.v+=dt*38;f.y+=f.v*dt;const target=NR-1-f.r;if(f.y>=target){if(f.v>4&&f.b<2){f.y=target;f.v*=-.28;f.b++}else{f.y=target;land()}}}
+  if(mode==='run'&&turn===2&&!falling){think-=dt;if(think<=0)drop(cpuPick(),2)}
+  if(mode==='win'||mode==='lose'||mode==='draw'){endT+=dt;if(endT>2.2)showEnd()}}
+function piece(x,y,r,p,glow){if(p===1){const g=cx.createRadialGradient(x-r*.3,y-r*.3,r*.1,x,y,r);g.addColorStop(0,'#fff6d0');g.addColorStop(.5,'#f0c45a');g.addColorStop(1,'#b8862a');
+    if(glow){cx.fillStyle=`rgba(255,220,120,${.35+.25*Math.sin(t*8)})`;cx.beginPath();cx.arc(x,y,r*1.35,0,6.28);cx.fill()}cx.fillStyle=g;cx.beginPath();cx.arc(x,y,r,0,6.28);cx.fill();
+    cx.strokeStyle='rgba(255,250,230,.8)';cx.lineWidth=1.4;cx.beginPath();for(let k=0;k<5;k++){const a=-Math.PI/2+k*Math.PI*4/5,rr=r*.42;k?cx.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr):cx.moveTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr)}cx.closePath();cx.stroke()}
+  else{if(glow){cx.fillStyle=`rgba(160,120,200,${.35+.25*Math.sin(t*8)})`;cx.beginPath();cx.arc(x,y,r*1.35,0,6.28);cx.fill()}
+    cx.fillStyle='#2a2236';cx.beginPath();cx.moveTo(x,y-r*1.05);cx.bezierCurveTo(x+r*.9,y-r*.2,x+r,y+r*.9,x,y+r*.95);cx.bezierCurveTo(x-r,y+r*.9,x-r*.9,y-r*.2,x,y-r*1.05);cx.fill();cx.strokeStyle='rgba(225,205,255,.75)';cx.lineWidth=1.6;cx.stroke();
+    cx.fillStyle='rgba(200,180,230,.35)';cx.beginPath();cx.ellipse(x-r*.3,y+r*.1,r*.15,r*.28,-.3,0,6.28);cx.fill()}}
+function draw(){Book.windowBegin(cx,W,H,win);
+  const bg=cx.createLinearGradient(0,win.y,0,win.y+win.h);bg.addColorStop(0,'#3a2418');bg.addColorStop(1,'#5a3a26');cx.fillStyle=bg;cx.fillRect(win.x,win.y,win.w,win.h);
+  // night behind the shelf
+  const ng=cx.createLinearGradient(0,BY,0,BY+BH);ng.addColorStop(0,'#2a3460');ng.addColorStop(1,'#46407a');cx.fillStyle=ng;cx.fillRect(BX,BY,BW,BH);
+  cx.fillStyle='rgba(255,240,200,.6)';for(let i=0;i<30;i++){const x=BX+((i*97)%BW),y=BY+((i*53)%BH);cx.fillRect(x,y,1.5,1.5)}
+  // pieces sit behind the paper face
+  const pr=CS*.38;for(let c=0;c<NC;c++)for(let r=0;r<NR;r++){const p=B[ix(c,r)];if(!p)continue;const on=line&&line.some(([a,b])=>a===c&&b===r);piece(BX+(c+.5)*CS,BY+(NR-1-r+.5)*CS,pr,p,on)}
+  if(falling)piece(BX+(falling.c+.5)*CS,BY+(falling.y+.5)*CS,pr,falling.p,false);
+  // the punched paper face
+  cx.save();cx.beginPath();Book.rr(cx,BX-10,BY-10,BW+20,BH+20,8);for(let c=0;c<NC;c++)for(let r=0;r<NR;r++){const x=BX+(c+.5)*CS,y=BY+(r+.5)*CS;cx.moveTo(x+CS*.42,y);cx.arc(x,y,CS*.42,0,Math.PI*2)}
+  cx.shadowColor='rgba(0,0,0,.5)';cx.shadowBlur=8;cx.shadowOffsetY=3;cx.fillStyle='#e9dcbc';cx.fill('evenodd');cx.restore();
+  cx.strokeStyle='rgba(140,100,60,.55)';cx.lineWidth=1.2;for(let c=0;c<NC;c++)for(let r=0;r<NR;r++){cx.beginPath();cx.arc(BX+(c+.5)*CS,BY+(r+.5)*CS,CS*.42,0,6.28);cx.stroke()}
+  cx.strokeStyle='rgba(160,120,70,.6)';cx.lineWidth=2;Book.rr(cx,BX-10,BY-10,BW+20,BH+20,8);cx.stroke();
+  // a winning line
+  if(line){const a=line[0],b=line[line.length-1];cx.strokeStyle=mode==='lose'?'rgba(140,100,200,.8)':'rgba(255,230,150,.9)';cx.lineWidth=4;cx.lineCap='round';cx.beginPath();
+    cx.moveTo(BX+(a[0]+.5)*CS,BY+(NR-1-a[1]+.5)*CS);cx.lineTo(BX+(b[0]+.5)*CS,BY+(NR-1-b[1]+.5)*CS);cx.stroke()}
+  // the piece waiting above
+  if(mode==='run'&&!falling){const c=turn===1?(hover>=0?hover:3):Math.floor(3+Math.sin(t*3)*2.5);if(turn===1&&hover>=0&&HT[hover]<NR){cx.fillStyle='rgba(255,230,150,.1)';cx.fillRect(BX+hover*CS,BY,CS,BH)}
+    cx.globalAlpha=turn===1?.9:.7;piece(BX+(Math.max(0,Math.min(NC-1,c))+.5)*CS,BY-CS*.75,pr,turn,false);cx.globalAlpha=1}
+  Book.windowEnd(cx,win);
+  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 22px ${MINCHO}`;cx.fillStyle='#fff3d0';cx.fillText(`${level} 人目の相手`,W/2,win.y+28);
+  cx.font=`600 13px ${MINCHO}`;cx.fillStyle='rgba(255,240,200,.85)';cx.fillText(mode!=='run'?'':turn===1?'あなたの番（列をタップ）':'墨が考えている…',W/2,win.y+54)}
+function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
+$('start').textContent=`はじめる（${level}人目）`;requestAnimationFrame(frame);
+window.__game={begin,drop:c=>drop(c,1),step:update,best:d=>bestMove(B.slice(),HT.slice(),d,1),get turn(){return turn},get mode(){return mode},get falling(){return falling},get heights(){return HT},get moves(){return moves},set level(v){level=v},
+  col:c=>({x:BX+(c+.5)*CS,y:BY+CS}),_dbg:{evalFor,bestMove}};
+})();
+</script>
+</body>
+</html>
