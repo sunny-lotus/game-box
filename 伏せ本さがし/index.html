@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>伏せ本さがし</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../common/book.css">
+<script src="../common/book.js"></script>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  canvas{display:block;position:fixed;left:0;top:0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
+<div id="panel" class="bk-panel"><div class="bk-card">
+  <p class="chap">第 五 十 九 頁</p>
+  <h1>伏せ本さがし</h1>
+  <span class="orn-slot"></span>
+  <p id="rules">伏せた本の1冊に、<b>灯りの玉</b>がかくれる。<br>本がくるくる入れかわるのを目でおって、灯りがある本をタップ。<br><b>5回</b>あてたら、つぎの机へ。はずすと<b>しおり</b>が1本へる。しおりがなくなったらおしまい。</p>
+  <p id="result" class="big hide"></p>
+  <button id="start" class="bk-btn">はじめる</button>
+</div></div>
+<script>
+(()=>{
+const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
+const MUTE=/[?&]mute=1/.test(location.search);
+const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
+let W,H,DPR,win,BW,BH,MY,GAP;
+let level=1;try{level=Math.max(1,+localStorage.getItem('fusebon-level')||1)}catch(e){}
+let mode='title',phase='idle',pt=0,N=3,books=[],ball=0,hits=0,lives=3,swaps=[],cur=null,swapDur=.5,picked=-1,t=0,last=0,endT=0,msg='',msgT=0,round=0,sparks=[];
+const COLS=['#8a3a32'];
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
+  win={x:16,y:16,w:W-32,h:H-32,r:16};layout()}
+function layout(){GAP=Math.min((win.w-24)/N,130);BW=GAP*.84;BH=Math.min(BW*1.3,150);MY=win.y+win.h*.6}
+addEventListener('resize',resize);resize();
+let ac=null;
+function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+const slotX=i=>W/2+(i-(N-1)/2)*GAP;
+function setupLevel(){N=level<=3?3:level<=7?4:5;layout();books=[];for(let i=0;i<N;i++)books.push({slot:i,x:slotX(i),y:MY,lift:0,c:COLS[i%COLS.length]});hits=0;lives=3;round=0}
+// plan a list of swap steps; each step is a list of disjoint pairs that move at the same time
+function planSwaps(){const n=Math.min(22,4+level+round*1.5|0),out=[];for(let k=0;k<n;k++){const s=[...Array(N).keys()].sort(()=>Math.random()-.5);const step=[[s[0],s[1]]];if(N>=4&&level>=5&&Math.random()<.45)step.push([s[2],s[3]]);out.push(step)}return out}
+function startRound(){ball=Math.floor(Math.random()*N);picked=-1;for(const b of books)b.lift=0;phase='show';pt=0;swapDur=Math.max(.17,.52-level*.035-round*.012);swaps=planSwaps();cur=null;msg='灯りは この本の下';msgT=1.4}
+function bookAt(slot){return books.findIndex(b=>b.slot===slot)}
+function answerSlot(){return books[ball].slot}
+function pick(slot){if(mode!=='run'||phase!=='pick')return false;picked=bookAt(slot);phase='reveal';pt=0;const ok=picked===ball;
+  if(ok){hits++;msg='あたり！';msgT=1.2;tone(659,.12,'triangle',.07);tone(880,.18,'triangle',.07,.1);for(let i=0;i<14;i++)sparks.push({x:books[ball].x,y:MY-BH*.3,vx:(Math.random()-.5)*160,vy:-Math.random()*180-40,t:0})}
+  else{lives--;msg='ざんねん、こっち';msgT=1.4;tone(300,.25,'sine',.07,0,.6)}
+  return true}
+cv.addEventListener('pointerdown',e=>{if(mode!=='run'||phase!=='pick')return;for(const b of books){if(Math.abs(e.clientX-b.x)<GAP/2&&Math.abs(e.clientY-(MY-BH*.2))<BH*.9){pick(b.slot);return}}});
+function begin(){setupLevel();mode='run';$('panel').classList.add('hide');startRound();tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
+$('start').onclick=begin;
+function showEnd(){$('rules').classList.add('hide');$('result').classList.remove('hide');
+  if(mode==='win'){try{localStorage.setItem('fusebon-level',level+1)}catch(e){}$('result').innerHTML=`5回あてた！<br><span style="font-size:15px">しおり ${lives} 本のこして、つぎの机へ</span>`;level++;$('start').textContent=`つぎの机へ（${level}つ目）`}
+  else{$('result').innerHTML=`しおりがなくなった…<br>${hits} 回あたり<br><span style="font-size:15px">灯りの本だけを<br>まばたきせずにおいかけよう</span>`;$('start').textContent='もう一度'}
+  $('panel').classList.remove('hide');mode='title'}
+const ease=x=>x<.5?2*x*x:1-Math.pow(-2*x+2,2)/2;
+function update(dt){t+=dt;msgT=Math.max(0,msgT-dt);for(const s of sparks){s.t+=dt;s.x+=s.vx*dt;s.y+=s.vy*dt;s.vy+=300*dt}sparks=sparks.filter(s=>s.t<1);
+  if(mode==='win'||mode==='lose'){endT+=dt;if(endT>1.4)showEnd();return}
+  if(mode!=='run')return;pt+=dt;
+  if(phase==='show'){const b=books[ball];b.lift=pt<.25?pt/.25:pt<1.05?1:Math.max(0,1-(pt-1.05)/.25);if(pt>1.5){b.lift=0;phase='shuffle';pt=0;tone(440,.08,'triangle',.04)}}
+  else if(phase==='shuffle'){if(!cur){if(!swaps.length){phase='pick';pt=0;msg='灯りはどの本？';msgT=99;return}cur={pairs:swaps.shift(),tm:0};for(const[a,b]of cur.pairs){const A=books[bookAt(a)],B=books[bookAt(b)];cur.mv=cur.mv||[];cur.mv.push([A,a,b,1],[B,b,a,-1])}tone(330+Math.random()*80,.05,'sine',.025)}
+    cur.tm+=dt;const f=Math.min(1,cur.tm/swapDur),e=ease(f);for(const[B,from,to,dir]of cur.mv){const x0=slotX(from),x1=slotX(to);B.x=x0+(x1-x0)*e;B.y=MY+dir*Math.sin(e*Math.PI)*Math.min(BH*.8,Math.abs(x1-x0)*.45)}
+    if(f>=1){for(const[B,from,to]of cur.mv){B.slot=to;B.x=slotX(to);B.y=MY}cur=null}}
+  else if(phase==='pick'){}
+  else if(phase==='reveal'){const P=books[picked],A=books[ball];P.lift=Math.min(1,pt/.25);if(picked!==ball&&pt>.5)A.lift=Math.min(1,(pt-.5)/.25);
+    if(pt>(picked===ball?1.3:1.9)){msgT=0;if(hits>=5){mode='win';endT=0;tone(523,.15,'triangle',.08);tone(659,.15,'triangle',.08,.12);tone(784,.35,'triangle',.08,.24)}else if(lives<=0){mode='lose';endT=0;tone(260,.5,'sine',.08,0,.5)}else{round++;startRound()}}}}
+function drawBall(x,y,r){const g=cx.createRadialGradient(x,y,0,x,y,r*2.6);g.addColorStop(0,'rgba(255,236,160,.9)');g.addColorStop(.4,'rgba(255,210,110,.35)');g.addColorStop(1,'rgba(255,200,100,0)');cx.fillStyle=g;cx.beginPath();cx.arc(x,y,r*2.6,0,6.28);cx.fill();
+  cx.fillStyle='#fff3c4';cx.beginPath();cx.arc(x,y,r,0,6.28);cx.fill();cx.fillStyle='#e8b84a';cx.beginPath();for(let q=0;q<10;q++){const a=-Math.PI/2+q*Math.PI/5+t,s=q%2?r*.25:r*.6;cx.lineTo(x+Math.cos(a)*s,y+Math.sin(a)*s)}cx.fill()}
+function drawBook(b,i){const sc=1+(b.y-MY)/(BH*4),x=b.x,y=b.y-b.lift*BH*.75,w=BW*sc,h=BH*sc;
+  // shadow on the desk
+  cx.fillStyle=`rgba(30,20,10,${.3-b.lift*.15})`;cx.beginPath();cx.ellipse(b.x,b.y+h*.08,w*.5*(1+b.lift*.2),h*.1,0,0,6.28);cx.fill();
+  // a book lying open face down, seen from the front: a tent of two covers with pages showing at the bottom
+  cx.save();cx.translate(x,y);
+  cx.fillStyle='#f3ead4';cx.beginPath();cx.moveTo(-w*.48,0);cx.lineTo(0,-h*.9);cx.lineTo(w*.48,0);cx.closePath();cx.fill();
+  cx.strokeStyle='rgba(120,100,70,.35)';cx.lineWidth=1;for(let k=1;k<4;k++){cx.beginPath();cx.moveTo(-w*.48+k*3,0);cx.lineTo(0,-h*.9+k*3);cx.lineTo(w*.48-k*3,0);cx.stroke()}
+  cx.fillStyle=b.c;cx.beginPath();cx.moveTo(-w*.5,-h*.04);cx.lineTo(-w*.04,-h*.96);cx.lineTo(0,-h*.98);cx.lineTo(0,-h*.12);cx.lineTo(-w*.42,-h*.04);cx.closePath();cx.fill();
+  cx.fillStyle=shade(b.c);cx.beginPath();cx.moveTo(w*.5,-h*.04);cx.lineTo(w*.04,-h*.96);cx.lineTo(0,-h*.98);cx.lineTo(0,-h*.12);cx.lineTo(w*.42,-h*.04);cx.closePath();cx.fill();
+  cx.strokeStyle='#e8c66a';cx.lineWidth=1.4;cx.beginPath();cx.moveTo(-w*.36,-h*.12);cx.lineTo(-w*.06,-h*.74);cx.stroke();cx.beginPath();cx.moveTo(w*.36,-h*.12);cx.lineTo(w*.06,-h*.74);cx.stroke();
+  cx.fillStyle='rgba(0,0,0,.25)';cx.fillRect(-1.5,-h*.98,3,h*.86);
+  cx.restore()}
+function shade(c){const n=parseInt(c.slice(1),16);const f=v=>Math.max(0,Math.round(v*.72));return`rgb(${f(n>>16)},${f(n>>8&255)},${f(n&255)})`}
+function draw(){Book.windowBegin(cx,W,H,win);
+  const bg=cx.createLinearGradient(0,win.y,0,win.y+win.h);bg.addColorStop(0,'#241c34');bg.addColorStop(.5,'#3a2a3a');bg.addColorStop(1,'#2a1c14');cx.fillStyle=bg;cx.fillRect(win.x,win.y,win.w,win.h);
+  // shelves in the back
+  for(let r=0;r<3;r++){const sy=win.y+110+r*70;cx.fillStyle='rgba(90,60,40,.55)';cx.fillRect(win.x,sy,win.w,6);let x=win.x+8;let k=r*7;while(x<win.x+win.w-10){const bw=8+(k*37%9),bh=40+(k*53%22);cx.fillStyle=['rgba(120,60,50,.45)','rgba(60,80,110,.45)','rgba(90,110,70,.45)','rgba(120,100,60,.45)'][k%4];cx.fillRect(x,sy-bh,bw,bh);x+=bw+2;k++}}
+  // desk
+  const dy=MY+BH*.05;const dg=cx.createLinearGradient(0,dy,0,win.y+win.h);dg.addColorStop(0,'#7a5434');dg.addColorStop(1,'#4a3020');cx.fillStyle=dg;cx.fillRect(win.x,dy,win.w,win.y+win.h-dy);
+  cx.fillStyle='rgba(255,220,160,.12)';cx.fillRect(win.x,dy,win.w,3);
+  // lamp light on the desk
+  const lg=cx.createRadialGradient(W/2,MY-40,10,W/2,MY,win.w*.7);lg.addColorStop(0,'rgba(255,220,150,.22)');lg.addColorStop(1,'rgba(255,220,150,0)');cx.fillStyle=lg;cx.fillRect(win.x,win.y,win.w,win.h);
+  // a big paper sheet on the desk where the books sit
+  const pw=Math.min(win.w-24,N*GAP+20),ph=BH*1.5;Book.cutout(cx,p=>Book.rr(p,W/2-pw/2,MY-ph*.32,pw,ph*.75,10),'#efe3c4',{shadow:6,grain:.5,edge:'rgba(160,120,60,.5)'});
+  cx.strokeStyle='rgba(150,110,60,.25)';cx.lineWidth=1;for(let k=1;k<5;k++){const yy=MY-ph*.32+k*ph*.75/5;cx.beginPath();cx.moveTo(W/2-pw/2+12,yy);cx.lineTo(W/2+pw/2-12,yy);cx.stroke()}
+  const order=books.map((b,i)=>i).sort((a,b)=>books[a].y-books[b].y);
+  // the light ball sits under its book
+  const B=books[ball];if(B&&B.lift>0)drawBall(B.x,MY-BH*.22,Math.min(BW*.17,16));
+  for(const i of order)drawBook(books[i],i);
+  if(phase==='pick'&&mode==='run')for(const b of books){cx.strokeStyle=`rgba(243,210,122,${.3+.25*Math.sin(t*5)})`;cx.lineWidth=2;cx.setLineDash([5,5]);cx.beginPath();cx.ellipse(b.x,MY+BH*.08,BW*.55,BH*.14,0,0,6.28);cx.stroke();cx.setLineDash([])}
+  for(const s of sparks){cx.globalAlpha=1-s.t;cx.fillStyle='#f3d27a';cx.beginPath();cx.arc(s.x,s.y,2.4,0,6.28);cx.fill()}cx.globalAlpha=1;
+  Book.windowEnd(cx,win);
+  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 21px ${MINCHO}`;cx.fillStyle='#fff3d0';cx.fillText(`${level} つ目の机`,W/2,win.y+26);
+  // hits as five little lights, lives as ribbons
+  for(let i=0;i<5;i++){const x=W/2-48+i*24,y=win.y+56;cx.fillStyle=i<hits?'#f3d27a':'rgba(255,240,200,.18)';cx.beginPath();cx.arc(x,y,7,0,6.28);cx.fill()}
+  for(let i=0;i<3;i++){const x=win.x+win.w-24-i*16,y=win.y+14;cx.fillStyle=i<lives?'#b5413a':'rgba(255,240,200,.15)';cx.beginPath();cx.moveTo(x-5,y);cx.lineTo(x+5,y);cx.lineTo(x+5,y+26);cx.lineTo(x,y+21);cx.lineTo(x-5,y+26);cx.closePath();cx.fill()}
+  if(msgT>0&&mode==='run'){cx.font=`800 18px ${MINCHO}`;cx.fillStyle='#fff3d0';cx.fillText(msg,W/2,MY-BH*1.95)}
+  if(mode==='run'&&phase==='shuffle'){cx.font=`600 13px ${MINCHO}`;cx.fillStyle='rgba(255,240,200,.7)';cx.fillText('目でおいかけて…',W/2,MY-BH*1.55)}}
+function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;update(dt);draw();requestAnimationFrame(frame)}
+setupLevel();$('start').textContent=`はじめる（${level}つ目）`;requestAnimationFrame(frame);
+window.__game={begin,step:update,pick,answer:answerSlot,get phase(){return phase},get mode(){return mode},get N(){return N},get hits(){return hits},get lives(){return lives},set level(v){level=v},slotX,get MY(){return MY},get BH(){return BH}};
+})();
+</script>
+</body>
+</html>
