@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>うらがえし札</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../common/book.css">
+<script src="../common/book.js"></script>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  canvas{display:block;position:fixed;left:0;top:0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
+<div id="panel" class="bk-panel"><div class="bk-card">
+  <p class="chap">第 四 十 頁</p>
+  <h1>うらがえし札</h1>
+  <span class="orn-slot"></span>
+  <p id="rules">あなたは<b>白い紙の札</b>、相手は<b>墨の札</b>。<br>相手の札を自分の札で<b>はさむ</b>ように置くと、はさんだ札がうらがえって自分の色に。<br>置ける場所には小さな点が出る。さいごに多いほうの勝ち。</p>
+  <p id="result" class="big hide"></p>
+  <button id="start" class="bk-btn">はじめる</button>
+</div></div>
+<script>
+(()=>{
+const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
+const MUTE=/[?&]mute=1/.test(location.search);
+const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
+const N=8,ME=1,CPU=2,DIRS=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+// how much each square is worth to the computer: corners are gold, squares next to corners are risky
+const WT=[100,-20,10,5,5,10,-20,100,-20,-50,-2,-2,-2,-2,-50,-20,10,-2,1,1,1,1,-2,10,5,-2,1,0,0,1,-2,5,5,-2,1,0,0,1,-2,5,10,-2,1,1,1,1,-2,10,-20,-50,-2,-2,-2,-2,-50,-20,100,-20,10,5,5,10,-20,100];
+let W,H,DPR,win,S,GX,GY;
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
+  win={x:16,y:16,w:W-32,h:H-32,r:16};S=Math.floor(Math.min((win.w-36)/N,(win.h-230)/N,60));GX=Math.round(W/2-S*N/2);GY=Math.round(win.y+110+Math.max(0,(win.h-230-S*N)*.45))}
+addEventListener('resize',resize);resize();
+let ac=null;
+function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+let level=1;try{level=Math.max(1,+localStorage.getItem('uragaeshi-level')||1)}catch(e){}
+let mode='title',board=[],turn=ME,anim=[],t=0,last=0,endT=0,think=0,lastMove=-1,note='',noteT=0;
+// ---- rules
+function flipsFor(b,i,p){if(b[i])return[];const x0=i%N,y0=(i/N)|0,o=3-p,out=[];
+  for(const[dx,dy]of DIRS){const run=[];let x=x0+dx,y=y0+dy;while(x>=0&&x<N&&y>=0&&y<N&&b[y*N+x]===o){run.push(y*N+x);x+=dx;y+=dy}
+    if(run.length&&x>=0&&x<N&&y>=0&&y<N&&b[y*N+x]===p)out.push(...run)}return out}
+function legal(b,p){const m=[];for(let i=0;i<N*N;i++)if(flipsFor(b,i,p).length)m.push(i);return m}
+function apply(b,i,p){const nb=b.slice(),f=flipsFor(b,i,p);nb[i]=p;f.forEach(k=>nb[k]=p);return nb}
+function count(b,p){return b.filter(v=>v===p).length}
+// ---- the computer
+function evalB(b,p){let s=0;for(let i=0;i<N*N;i++)if(b[i]===p)s+=WT[i];else if(b[i]===3-p)s-=WT[i];return s+(legal(b,p).length-legal(b,3-p).length)*4}
+function search(b,p,d,a,bt){const ms=legal(b,p);if(d===0||(!ms.length&&!legal(b,3-p).length))return evalB(b,p);
+  if(!ms.length)return -search(b,3-p,d-1,-bt,-a);
+  for(const m of ms){const v=-search(apply(b,m,p),3-p,d-1,-bt,-a);if(v>a)a=v;if(a>=bt)break}return a}
+function ai(b,p,lv){const ms=legal(b,p);if(!ms.length)return -1;
+  if(lv<=1){// a beginner: mostly grabs the most flips, sometimes plays anywhere
+    if(Math.random()<.45)return ms[Math.floor(Math.random()*ms.length)];return ms.reduce((a,m)=>flipsFor(b,m,p).length>flipsFor(b,a,p).length?m:a)}
+  if(lv<=3){return ms.reduce((a,m)=>WT[m]+Math.random()*(lv===2?40:15)>WT[a]?m:a)}
+  const d=Math.min(4,lv-2);let best=ms[0],bv=-1e9;for(const m of ms){const v=-search(apply(b,m,p),3-p,d-1,-1e9,1e9)+Math.random()*3;if(v>bv){bv=v;best=m}}return best}
+// ---- play
+function setup(){board=new Array(N*N).fill(0);board[27]=board[36]=CPU;board[28]=board[35]=ME;turn=ME;anim=[];lastMove=-1;note='';noteT=0}
+function put(i,p){const f=flipsFor(board,i,p);if(!f.length)return false;board=apply(board,i,p);lastMove=i;
+  anim=anim.filter(a=>a.t<1);f.forEach((k,j)=>anim.push({i:k,from:3-p,t:-j*.06}));anim.push({i,from:0,t:0,drop:true});
+  tone(p===ME?620:420,.08,'triangle',.06);f.forEach((k,j)=>tone((p===ME?700:480)+j*30,.05,'sine',.03,.06*j+.05));nextTurn(3-p);return true}
+function nextTurn(p){if(legal(board,p).length){turn=p;think=p===CPU?.65:0;return}
+  if(legal(board,3-p).length){turn=3-p;think=turn===CPU?.9:0;note=p===ME?'置ける場所がないので、パス':'墨の札はパス';noteT=1.8;return}
+  mode='end';endT=0;const me=count(board,ME),op=count(board,CPU);if(me>op){tone(523,.15,'triangle',.08,.2);tone(659,.15,'triangle',.08,.32);tone(784,.35,'triangle',.08,.44)}else tone(300,.5,'sine',.08,.2,.5)}
+function myMove(i){if(mode!=='run'||turn!==ME)return false;return put(i,ME)}
+function cpuNow(){if(mode!=='run'||turn!==CPU)return false;const m=ai(board,CPU,level);if(m<0)return false;return put(m,CPU)}
+cv.addEventListener('pointerdown',e=>{const x=Math.floor((e.clientX-GX)/S),y=Math.floor((e.clientY-GY)/S);if(x>=0&&x<N&&y>=0&&y<N)myMove(y*N+x)});
+function begin(){setup();mode='run';$('panel').classList.add('hide');tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
+$('start').onclick=begin;
+function showEnd(){const me=count(board,ME),op=count(board,CPU),won=me>op;$('rules').classList.add('hide');$('result').classList.remove('hide');
+  if(won){try{localStorage.setItem('uragaeshi-level',level+1)}catch(e){}$('result').innerHTML=`白 ${me} 対 墨 ${op}　勝ち！<br><span style="font-size:15px">${level} 人目の相手に勝った</span>`;level++;$('start').textContent=`つぎの相手へ（${level}人目）`}
+  else{$('result').innerHTML=`白 ${me} 対 墨 ${op}　${me===op?'ひきわけ':'まけ'}…<br><span style="font-size:15px">すみっこの札は、うらがえされない</span>`;$('start').textContent='もう一度'}
+  $('panel').classList.remove('hide');mode='title'}
+function update(dt){anim.forEach(a=>a.t+=dt*4);noteT=Math.max(0,noteT-dt);
+  if(mode==='run'&&turn===CPU){think-=dt;if(think<=0)cpuNow()}
+  if(mode==='end'){endT+=dt;if(endT>1.6)showEnd()}}
+function disc(x,y,r,p,sx=1){cx.save();cx.translate(x,y);cx.scale(Math.max(.04,Math.abs(sx)),1);
+  if(p===ME){Book.cutout(cx,q=>{q.beginPath();q.arc(0,0,r,0,6.28)},'#f3e7cc',{shadow:3,grain:.45,edge:'rgba(201,162,74,.9)',edgeW:2});cx.strokeStyle='rgba(201,162,74,.5)';cx.lineWidth=1;cx.beginPath();cx.arc(0,0,r*.62,0,6.28);cx.stroke()}
+  else{Book.cutout(cx,q=>{q.beginPath();q.arc(0,0,r,0,6.28)},'#26222c',{shadow:3,grain:.3,edge:'rgba(160,150,190,.6)',edgeW:1.5});cx.fillStyle='rgba(180,170,220,.25)';cx.beginPath();cx.arc(-r*.25,-r*.25,r*.3,0,6.28);cx.fill()}
+  cx.restore()}
+function draw(){Book.windowBegin(cx,W,H,win);
+  const bg=cx.createLinearGradient(0,win.y,0,win.y+win.h);bg.addColorStop(0,'#3a2418');bg.addColorStop(1,'#5a3a26');cx.fillStyle=bg;cx.fillRect(win.x,win.y,win.w,win.h);
+  // the board: a cloth book cover with gold tooling
+  const fr=10;Book.cutout(cx,p=>Book.rr(p,GX-fr,GY-fr,N*S+fr*2,N*S+fr*2,8),'#2f4a3a',{shadow:7,grain:.5,edge:'rgba(201,162,74,.7)',edgeW:2});
+  cx.strokeStyle='rgba(201,162,74,.45)';cx.lineWidth=1;for(let k=0;k<=N;k++){cx.beginPath();cx.moveTo(GX+k*S,GY);cx.lineTo(GX+k*S,GY+N*S);cx.moveTo(GX,GY+k*S);cx.lineTo(GX+N*S,GY+k*S);cx.stroke()}
+  cx.fillStyle='rgba(201,162,74,.8)';for(const[a,b]of[[2,2],[6,2],[2,6],[6,6]]){cx.beginPath();cx.arc(GX+a*S,GY+b*S,2.5,0,6.28);cx.fill()}
+  const animOf=i=>anim.find(a=>a.i===i&&a.t<1);
+  for(let i=0;i<N*N;i++){if(!board[i])continue;const x=GX+(i%N)*S+S/2,y=GY+((i/N)|0)*S+S/2,r=S*.4,a=animOf(i);
+    if(a&&a.drop){const k=Math.max(0,a.t);disc(x,y-(1-k)*8,r*(1.15-.15*k),board[i])}
+    else if(a){const k=Math.max(0,Math.min(1,a.t)),sx=Math.cos(k*Math.PI);disc(x,y-Math.sin(k*Math.PI)*6,r,sx>0?a.from:board[i],sx)}else disc(x,y,r,board[i])}
+  if(lastMove>=0){cx.strokeStyle='rgba(255,226,140,.9)';cx.lineWidth=2;cx.strokeRect(GX+(lastMove%N)*S+2,GY+((lastMove/N)|0)*S+2,S-4,S-4)}
+  if(mode==='run'&&turn===ME){cx.fillStyle=`rgba(255,240,200,${.45+.2*Math.sin(t*4)})`;for(const m of legal(board,ME)){cx.beginPath();cx.arc(GX+(m%N)*S+S/2,GY+((m/N)|0)*S+S/2,S*.1,0,6.28);cx.fill()}}
+  Book.windowEnd(cx,win);
+  // score cards above the board
+  const me=count(board,ME),op=count(board,CPU),cy0=GY-58;
+  disc(W/2-84,cy0,13,ME);disc(W/2+84,cy0,13,CPU);cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 22px ${MINCHO}`;cx.fillStyle='#fff3d0';cx.fillText(me,W/2-40,cy0);cx.fillText(op,W/2+40,cy0);
+  cx.font=`600 12px ${MINCHO}`;cx.fillStyle='rgba(255,240,200,.8)';cx.fillText('対',W/2,cy0);
+  cx.font=`800 20px ${MINCHO}`;cx.fillStyle='#fff3d0';cx.fillText(`${level} 人目の相手`,W/2,win.y+34);
+  const msg=noteT>0?note:mode==='run'?(turn===ME?'あなたの番':'墨の札が考え中…'):'';cx.font=`600 14px ${MINCHO}`;cx.fillStyle=noteT>0?'#ffe28a':'rgba(255,240,200,.9)';cx.fillText(msg,W/2,GY+N*S+34)}
+function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
+$('start').textContent=`はじめる（${level}人目）`;setup();requestAnimationFrame(frame);
+window.__game={begin,myMove,cpuNow,step:update,legal:p=>legal(board,p),ai:(p,lv)=>ai(board,p,lv),get board(){return board},get turn(){return turn},get mode(){return mode},count:p=>count(board,p),set level(v){level=v}};
+})();
+</script>
+</body>
+</html>
