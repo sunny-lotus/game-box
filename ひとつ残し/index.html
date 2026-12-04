@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>ひとつ残し</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../common/book.css">
+<script src="../common/book.js"></script>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  canvas{display:block;position:fixed;left:0;top:0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
+<div id="panel" class="bk-panel"><div class="bk-card">
+  <p class="chap">第 五 十 三 頁</p>
+  <h1>ひとつ残し</h1>
+  <span class="orn-slot"></span>
+  <p id="rules">十字の紙に、<b>封蝋の駒</b>がおいてある。<br>駒をタップしてえらび、となりの駒を<b>1つとびこえて</b>、その先のあいた穴へ。とびこえられた駒は取りのぞかれる。<br>さいごに<b>駒を1つだけ</b>残せば勝ち。まん中に残せたら金の星。<br>こまったら「1手もどす」。</p>
+  <p id="result" class="big hide"></p>
+  <button id="start" class="bk-btn">はじめる</button>
+</div></div>
+<script>
+(()=>{
+const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
+const MUTE=/[?&]mute=1/.test(location.search);
+const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
+const N=7,ok=(x,y)=>x>=0&&y>=0&&x<N&&y<N&&((x>=2&&x<=4)||(y>=2&&y<=4)),DIRS=[[1,0],[-1,0],[0,1],[0,-1]];
+let W,H,DPR,win,CS,BX,BY,btnU,btnR;
+let level=1;try{level=Math.max(1,+localStorage.getItem('hitotsu-level')||1)}catch(e){}
+let mode='title',P=[],start=[],hist=[],sel=-1,anim=null,t=0,last=0,endT=0,shake=0,stuckT=0,center=false;
+const id=(x,y)=>y*N+x;
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
+  win={x:16,y:16,w:W-32,h:H-32,r:16};CS=Math.floor(Math.min((win.w-30)/N,(win.h-230)/N,72));BX=W/2-CS*N/2;BY=win.y+92+Math.max(0,(win.h-92-110-CS*N)/2);
+  const by=BY+CS*N+30,bw=Math.min(130,(win.w-50)/2);btnU={x:W/2-bw-8,y:by,w:bw,h:40};btnR={x:W/2+8,y:by,w:bw,h:40}}
+addEventListener('resize',resize);resize();
+let ac=null;
+function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+// moves: [from, over, to]
+function movesOf(b){const m=[];for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(!ok(x,y)||!b[id(x,y)])continue;for(const[dx,dy]of DIRS){const ox=x+dx,oy=y+dy,tx=x+2*dx,ty=y+2*dy;if(ok(tx,ty)&&b[id(ox,oy)]&&!b[id(tx,ty)])m.push([id(x,y),id(ox,oy),id(tx,ty)])}}return m}
+const count=b=>b.reduce((a,v)=>a+v,0);
+// build a board backwards from one peg, so it can always be solved
+function generate(n){for(let tries=0;tries<400;tries++){const b=new Array(N*N).fill(0);const cells=[];for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(ok(x,y))cells.push([x,y]);
+    const s=Math.random()<.5?[3,3]:cells[Math.floor(Math.random()*cells.length)];b[id(...s)]=1;let k=1;
+    while(k<n){const rev=[];for(const[x,y]of cells){if(!b[id(x,y)])continue;for(const[dx,dy]of DIRS){const ox=x-dx,oy=y-dy,fx=x-2*dx,fy=y-2*dy;if(ok(fx,fy)&&!b[id(ox,oy)]&&!b[id(fx,fy)])rev.push([id(fx,fy),id(ox,oy),id(x,y)])}}
+      if(!rev.length)break;const[f,o,to]=rev[Math.floor(Math.random()*rev.length)];b[to]=0;b[f]=1;b[o]=1;k++}
+    if(k===n&&solveCount(b)<=Math.max(2,40-level*3))return b;if(k===n&&tries>150)return b}return null}
+// how many winning lines there are (fewer = trickier); capped to stay quick
+function solveCount(b){let found=0,nodes=0;const seen=new Set();(function go(){if(found>60||nodes>40000)return;nodes++;const key=b.join('');if(seen.has(key))return;seen.add(key);
+    if(count(b)===1){found++;return}for(const[f,o,to]of movesOf(b)){b[f]=0;b[o]=0;b[to]=1;go();b[f]=1;b[o]=1;b[to]=0}})();return found||99}
+function solve(b){const seen=new Set();const path=[];return(function go(){if(count(b)===1)return true;const key=b.join('');if(seen.has(key))return false;seen.add(key);
+    for(const m of movesOf(b)){const[f,o,to]=m;b[f]=0;b[o]=0;b[to]=1;path.push(m);if(go())return true;path.pop();b[f]=1;b[o]=1;b[to]=0}return false})()?path:null}
+function setup(fresh){if(fresh){const n=Math.min(18,3+level);start=generate(n)||generate(n)}P=start.slice();hist=[];sel=-1;anim=null;stuckT=0}
+function jump(f,to){if(mode!=='run'||anim)return false;const m=movesOf(P).find(m=>m[0]===f&&m[2]===to);if(!m)return false;hist.push(P.slice());P[m[0]]=0;P[m[1]]=0;P[m[2]]=1;anim={m,t:0};sel=-1;
+  tone(500,.06,'triangle',.06);tone(300,.12,'sine',.05,.08);check();return true}
+function check(){if(count(P)===1){center=P[id(3,3)]===1;mode='win';endT=0;tone(523,.15,'triangle',.08,.2);tone(659,.15,'triangle',.08,.32);tone(784,.35,'triangle',.08,.44);if(center)tone(1046,.4,'triangle',.06,.6)}
+  else if(!movesOf(P).length){stuckT=.01}}
+function undo(){if(mode!=='run'||!hist.length)return false;P=hist.pop();sel=-1;anim=null;stuckT=0;tone(360,.06,'triangle',.04);return true}
+function restart(){if(mode!=='run')return;setup(false);tone(300,.08,'triangle',.04)}
+const inBtn=(b,x,y)=>x>b.x&&x<b.x+b.w&&y>b.y&&y<b.y+b.h;
+cv.addEventListener('pointerdown',e=>{if(mode!=='run')return;const x=e.clientX,y=e.clientY;
+  if(inBtn(btnU,x,y)){undo();return}if(inBtn(btnR,x,y)){restart();return}
+  const gx=Math.floor((x-BX)/CS),gy=Math.floor((y-BY)/CS);if(!ok(gx,gy))return;const i=id(gx,gy);
+  if(P[i]){const has=movesOf(P).some(m=>m[0]===i);if(has){sel=i;tone(700,.04,'triangle',.04)}else{sel=-1;shake=.25;tone(180,.06,'square',.02)}return}
+  if(sel>=0&&!jump(sel,i)){shake=.25;tone(180,.06,'square',.02)}});
+function begin(){if(mode==='title'&&!$('result').dataset.retry)setup(true);else setup(false);$('result').dataset.retry='';mode='run';$('panel').classList.add('hide');tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
+$('start').onclick=begin;
+function showEnd(won){$('rules').classList.add('hide');$('result').classList.remove('hide');
+  if(won){try{localStorage.setItem('hitotsu-level',level+1)}catch(e){}$('result').innerHTML=`駒がひとつだけ残った！<br><span style="font-size:15px">${center?'まん中に残せた。金の星！':'こんどはまん中に残せるかな'}</span>`;level++;$('start').textContent=`つぎの盤へ（${level}枚目）`;$('result').dataset.retry=''}
+  else{$('result').innerHTML=`もう動かせない…<br><span style="font-size:15px">駒が ${count(P)} こ残った。同じ盤でもう一度、はしの駒から考えてみよう</span>`;$('start').textContent='同じ盤でもう一度';$('result').dataset.retry='1'}
+  $('panel').classList.remove('hide');mode='title'}
+function update(dt){shake=Math.max(0,shake-dt);if(anim){anim.t+=dt*4;if(anim.t>=1)anim=null}
+  if(mode==='run'&&stuckT>0){stuckT+=dt;if(stuckT>1.6){mode='lose';endT=0;tone(260,.5,'sine',.08,0,.5)}}
+  if(mode==='win'||mode==='lose'){endT+=dt;if(endT>(mode==='win'?1.8:.4))showEnd(mode==='win')}}
+function seal(x,y,r,hi){if(hi){cx.fillStyle=`rgba(255,220,120,${.35+.2*Math.sin(t*8)})`;cx.beginPath();cx.arc(x,y,r*1.35,0,6.28);cx.fill()}
+  cx.fillStyle='rgba(0,0,0,.3)';cx.beginPath();cx.arc(x+1.5,y+2.5,r,0,6.28);cx.fill();
+  cx.fillStyle='#9a2e28';cx.beginPath();for(let k=0;k<=16;k++){const a=k/16*6.283,rr=r*(1+.06*Math.sin(a*5+x));k?cx.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr):cx.moveTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr)}cx.fill();
+  cx.strokeStyle='rgba(255,200,170,.5)';cx.lineWidth=1.5;cx.beginPath();cx.arc(x,y,r*.66,0,6.28);cx.stroke();
+  cx.beginPath();for(let k=0;k<5;k++){const a=-Math.PI/2+k*Math.PI*4/5,rr=r*.36;k?cx.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr):cx.moveTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr)}cx.closePath();cx.stroke();
+  cx.fillStyle='rgba(255,255,255,.25)';cx.beginPath();cx.arc(x-r*.35,y-r*.35,r*.2,0,6.28);cx.fill()}
+function tab(b,label,on){Book.cutout(cx,p=>Book.rr(p,b.x,b.y,b.w,b.h,10),on?'#efe2c4':'#8a7a68',{shadow:3,grain:.4,edge:'rgba(160,120,70,.5)'});cx.fillStyle=on?'#4a3020':'rgba(60,40,30,.6)';cx.font=`800 15px ${MINCHO}`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText(label,b.x+b.w/2,b.y+b.h/2+1)}
+function draw(){Book.windowBegin(cx,W,H,win);
+  const bg=cx.createLinearGradient(0,win.y,0,win.y+win.h);bg.addColorStop(0,'#3a2418');bg.addColorStop(1,'#5a3a26');cx.fillStyle=bg;cx.fillRect(win.x,win.y,win.w,win.h);
+  const sh=shake?Math.sin(shake*80)*3:0;
+  // the cross-shaped card
+  Book.cutout(cx,p=>{p.beginPath();const a=BX+2*CS-8+sh,b=BX+5*CS+8+sh,c=BX-8+sh,d=BX+N*CS+8+sh,e=BY-8,f=BY+2*CS-8,g=BY+5*CS+8,h=BY+N*CS+8;
+    p.moveTo(a,e);p.lineTo(b,e);p.lineTo(b,f);p.lineTo(d,f);p.lineTo(d,g);p.lineTo(b,g);p.lineTo(b,h);p.lineTo(a,h);p.lineTo(a,g);p.lineTo(c,g);p.lineTo(c,f);p.lineTo(a,f);p.closePath()},'#efe2c4',{shadow:8,grain:.5,edge:'rgba(160,120,70,.5)'});
+  const targets=sel>=0?movesOf(P).filter(m=>m[0]===sel).map(m=>m[2]):[];
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(!ok(x,y))continue;const px=BX+(x+.5)*CS+sh,py=BY+(y+.5)*CS;
+    cx.fillStyle='rgba(90,60,35,.35)';cx.beginPath();cx.arc(px,py,CS*.17,0,6.28);cx.fill();if(x===3&&y===3){cx.fillStyle='#d9a63a';cx.beginPath();for(let q=0;q<10;q++){const a=-Math.PI/2+q*Math.PI/5,rr=q%2?CS*.06:CS*.14;q?cx.lineTo(px+Math.cos(a)*rr,py+Math.sin(a)*rr):cx.moveTo(px+Math.cos(a)*rr,py+Math.sin(a)*rr)}cx.fill()}
+    if(targets.includes(id(x,y))){cx.strokeStyle=`rgba(230,180,70,${.6+.3*Math.sin(t*6)})`;cx.lineWidth=3;cx.beginPath();cx.arc(px,py,CS*.32,0,6.28);cx.stroke()}}
+  for(let i=0;i<N*N;i++){if(!P[i])continue;const x=i%N,y=(i/N)|0;let px=BX+(x+.5)*CS+sh,py=BY+(y+.5)*CS,lift=0;
+    if(anim&&anim.m[2]===i){const k=Math.min(1,anim.t),fx=anim.m[0]%N,fy=(anim.m[0]/N)|0;px=BX+((fx+(x-fx)*k)+.5)*CS+sh;py=BY+((fy+(y-fy)*k)+.5)*CS;lift=Math.sin(k*Math.PI)*CS*.35}
+    seal(px,py-lift,CS*.36,i===sel)}
+  if(anim&&anim.t<1){const o=anim.m[1],x=o%N,y=(o/N)|0;cx.globalAlpha=1-anim.t;seal(BX+(x+.5)*CS,BY+(y+.5)*CS-anim.t*CS*.5,CS*.36*(1-anim.t*.4),false);cx.globalAlpha=1}
+  if(stuckT>0){cx.fillStyle='rgba(255,240,200,.9)';cx.font=`800 18px ${MINCHO}`;cx.textAlign='center';cx.fillText('もう動かせない',W/2,BY+N*CS/2)}
+  tab(btnU,'1手もどす',hist.length>0&&mode==='run');tab(btnR,'はじめから',hist.length>0&&mode==='run');
+  Book.windowEnd(cx,win);
+  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 22px ${MINCHO}`;cx.fillStyle='#fff3d0';cx.fillText(`${level} 枚目の盤`,W/2,win.y+28);
+  cx.font=`600 13px ${MINCHO}`;cx.fillStyle='rgba(255,240,200,.9)';cx.fillText(`のこりの駒 ${count(P)}　（1つにしたら勝ち）`,W/2,win.y+54)}
+function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
+setup(true);$('start').textContent=`はじめる（${level}枚目）`;requestAnimationFrame(frame);
+window.__game={begin,jump,undo,restart,step:update,solve:()=>solve(P.slice()),moves:()=>movesOf(P),get pegs(){return count(P)},get mode(){return mode},set level(v){level=v},
+  cell:i=>({x:BX+(i%N+.5)*CS,y:BY+(((i/N)|0)+.5)*CS}),btn:k=>k==='u'?btnU:btnR};
+})();
+</script>
+</body>
+</html>

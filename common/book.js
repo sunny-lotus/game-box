@@ -102,7 +102,8 @@
     kirinuki:{no:'第四十九頁',title:'切り抜き帖',sub:'おおいを切って、下の絵を出す',art:'xonix'},
     yottsu:{no:'第五十頁',title:'よっつ灯し',sub:'墨より先に、灯りを4つ',art:'connect4'},
     tourou:{no:'第五十一頁',title:'灯籠のぼり',sub:'手鏡で、灯籠をまもる',art:'riseup'},
-    enpitsu:{no:'第五十二頁',title:'えんぴつ橋',sub:'のばして、たおして、わたる',art:'stick'}
+    enpitsu:{no:'第五十二頁',title:'えんぴつ橋',sub:'のばして、たおして、わたる',art:'stick'},
+    hitotsu:{no:'第五十三頁',title:'ひとつ残し',sub:'とびこえて、1つだけ残す',art:'pegs'}
   };
   function drawArt(g,kind,cx0,cy0,r){
     let sd=11;const rnd=()=>((sd=(sd*16807)%2147483647)/2147483647);
@@ -186,6 +187,9 @@
       [[-r*.9,r*.55],[r*.35,r*.45]].forEach(([x,w],j)=>{for(let k=0;k<3;k++){g.fillStyle=C[(k+j*2)%5];g.fillRect(cx0+x,gy+k*r*.27,w,r*.27)}});g.fillStyle='#e9c25a';g.fillRect(cx0+r*.35+r*.18,gy-r*.03,r*.1,r*.04);
       g.fillStyle='#e8b83a';g.fillRect(cx0-r*.35,gy-r*.08,r*.62,r*.08);g.fillStyle='#efd9b0';g.beginPath();g.moveTo(cx0+r*.27,gy-r*.08);g.lineTo(cx0+r*.38,gy-r*.04);g.lineTo(cx0+r*.27,gy);g.fill();
       g.fillStyle='#f4ead0';g.strokeStyle='#8a6a40';g.lineWidth=r*.02;g.beginPath();g.arc(cx0-r*.55,gy-r*.42,r*.1,0,6.28);g.fill();g.stroke();g.beginPath();g.moveTo(cx0-r*.66,gy);g.lineTo(cx0-r*.44,gy);g.lineTo(cx0-r*.47,gy-r*.3);g.lineTo(cx0-r*.63,gy-r*.3);g.closePath();g.fill();g.stroke()}
+    else if(kind==='pegs'){g.fillStyle='#3a2418';g.fillRect(cx0-r,cy0-r,2*r,2*r);const s=r*.26,x0=cx0-s*3,y0=cy0-s*3;g.fillStyle='#efe2c4';g.fillRect(x0+s*1.5,y0-s*.5,s*3,s*7);g.fillRect(x0-s*.5,y0+s*1.5,s*7,s*3);
+      const on={'3,1':1,'2,3':1,'3,3':1,'4,4':1,'3,5':1,'5,3':1};for(let y=0;y<7;y++)for(let x=0;x<7;x++){if(!((x>=2&&x<=4)||(y>=2&&y<=4)))continue;const k=on[x+','+y];g.fillStyle=k?'#9a2e28':'rgba(90,60,35,.45)';g.beginPath();g.arc(x0+x*s,y0+y*s,k?s*.38:s*.16,0,6.28);g.fill()}
+      g.strokeStyle='#c9a24a';g.lineWidth=r*.02;g.beginPath();g.arc(x0+3*s,y0+3*s,s*.6,0,6.28);g.stroke()}
     else if(kind==='hanoi'){g.fillStyle='#3a2418';g.fillRect(cx0-r,cy0-r,2*r,2*r);g.fillStyle='#7a4a2a';g.fillRect(cx0-r,cy0+r*.45,2*r,r*.1);const C=['#8e2f2a','#b0843a','#4c6b4a','#2f5d9a'],bh=r*.13;
       [[0,[4,3]],[1,[1]],[2,[2]]].forEach(([p,ks])=>ks.forEach((k,i)=>{const w=r*(.2+.12*k),x=cx0-r*.65+p*r*.65-w/2,y=cy0+r*.45-(i+1)*bh;g.fillStyle=C[k-1];g.fillRect(x,y,w,bh-1.5);g.fillStyle='#d9b45a';g.fillRect(x+2,y+1,1.5,bh-3.5)}))}
     else if(kind==='sudoku'){g.fillStyle='#efe2c4';g.fillRect(cx0-r,cy0-r,2*r,2*r);const s=r*.38,x0=cx0-2*s,y0=cy0-2*s,K=['一','二','三','四'];const m=[[1,0,3,0],[0,4,0,2],[2,0,4,0],[0,3,0,1]];
