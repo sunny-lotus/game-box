@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>三枚そろえ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../common/book.css">
+<script src="../common/book.js"></script>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  canvas{display:block;position:fixed;left:0;top:0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
+<div id="panel" class="bk-panel"><div class="bk-card">
+  <p class="chap">第 四 十 二 頁</p>
+  <h1>三枚そろえ</h1>
+  <span class="orn-slot"></span>
+  <p id="rules">机にかさなった絵の札。<b>上にのっていない札</b>をタップすると、下の<b>トレー</b>へうつる。<br>トレーに<b>おなじ絵が3まい</b>そろうと消える。<br>トレーは7まいでいっぱい。いっぱいになる前に、札をぜんぶ片づけよう。</p>
+  <p id="result" class="big hide"></p>
+  <button id="start" class="bk-btn">はじめる</button>
+</div></div>
+<script>
+(()=>{
+const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
+const MUTE=/[?&]mute=1/.test(location.search);
+const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
+const GW=6,SLOTS=7;let GH=7;
+const TINT=['#2f5d9a','#b0843a','#4c6b4a','#8e2f2a','#6b3f7a','#2f6b6b','#a0522d','#3a3a6a','#7a6a2a','#5a2a4a'];
+let W,H,DPR,win,T,BX,BY,TY,TS;
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
+  win={x:16,y:16,w:W-32,h:H-32,r:16};T=Math.floor(Math.min((win.w-40)/(GW+.5),(win.h-260)/7.5,64));GH=Math.max(6,Math.min(9,Math.floor((win.h-260)/T-.5)));BX=Math.round(W/2-T*(GW+.5)/2);BY=win.y+84+Math.max(0,((win.h-260)-T*(GH+.5))/2);
+  TS=Math.floor(Math.min((win.w-36)/SLOTS,58));TY=win.y+win.h-TS-40}
+addEventListener('resize',resize);resize();
+let ac=null;
+function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+let level=1;try{level=Math.max(1,+localStorage.getItem('sanmai-level')||1)}catch(e){}
+// a tile: {x,y (grid units, top-left), z (layer), k (picture), gone}
+let mode='title',tiles=[],tray=[],pops=[],order=[],t=0,last=0,endT=0;
+const covers=(a,b)=>b.z>a.z&&!b.gone&&Math.abs(a.x-b.x)<1&&Math.abs(a.y-b.y)<1;
+const free=a=>!a.gone&&!a.inTray&&!tiles.some(b=>covers(a,b));
+function setup(){const want=Math.min(78,Math.round((24+level*6)/3)*3),kinds=Math.min(10,4+level);
+  tiles=[];const layers=Math.min(5,2+Math.floor(level/2));
+  // lay tiles layer by layer; odd layers sit on half steps so they overlap the ones below
+  const ccx=(GW-1)/2,ccy=(GH-1)/2,near=([x,y])=>Math.hypot(x-ccx,(y-ccy)*.8)+Math.random()*1.2;
+  for(let z=0;z<layers&&tiles.length<want;z++){const off=z%2?.5:0,cells=[];for(let y=0;y<GH-(off?1:0);y++)for(let x=0;x<GW-(off?1:0);x++)cells.push([x+off,y+off]);
+    // upper layers only rest on tiles below; keep the pile gathered toward the middle
+    const ok=cells.filter(([x,y])=>!z||tiles.some(b=>b.z===z-1&&Math.abs(b.x-x)<1&&Math.abs(b.y-y)<1)).map(c=>[c,near(c)]).sort((a,b)=>a[1]-b[1]).map(c=>c[0]);
+    const left=want-tiles.length,take=z===layers-1?left:Math.ceil(left*(z?.5:.42));for(const[x,y]of ok.slice(0,take))tiles.push({x,y,z,k:-1,gone:false})}
+  tiles=tiles.slice(0,Math.floor(tiles.length/3)*3);
+  // find an order the board can be cleared in, then hand out pictures three at a time along it
+  order=[];const tmp=tiles.map(a=>({...a}));const isFree=a=>!a.gone&&!tmp.some(b=>b.z>a.z&&!b.gone&&Math.abs(a.x-b.x)<1&&Math.abs(a.y-b.y)<1);
+  while(order.length<tmp.length){const f=tmp.filter(isFree);const pick=f[Math.floor(Math.random()*f.length)];pick.gone=true;order.push(tmp.indexOf(pick))}
+  const groups=[];for(let i=0;i<order.length;i+=3)groups.push(Math.floor(Math.random()*kinds));
+  // shuffle pictures a little inside windows of six so the answer is not a plain line
+  const seq=[];groups.forEach(k=>seq.push(k,k,k));for(let i=0;i+6<=seq.length;i+=6){const w=seq.slice(i,i+6).sort(()=>Math.random()-.5);seq.splice(i,6,...w)}
+  order.forEach((ti,j)=>tiles[ti].k=seq[j]);tray=[];pops=[]}
+function pick(i){if(mode!=='run')return false;const a=tiles[i];if(!a||!free(a))return false;if(tray.length>=SLOTS)return false;
+  a.inTray=true;a.gone=true;let at=tray.length;for(let j=tray.length-1;j>=0;j--)if(tray[j].k===a.k){at=j+1;break}
+  tray.splice(at,0,{k:a.k,fx:BX+(a.x+.5)*T,fy:BY+(a.y+.5)*T-a.z*4,f:0});tone(500+a.k*40,.07,'triangle',.06);
+  const same=tray.filter(s=>s.k===a.k);if(same.length>=3){same.slice(0,3).forEach(s=>{s.dying=true});}
+  return true}
+function settle(){const dying=tray.filter(s=>s.dying&&s.f>=1);if(dying.length>=3){dying.forEach(s=>pops.push({k:s.k,x:slotX(tray.indexOf(s)),y:TY+TS/2,t:0}));tray=tray.filter(s=>!dying.includes(s));tone(784,.15,'triangle',.07);tone(1046,.2,'triangle',.06,.08)}
+  if(mode==='run'){if(tiles.every(a=>a.gone)&&!tray.length){mode='win';endT=0;tone(523,.15,'triangle',.08,.1);tone(659,.15,'triangle',.08,.22);tone(784,.35,'triangle',.08,.34)}
+    else if(tray.length>=SLOTS&&!tray.some(s=>s.dying)){mode='lose';endT=0;tone(260,.5,'sine',.08,0,.5)}}}
+const slotX=j=>W/2-TS*SLOTS/2+TS*j+TS/2;
+cv.addEventListener('pointerdown',e=>{if(mode!=='run')return;let best=-1;
+  tiles.forEach((a,i)=>{if(a.gone)return;const x=BX+a.x*T,y=BY+a.y*T-a.z*4;if(e.clientX>=x&&e.clientX<x+T&&e.clientY>=y&&e.clientY<y+T&&(best<0||a.z>tiles[best].z))best=i});
+  if(best>=0&&!pick(best)){tiles[best].shake=.3;tone(180,.08,'square',.03)}});
+function begin(){setup();mode='run';$('panel').classList.add('hide');tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
+$('start').onclick=begin;
+function showEnd(won){$('rules').classList.add('hide');$('result').classList.remove('hide');
+  if(won){try{localStorage.setItem('sanmai-level',level+1)}catch(e){}$('result').innerHTML=`ぜんぶ片づいた！<br><span style="font-size:15px">${tiles.length} まいの札をそろえた</span>`;level++;$('start').textContent=`つぎへ（${level}頁目）`}
+  else{const left=tiles.filter(a=>!a.gone).length;$('result').innerHTML=`トレーがいっぱい…<br><span style="font-size:15px">のこり ${left} まい。2まいある絵から先にそろえよう</span>`;$('start').textContent='もう一度'}
+  $('panel').classList.remove('hide');mode='title'}
+function update(dt){tray.forEach(s=>s.f=Math.min(1,s.f+dt*5));pops.forEach(p=>p.t+=dt);pops=pops.filter(p=>p.t<.5);tiles.forEach(a=>{if(a.shake)a.shake=Math.max(0,a.shake-dt)});
+  if(mode==='run')settle();if(mode==='win'||mode==='lose'){endT+=dt;if(endT>1.3)showEnd(mode==='win')}}
+// little pictures, drawn with paths (no glyphs)
+function pic(k,x,y,s){cx.save();cx.translate(x,y);cx.fillStyle=TINT[k];cx.strokeStyle=TINT[k];cx.lineWidth=s*.08;cx.lineCap='round';cx.beginPath();
+  switch(k){case 0:cx.arc(0,0,s*.32,.6,5.7);cx.arc(s*.14,-s*.04,s*.26,5.4,.9,true);cx.fill();break; // moon
+    case 1:for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,r=i%2?s*.15:s*.36;cx.lineTo(Math.cos(a)*r,Math.sin(a)*r)}cx.fill();break; // star
+    case 2:cx.moveTo(0,s*.34);cx.quadraticCurveTo(-s*.4,0,0,-s*.36);cx.quadraticCurveTo(s*.4,0,0,s*.34);cx.fill();cx.strokeStyle='rgba(255,255,255,.6)';cx.lineWidth=s*.04;cx.beginPath();cx.moveTo(0,s*.3);cx.lineTo(0,-s*.25);cx.stroke();break; // leaf
+    case 3:cx.arc(0,-s*.12,s*.2,0,6.28);cx.fill();cx.fillRect(-s*.04,0,s*.08,s*.36);cx.fillRect(0,s*.2,s*.14,s*.06);cx.fillRect(0,s*.3,s*.1,s*.06);cx.fillStyle='#f3e7cc';cx.beginPath();cx.arc(0,-s*.12,s*.08,0,6.28);cx.fill();break; // key
+    case 4:cx.moveTo(-s*.28,s*.2);cx.quadraticCurveTo(-s*.3,-s*.32,0,-s*.32);cx.quadraticCurveTo(s*.3,-s*.32,s*.28,s*.2);cx.lineTo(-s*.28,s*.2);cx.fill();cx.beginPath();cx.arc(0,s*.27,s*.07,0,6.28);cx.fill();break; // bell
+    case 5:for(let i=0;i<5;i++){const a=i*1.2566-Math.PI/2;cx.beginPath();cx.arc(Math.cos(a)*s*.18,Math.sin(a)*s*.18,s*.13,0,6.28);cx.fill()}cx.fillStyle='#e9c25a';cx.beginPath();cx.arc(0,0,s*.09,0,6.28);cx.fill();break; // flower
+    case 6:cx.moveTo(0,-s*.36);cx.bezierCurveTo(s*.32,0,s*.28,s*.34,0,s*.34);cx.bezierCurveTo(-s*.28,s*.34,-s*.32,0,0,-s*.36);cx.fill();break; // drop
+    case 7:cx.fillRect(-s*.3,-s*.22,s*.28,s*.44);cx.fillRect(s*.02,-s*.22,s*.28,s*.44);cx.fillStyle='#f3e7cc';cx.fillRect(-s*.02,-s*.22,s*.04,s*.44);break; // open book
+    case 8:cx.fillRect(-s*.1,-s*.05,s*.2,s*.38);cx.beginPath();cx.moveTo(0,-s*.36);cx.quadraticCurveTo(s*.14,-s*.15,0,-s*.08);cx.quadraticCurveTo(-s*.14,-s*.15,0,-s*.36);cx.fillStyle='#e9a23a';cx.fill();break; // candle
+    case 9:cx.moveTo(-s*.3,s*.3);cx.quadraticCurveTo(-s*.1,-s*.1,s*.3,-s*.34);cx.quadraticCurveTo(s*.1,s*.05,-s*.3,s*.3);cx.fill();break; // feather
+  }cx.restore()}
+function tileFace(x,y,s,k,dim){Book.cutout(cx,p=>Book.rr(p,x+2,y+2,s-4,s-4,7),'#f3e7cc',{shadow:4,grain:.45,edge:'rgba(160,120,70,.55)',edgeW:1.5});
+  cx.strokeStyle='rgba(201,162,74,.45)';cx.lineWidth=1;Book.rr(cx,x+6,y+6,s-12,s-12,4);cx.stroke();pic(k,x+s/2,y+s/2,s*.9);
+  if(dim){cx.fillStyle='rgba(40,25,15,.45)';Book.rr(cx,x+2,y+2,s-4,s-4,7);cx.fill()}}
+function draw(){Book.windowBegin(cx,W,H,win);
+  const bg=cx.createLinearGradient(0,win.y,0,win.y+win.h);bg.addColorStop(0,'#4a3020');bg.addColorStop(1,'#2e1c12');cx.fillStyle=bg;cx.fillRect(win.x,win.y,win.w,win.h);
+  const lg=cx.createRadialGradient(W/2,BY+T*3,0,W/2,BY+T*3,win.h*.6);lg.addColorStop(0,'rgba(255,214,140,.2)');lg.addColorStop(1,'rgba(255,214,140,0)');cx.fillStyle=lg;cx.fillRect(win.x,win.y,win.w,win.h);
+  const live=tiles.filter(a=>!a.gone).sort((a,b)=>a.z-b.z);
+  for(const a of live){const sh=a.shake?Math.sin(a.shake*70)*3:0;tileFace(BX+a.x*T+sh,BY+a.y*T-a.z*4,T,a.k,!free(a))}
+  // the tray, a wooden slot along the bottom
+  Book.cutout(cx,p=>Book.rr(p,W/2-TS*SLOTS/2-8,TY-8,TS*SLOTS+16,TS+16,10),'#6a4128',{shadow:6,grain:.5,edge:'rgba(255,220,170,.4)'});
+  for(let j=0;j<SLOTS;j++){cx.fillStyle='rgba(0,0,0,.25)';Book.rr(cx,slotX(j)-TS/2+3,TY+3,TS-6,TS-6,5);cx.fill()}
+  tray.forEach((s,j)=>{const e=s.f*s.f*(3-2*s.f),tx=slotX(j)-TS/2,x=s.fx-T/2+(tx-(s.fx-T/2))*e,y=s.fy-T/2+(TY-(s.fy-T/2))*e,sz=T+(TS-T)*e;tileFace(x,y,sz,s.k,false)});
+  pops.forEach(p=>{const k=p.t/.5;cx.globalAlpha=1-k;cx.fillStyle='#ffe58a';for(let i=0;i<8;i++){const a=i*.785;cx.beginPath();cx.arc(p.x+Math.cos(a)*k*40,p.y+Math.sin(a)*k*40,3,0,6.28);cx.fill()}cx.globalAlpha=1});
+  if(tray.length>=SLOTS-2&&mode==='run'){cx.strokeStyle=`rgba(255,120,90,${.5+.4*Math.sin(t*8)})`;cx.lineWidth=2;Book.rr(cx,W/2-TS*SLOTS/2-8,TY-8,TS*SLOTS+16,TS+16,10);cx.stroke()}
+  Book.windowEnd(cx,win);
+  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 22px ${MINCHO}`;cx.fillStyle='#fff3d0';cx.fillText(`${level} 頁目`,W/2,win.y+28);
+  cx.font=`600 13px ${MINCHO}`;cx.fillStyle='rgba(255,240,200,.9)';cx.fillText(`のこり ${tiles.filter(a=>!a.gone).length} まい　トレー ${tray.length} / ${SLOTS}`,W/2,win.y+54)}
+function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
+$('start').textContent=`はじめる（${level}頁目）`;setup();requestAnimationFrame(frame);
+window.__game={begin,pick,step:update,free:i=>free(tiles[i]),get tiles(){return tiles},get tray(){return tray},get order(){return order},get mode(){return mode},set level(v){level=v}};
+})();
+</script>
+</body>
+</html>
