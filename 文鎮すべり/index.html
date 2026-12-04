@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>文鎮すべり</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../common/book.css">
+<script src="../common/book.js"></script>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  canvas{display:block;position:fixed;left:0;top:0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
+<div id="panel" class="bk-panel"><div class="bk-card">
+  <p class="chap">第 四 十 六 頁</p>
+  <h1>文鎮すべり</h1>
+  <span class="orn-slot"></span>
+  <p id="rules">長い頁の上で、<b>文鎮</b>をすべらせて上の<b>的</b>をねらう。<br>手前の文鎮を<b>うしろへ引いて、はなす</b>と、反対の向きへすべっていく。<br>ひと回り3こずつ、墨の相手とこうたい。的のまん中にいちばん近い色だけが点になる。<br>2回り終えて点の多いほうの勝ち。</p>
+  <p id="result" class="big hide"></p>
+  <button id="start" class="bk-btn">はじめる</button>
+</div></div>
+<script>
+(()=>{
+const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
+const MUTE=/[?&]mute=1/.test(location.search);
+const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
+const PER=3,ENDS=2,ME=0,CPU=1;
+let W,H,DPR,win,LN,SR,HX,HY,RR,LX,LY,HOG,DEC;
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
+  win={x:16,y:16,w:W-32,h:H-32,r:16};const lw=Math.min(win.w-30,360);LN={x:W/2-lw/2,y:win.y+76,w:lw,h:win.h-76-20};SR=lw*.06;HX=W/2;HY=LN.y+LN.h*.2;RR=lw*.3;LX=W/2;LY=LN.y+LN.h*.8;HOG=LN.y+LN.h*.5;DEC=LN.h*.5}
+addEventListener('resize',resize);resize();
+let ac=null;
+function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+let level=1;try{level=Math.max(1,+localStorage.getItem('bunchin-level')||1)}catch(e){}
+let mode='title',stones=[],turn=ME,thrown=[0,0],end=1,score=[0,0],phase='aim',drag=null,wait=0,t=0,last=0,endT=0,endMsg='',endShow=0;
+function setup(){stones=[];thrown=[0,0];end=1;score=[0,0];turn=ME;phase='aim';drag=null;endShow=0}
+// speed needed to slide a distance d before friction stops it
+const speedFor=d=>Math.sqrt(2*DEC*Math.max(0,d));
+function throwStone(team,vx,vy){if(phase!=='aim'||mode!=='run'||turn!==team)return false;const sp=Math.hypot(vx,vy),mx=speedFor(LY-LN.y+SR*2);if(sp>mx){vx*=mx/sp;vy*=mx/sp}
+  stones.push({x:LX,y:LY,vx,vy,team,live:true});thrown[team]++;phase='moving';tone(220,.3,'sine',.05,0,1.4);return true}
+function physics(dt){const n=6;for(let k=0;k<n;k++){const d=dt/n;
+  for(const s of stones){if(!s.live)continue;const sp=Math.hypot(s.vx,s.vy);if(sp>0){const ns=Math.max(0,sp-DEC*d);s.vx*=ns/sp;s.vy*=ns/sp}s.x+=s.vx*d;s.y+=s.vy*d;
+    if(s.x<LN.x+SR){s.x=LN.x+SR;s.vx=Math.abs(s.vx)*.5}if(s.x>LN.x+LN.w-SR){s.x=LN.x+LN.w-SR;s.vx=-Math.abs(s.vx)*.5}
+    if(s.y<LN.y-SR){s.live=false;tone(160,.1,'sine',.04)}}
+  for(let i=0;i<stones.length;i++)for(let j=i+1;j<stones.length;j++){const a=stones[i],b=stones[j];if(!a.live||!b.live)continue;const dx=b.x-a.x,dy=b.y-a.y,dd=Math.hypot(dx,dy);if(dd>=SR*2||dd===0)continue;
+    const nx=dx/dd,ny=dy/dd,ov=SR*2-dd;a.x-=nx*ov/2;a.y-=ny*ov/2;b.x+=nx*ov/2;b.y+=ny*ov/2;const rv=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny;if(rv<0){const j2=-rv*.95;a.vx-=j2*nx;a.vy-=j2*ny;b.vx+=j2*nx;b.vy+=j2*ny;tone(500+Math.min(500,-rv*.5),.06,'triangle',.06)}}}}
+function moving(){return stones.some(s=>s.live&&Math.hypot(s.vx,s.vy)>.5)}
+function settle(){// stones that never reached the line in the middle are taken off
+  for(const s of stones)if(s.live&&s.y>HOG){s.live=false}
+  if(thrown[ME]>=PER&&thrown[CPU]>=PER){scoreEnd();return}
+  turn=turn===ME?CPU:ME;phase='aim';wait=turn===CPU?.8:0}
+function scoreEnd(){const live=stones.filter(s=>s.live).map(s=>({team:s.team,d:Math.hypot(s.x-HX,s.y-HY)})).filter(s=>s.d<RR+SR).sort((a,b)=>a.d-b.d);
+  let pts=0,who=-1;if(live.length){who=live[0].team;for(const s of live){if(s.team!==who)break;pts++}}
+  if(who>=0)score[who]+=pts;endMsg=who<0?'この回は0点':`${who===ME?'あなた':'墨'}に ${pts} 点`;endShow=2;phase='end';tone(who===ME?784:who===CPU?330:440,.3,'triangle',.07)}
+function nextEnd(){if(end>=ENDS&&(score[ME]!==score[CPU]||end>=ENDS+2)){mode=score[ME]>score[CPU]?'win':'lose';endT=0;if(mode==='win'){tone(523,.15,'triangle',.08);tone(659,.15,'triangle',.08,.12);tone(784,.35,'triangle',.08,.24)}else tone(260,.5,'sine',.08,0,.5);return}
+  end++;stones=[];thrown=[0,0];turn=end%2?ME:CPU;phase='aim';wait=turn===CPU?.8:0}
+// ---- the ink player
+function cpuShot(){const acc=Math.max(.012,.07-level*.006);const opp=stones.filter(s=>s.live&&s.team===ME&&Math.hypot(s.x-HX,s.y-HY)<RR);const mine=stones.filter(s=>s.live&&s.team===CPU);
+  const near=s=>Math.hypot(s.x-HX,s.y-HY);let tx=HX,ty=HY,sp;
+  const bestOpp=opp.sort((a,b)=>near(a)-near(b))[0],bestMine=mine.sort((a,b)=>near(a)-near(b))[0];
+  if(bestOpp&&(!bestMine||near(bestOpp)<near(bestMine))&&level>=2&&Math.random()<.4+level*.06){tx=bestOpp.x;ty=bestOpp.y;sp=speedFor(LY-ty)*1.35}
+  else{tx=HX+(Math.random()-.5)*RR*.3;ty=HY+(Math.random()-.5)*RR*.3;sp=speedFor(LY-ty)}
+  const ang=Math.atan2(ty-LY,tx-LX)+(Math.random()-.5)*acc*2;sp*=1+(Math.random()-.5)*acc*4;throwStone(CPU,Math.cos(ang)*sp,Math.sin(ang)*sp)}
+// ---- pull back and let go
+cv.addEventListener('pointerdown',e=>{if(mode!=='run'||phase!=='aim'||turn!==ME)return;if(e.clientY>HOG){drag={x:LX,y:LY,ox:e.clientX-LX,oy:e.clientY-LY};try{cv.setPointerCapture(e.pointerId)}catch(_){}}});
+cv.addEventListener('pointermove',e=>{if(drag){drag.x=e.clientX-drag.ox;drag.y=e.clientY-drag.oy}});
+addEventListener('pointerup',()=>{if(!drag)return;const dx=LX-drag.x,dy=LY-drag.y,pull=Math.hypot(dx,dy);drag=null;if(pull<12)return;const k=pull/(LN.h*.22),sp=speedFor((LY-LN.y)*Math.min(1.05,k));throwStone(ME,dx/pull*sp,dy/pull*sp)});
+function begin(){setup();mode='run';$('panel').classList.add('hide');tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
+$('start').onclick=begin;
+function showEnd(won){$('rules').classList.add('hide');$('result').classList.remove('hide');
+  if(won){try{localStorage.setItem('bunchin-level',level+1)}catch(e){}$('result').innerHTML=`${score[ME]} 対 ${score[CPU]}　勝ち！<br><span style="font-size:15px">${level} 人目の相手に勝った</span>`;level++;$('start').textContent=`つぎの相手へ（${level}人目）`}
+  else{$('result').innerHTML=`${score[ME]} 対 ${score[CPU]}　${score[ME]===score[CPU]?'ひきわけ':'まけ'}…<br><span style="font-size:15px">相手の文鎮を、強めにはじきだすのも手</span>`;$('start').textContent='もう一度'}
+  $('panel').classList.remove('hide');mode='title'}
+function update(dt){if(mode==='run'){if(phase==='moving'){physics(dt);if(!moving()){stones.forEach(s=>{s.vx=0;s.vy=0});settle()}}
+    else if(phase==='aim'&&turn===CPU){wait-=dt;if(wait<=0)cpuShot()}
+    else if(phase==='end'){endShow-=dt;if(endShow<=0)nextEnd()}}
+  if(mode==='win'||mode==='lose'){endT+=dt;if(endT>1)showEnd(mode==='win')}}
+function stone(x,y,team,a=1){cx.globalAlpha=a;Book.cutout(cx,p=>{p.beginPath();p.arc(x,y,SR,0,6.28)},team===ME?'#c9a24a':'#26222c',{shadow:4,grain:.45,edge:team===ME?'rgba(255,240,200,.8)':'rgba(160,150,190,.6)'});
+  cx.fillStyle=team===ME?'#8e6a2a':'#4a4458';Book.rr(cx,x-SR*.22,y-SR*.55,SR*.44,SR*.75,3);cx.fill();cx.globalAlpha=1}
+function draw(){Book.windowBegin(cx,W,H,win);cx.fillStyle='#3a2418';cx.fillRect(win.x,win.y,win.w,win.h);
+  Book.cutout(cx,p=>Book.rr(p,LN.x-6,LN.y-6,LN.w+12,LN.h+12,8),'#6a4128',{shadow:7,grain:.5,edge:'rgba(255,220,170,.4)'});
+  cx.fillStyle='#efe2c4';cx.fillRect(LN.x,LN.y,LN.w,LN.h);
+  // the target, drawn as ink rings on the page
+  [[1,'rgba(47,93,154,.55)'],[.66,'#efe2c4'],[.4,'rgba(142,47,42,.55)'],[.14,'#efe2c4']].forEach(([k,c])=>{cx.fillStyle=c;cx.beginPath();cx.arc(HX,HY,RR*k,0,6.28);cx.fill()});
+  cx.strokeStyle='rgba(120,90,60,.4)';cx.lineWidth=1;cx.beginPath();cx.moveTo(LN.x,HY);cx.lineTo(LN.x+LN.w,HY);cx.moveTo(HX,LN.y);cx.lineTo(HX,LN.y+LN.h);cx.stroke();
+  cx.strokeStyle='rgba(142,47,42,.5)';cx.lineWidth=2;cx.setLineDash([6,6]);cx.beginPath();cx.moveTo(LN.x,HOG);cx.lineTo(LN.x+LN.w,HOG);cx.stroke();cx.setLineDash([]);
+  cx.fillStyle='rgba(142,47,42,.6)';cx.font=`600 11px ${MINCHO}`;cx.textAlign='left';cx.textBaseline='bottom';cx.fillText('この線をこえないと取りのぞく',LN.x+6,HOG-3);
+  for(const s of stones)if(s.live)stone(s.x,s.y,s.team);
+  // the next stone waiting, with the pull guide
+  if(mode==='run'&&phase==='aim'){stone(LX,LY,turn,turn===ME?1:.85);if(drag&&turn===ME){const dx=LX-drag.x,dy=LY-drag.y,pull=Math.hypot(dx,dy);if(pull>12){const k=Math.min(1.05,pull/(LN.h*.22));
+    cx.strokeStyle='rgba(58,36,24,.5)';cx.lineWidth=2;cx.setLineDash([4,6]);cx.beginPath();cx.moveTo(LX,LY);cx.lineTo(LX+dx/pull*(LY-LN.y)*k,LY+dy/pull*(LY-LN.y)*k);cx.stroke();cx.setLineDash([]);cx.strokeStyle='rgba(58,36,24,.6)';cx.beginPath();cx.arc(LX+dx/pull*(LY-LN.y)*k,LY+dy/pull*(LY-LN.y)*k,SR,0,6.28);cx.stroke();cx.setLineDash([]);
+    cx.strokeStyle='rgba(201,162,74,.8)';cx.lineWidth=3;cx.beginPath();cx.moveTo(LX,LY);cx.lineTo(drag.x,drag.y);cx.stroke()}}}
+  if(phase==='end'&&mode==='run'){cx.fillStyle='rgba(58,36,24,.75)';Book.rr(cx,W/2-110,LN.y+LN.h*.55,220,46,10);cx.fill();cx.fillStyle='#fff3d0';cx.font=`800 20px ${MINCHO}`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText(endMsg,W/2,LN.y+LN.h*.55+23)}
+  Book.windowEnd(cx,win);
+  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 20px ${MINCHO}`;cx.fillStyle='#fff3d0';cx.fillText(`あなた ${score[ME]} 対 ${score[CPU]} 墨`,W/2,win.y+28);
+  cx.font=`600 13px ${MINCHO}`;cx.fillStyle='rgba(255,240,200,.9)';cx.fillText(`${level} 人目　`+(end>ENDS?'えんちょう　':`${end} / ${ENDS} 回り　`)+(mode==='run'&&phase==='aim'?(turn===ME?`あなたの番　のこり ${PER-thrown[ME]} こ`:`墨の番　のこり ${PER-thrown[CPU]} こ`):''),W/2,win.y+54)}
+function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
+$('start').textContent=`はじめる（${level}人目）`;setup();requestAnimationFrame(frame);
+window.__game={begin,step:update,throwStone,speedFor,get stones(){return stones},get turn(){return turn},get phase(){return phase},get mode(){return mode},get score(){return score},get geo(){return{HX,HY,LX,LY,RR,SR,LN}},set level(v){level=v}};
+})();
+</script>
+</body>
+</html>
