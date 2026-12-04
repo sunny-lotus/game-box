@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>えんぴつ橋</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../common/book.css">
+<script src="../common/book.js"></script>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  canvas{display:block;position:fixed;left:0;top:0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
+<div id="panel" class="bk-panel"><div class="bk-card">
+  <p class="chap">第 五 十 二 頁</p>
+  <h1>えんぴつ橋</h1>
+  <span class="orn-slot"></span>
+  <p id="rules">紙人形が、つんだ本から本へわたっていく。<br>画面を<b>おしているあいだ</b>えんぴつがのびて、<b>はなすと</b>ぱたんとたおれて橋になる。<br>短すぎても長すぎても落ちてしまう。<b>金の印</b>にぴったりだと、星がもらえる。<br>しおりは3本。決まった数の本をわたれば勝ち。</p>
+  <p id="result" class="big hide"></p>
+  <button id="start" class="bk-btn">はじめる</button>
+</div></div>
+<script>
+(()=>{
+const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
+const MUTE=/[?&]mute=1/.test(location.search);
+const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
+const BOOKC=['#8e2f2a','#2f5d9a','#4c7a4a','#b0843a','#6a4a8a','#2f7a7a','#a0522d'];
+let W,H,DPR,win,VW,GY;
+let level=1;try{level=Math.max(1,+localStorage.getItem('enpitsu-level')||1)}catch(e){}
+let mode='title',st='wait',pil=[],cur=0,L=0,ang=0,doll={x:0,y:0,vy:0},camX=0,camT=0,lives=3,crossed=0,goalN=8,stars=0,pops=[],t=0,last=0,endT=0,stT=0,ok=false,perfect=false,holding=false;
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
+  win={x:16,y:16,w:W-32,h:H-32,r:16};VW=Math.min(win.w,560);GY=win.y+win.h*.66}
+addEventListener('resize',resize);resize();
+let ac=null;
+function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+const R=(a,b)=>a+Math.random()*(b-a);
+const growSpeed=()=>VW*.62;
+function books(){const n=3+Math.floor(Math.random()*3),a=[];for(let i=0;i<n;i++)a.push({c:BOOKC[Math.floor(Math.random()*BOOKC.length)],h:R(.06,.1),dx:R(-.06,.06)});return a}
+function addPillar(){const p=pil[pil.length-1],k=Math.min(1,(level-1)/8);
+  const gap=VW*R(.12,.3+.15*k),w=VW*R(.2-.11*k,.3-.12*k);pil.push({x:p.x+p.w+gap,w,b:books()})}
+function setup(){goalN=Math.min(20,6+level*2);pil=[{x:0,w:VW*.3,b:books()}];for(let i=0;i<4;i++)addPillar();cur=0;L=0;ang=0;st='wait';lives=3;crossed=0;stars=0;pops=[];
+  camX=camT=pil[0].x+pil[0].w-VW*.3;doll={x:pil[0].x+pil[0].w-14,y:0,vy:0}}
+function release(){if(mode!=='run'||st!=='grow')return false;holding=false;st='fall';stT=0;tone(300,.06,'triangle',.05);return true}
+function press(){if(mode!=='run'||st!=='wait')return false;holding=true;st='grow';L=0;ang=0;return true}
+function settle(){const n=pil[cur+1],tip=pil[cur].x+pil[cur].w+L;ok=tip>=n.x&&tip<=n.x+n.w;const mid=n.x+n.w/2;perfect=ok&&Math.abs(tip-mid)<=Math.max(4,n.w*.06);
+  st='walk';stT=0;tone(ok?520:240,.1,'triangle',.06)}
+function update(dt){for(const p of pops){p.y-=30*dt;p.l-=dt}pops=pops.filter(p=>p.l>0);
+  camX+=(camT-camX)*Math.min(1,dt*6);
+  if(mode==='win'||mode==='lose'){endT+=dt;if(endT>1.8)showEnd(mode==='win');if(mode==='lose'&&doll.y<H){doll.vy+=900*dt;doll.y+=doll.vy*dt}return}
+  if(mode!=='run')return;stT+=dt;
+  if(st==='grow'){L+=growSpeed()*dt;if(L>VW*1.2)L=VW*1.2;if(Math.floor(L/18)!==Math.floor((L-growSpeed()*dt)/18))tone(700+L*.4,.02,'square',.01)}
+  else if(st==='fall'){ang=Math.min(Math.PI/2,ang+dt*(2+ang*10));if(ang>=Math.PI/2){tone(180,.08,'sine',.08);settle()}}
+  else if(st==='walk'){const n=pil[cur+1],end=ok?n.x+n.w-14:pil[cur].x+pil[cur].w+L+6;doll.x=Math.min(end,doll.x+VW*.55*dt);
+    if(doll.x>=end){if(ok){cur++;crossed++;if(perfect){stars++;pops.push({x:n.x+n.w/2,y:GY-40,l:1,txt:'ぴったり'});tone(880,.12,'triangle',.07);tone(1175,.15,'triangle',.06,.08)}
+        addPillar();camT=pil[cur].x+pil[cur].w-VW*.3;L=0;ang=0;st='wait';
+        if(crossed>=goalN){mode='win';endT=0;tone(523,.15,'triangle',.08);tone(659,.15,'triangle',.08,.12);tone(784,.35,'triangle',.08,.24)}}
+      else{st='drop';stT=0;doll.vy=0;tone(260,.4,'sine',.08,0,.5)}}}
+  else if(st==='drop'){doll.vy+=900*dt;doll.y+=doll.vy*dt;ang=Math.min(Math.PI,ang+dt*3);
+    if(stT>1){lives--;if(lives<=0){mode='lose';endT=0;return}doll={x:pil[cur].x+pil[cur].w-14,y:0,vy:0};L=0;ang=0;st='wait'}}}
+cv.addEventListener('pointerdown',e=>{press()});addEventListener('pointerup',()=>{release()});addEventListener('pointercancel',()=>{release()});
+addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat){press();e.preventDefault()}});addEventListener('keyup',e=>{if(e.code==='Space')release()});
+function begin(){setup();mode='run';$('panel').classList.add('hide');tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
+$('start').onclick=begin;
+function showEnd(won){$('rules').classList.add('hide');$('result').classList.remove('hide');
+  if(won){try{localStorage.setItem('enpitsu-level',level+1)}catch(e){}$('result').innerHTML=`${goalN} 冊の本をわたりきった！<br><span style="font-size:15px">ぴったりの星 ${stars} こ</span>`;level++;$('start').textContent=`つぎの本だなへ（${level}だんめ）`}
+  else{$('result').innerHTML=`しおりがなくなった…<br><span style="font-size:15px">${crossed} 冊までわたれた。すきまの長さを見てからおそう</span>`;$('start').textContent='もう一度'}
+  $('panel').classList.remove('hide');mode='title'}
+const sx=x=>win.x+(win.w-VW)/2+(x-camX);
+function drawPillar(p){const x=sx(p.x);if(x>win.x+win.w+20||x+p.w<win.x-20)return;
+  // books stacked from the floor up to the top, with the cover on top
+  let y=win.y+win.h;const bh=(win.y+win.h-GY);let k=0;while(y>GY+2){const b=p.b[k%p.b.length],h=Math.min(y-GY,bh*b.h*2.4+8);const ox=k===0?0:b.dx*p.w*.4;
+      cx.fillStyle=b.c;cx.fillRect(x+ox,y-h,p.w,h);cx.fillStyle='rgba(255,240,200,.25)';cx.fillRect(x+ox,y-h+3,p.w,2);cx.fillRect(x+ox,y-5,p.w,2);cx.fillStyle='#efe2c4';cx.fillRect(x+ox+p.w-4,y-h+2,4,h-4);y-=h;k++}
+  cx.fillStyle='#efe2c4';cx.fillRect(x,GY,p.w,4);
+  // the gold mark at the middle
+  cx.fillStyle='#e9c25a';cx.fillRect(x+p.w/2-Math.max(4,p.w*.06),GY,Math.max(8,p.w*.12),4)}
+function drawDoll(x,y){cx.save();cx.translate(x,y);const s=VW/250,bob=st==='walk'?Math.sin(t*20)*1.5:0;cx.translate(0,bob);
+  cx.fillStyle='#f4ead0';cx.strokeStyle='#8a6a40';cx.lineWidth=1.2;cx.beginPath();cx.moveTo(-7*s,0);cx.lineTo(7*s,0);cx.lineTo(5*s,-16*s);cx.lineTo(-5*s,-16*s);cx.closePath();cx.fill();cx.stroke();
+  cx.beginPath();cx.arc(0,-22*s,7*s,0,6.28);cx.fill();cx.stroke();cx.fillStyle='#4a3020';cx.beginPath();cx.arc(-2.4*s,-22.5*s,1.1*s,0,6.28);cx.arc(2.6*s,-22.5*s,1.1*s,0,6.28);cx.fill();
+  cx.fillStyle='#8e2f2a';cx.fillRect(-5*s,-12*s,10*s,2.5*s);cx.restore()}
+function drawPencil(){if(st==='wait'&&L===0)return;const p=pil[cur],bx=sx(p.x+p.w),by=GY;cx.save();cx.translate(bx,by);cx.rotate(ang-Math.PI/2);const w=5;
+  cx.fillStyle='#e8b83a';cx.fillRect(0,-w,L-8,w*2);cx.fillStyle='#d9a12a';cx.fillRect(0,0,L-8,w);cx.fillStyle='#c97a8a';cx.fillRect(-1,-w,6,w*2);cx.fillStyle='#b0b0b8';cx.fillRect(5,-w,3,w*2);
+  if(L>8){cx.fillStyle='#efd9b0';cx.beginPath();cx.moveTo(L-8,-w);cx.lineTo(L,0);cx.lineTo(L-8,w);cx.fill();cx.fillStyle='#333';cx.beginPath();cx.moveTo(L-3,-2);cx.lineTo(L,0);cx.lineTo(L-3,2);cx.fill()}cx.restore()}
+function draw(){Book.windowBegin(cx,W,H,win);
+  const bg=cx.createLinearGradient(0,win.y,0,win.y+win.h);bg.addColorStop(0,'#2e2238');bg.addColorStop(1,'#5a3a2a');cx.fillStyle=bg;cx.fillRect(win.x,win.y,win.w,win.h);
+  // far shelves: rows of spines sliding slowly
+  for(let r=0;r<3;r++){const y=win.y+110+r*70,off=(camX*.25)%40;for(let i=-1;i<win.w/20+2;i++){const x=win.x+i*20-off+((r*7)%20),h=40+((i*37+r*13)%18);cx.fillStyle=`rgba(${120+((i*53)%60)},${80+((i*29)%40)},${70+((i*17)%50)},.22)`;cx.fillRect(x,y+50-h,16,h)}
+    cx.fillStyle='rgba(30,18,12,.35)';cx.fillRect(win.x,y+50,win.w,6)}
+  // lamp glow
+  const lg=cx.createRadialGradient(win.x+win.w*.8,win.y+90,10,win.x+win.w*.8,win.y+90,win.w*.7);lg.addColorStop(0,'rgba(255,210,140,.22)');lg.addColorStop(1,'rgba(255,210,140,0)');cx.fillStyle=lg;cx.fillRect(win.x,win.y,win.w,win.h);
+  for(const p of pil)drawPillar(p);
+  drawPencil();
+  drawDoll(sx(doll.x),GY+doll.y);
+  for(const p of pops){cx.globalAlpha=Math.max(0,p.l);cx.fillStyle='#f3d27a';cx.font=`800 16px ${MINCHO}`;cx.textAlign='center';cx.fillText(p.txt,sx(p.x),p.y);cx.globalAlpha=1}
+  if(mode==='run'&&st==='wait'&&crossed===0&&lives===3){cx.fillStyle=`rgba(255,240,200,${.6+.3*Math.sin(t*4)})`;cx.font=`600 14px ${MINCHO}`;cx.textAlign='center';cx.fillText('おしているあいだ、えんぴつがのびる',W/2,GY+60)}
+  Book.windowEnd(cx,win);
+  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 22px ${MINCHO}`;cx.fillStyle='#fff3d0';cx.fillText(`${level} だんめの本だな`,W/2,win.y+28);
+  cx.font=`600 13px ${MINCHO}`;cx.fillStyle='rgba(255,240,200,.9)';cx.fillText(`わたった本 ${crossed} / ${goalN}　しおり ${lives} 本　星 ${stars}`,W/2,win.y+54)}
+function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
+setup();$('start').textContent=`はじめる（${level}だんめ）`;requestAnimationFrame(frame);
+window.__game={begin,press,release,step:update,get st(){return st},get mode(){return mode},get L(){return L},get need(){const p=pil[cur],n=pil[cur+1];return{min:n.x-p.x-p.w,max:n.x+n.w-p.x-p.w,mid:n.x+n.w/2-p.x-p.w}},get crossed(){return crossed},get lives(){return lives},get stars(){return stars},get speed(){return growSpeed()},set level(v){level=v}};
+})();
+</script>
+</body>
+</html>
