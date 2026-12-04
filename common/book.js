@@ -100,7 +100,8 @@
     kakomi:{no:'第四十七頁',title:'ます囲み',sub:'4つめの線で、ますをもらう',art:'boxes'},
     nijimi:{no:'第四十八頁',title:'にじみ染め',sub:'筆のすみから、紙いちめんを1色に',art:'flood'},
     kirinuki:{no:'第四十九頁',title:'切り抜き帖',sub:'おおいを切って、下の絵を出す',art:'xonix'},
-    yottsu:{no:'第五十頁',title:'よっつ灯し',sub:'墨より先に、灯りを4つ',art:'connect4'}
+    yottsu:{no:'第五十頁',title:'よっつ灯し',sub:'墨より先に、灯りを4つ',art:'connect4'},
+    tourou:{no:'第五十一頁',title:'灯籠のぼり',sub:'手鏡で、灯籠をまもる',art:'riseup'}
   };
   function drawArt(g,kind,cx0,cy0,r){
     let sd=11;const rnd=()=>((sd=(sd*16807)%2147483647)/2147483647);
@@ -175,6 +176,11 @@
       g.fillStyle='#e9dcbc';g.beginPath();g.rect(x0-s*.2,y0-s*.2,s*7.4,s*6.4);for(let c=0;c<7;c++)for(let q=0;q<6;q++){const x=x0+(c+.5)*s,y=y0+(q+.5)*s;g.moveTo(x+s*.4,y);g.arc(x,y,s*.4,0,Math.PI*2)}g.fill('evenodd');
       for(const k in on){const[c,q]=k.split(',').map(Number);g.fillStyle=on[k]===1?'#f0c45a':'#2a2236';g.beginPath();g.arc(x0+(c+.5)*s,y0+(q+.5)*s,s*.36,0,6.28);g.fill()}
       g.strokeStyle='rgba(255,230,150,.9)';g.lineWidth=r*.04;g.beginPath();g.moveTo(x0+.5*s,y0+5.5*s);g.lineTo(x0+3.5*s,y0+2.5*s);g.stroke()}
+    else if(kind==='riseup'){const bg=g.createLinearGradient(0,cy0-r,0,cy0+r);bg.addColorStop(0,'#22264a');bg.addColorStop(1,'#4a3a6a');g.fillStyle=bg;g.fillRect(cx0-r,cy0-r,2*r,2*r);
+      const gl=g.createRadialGradient(cx0,cy0+r*.4,2,cx0,cy0+r*.4,r*.5);gl.addColorStop(0,'rgba(255,190,100,.5)');gl.addColorStop(1,'rgba(255,190,100,0)');g.fillStyle=gl;g.fillRect(cx0-r,cy0-r*.1,2*r,r);
+      const L=r*.2,x=cx0,y=cy0+r*.42;g.fillStyle='#f2a45a';g.beginPath();g.moveTo(x-L*.8,y-L);g.lineTo(x+L*.8,y-L);g.quadraticCurveTo(x+L*1.15,y,x+L*.7,y+L);g.lineTo(x-L*.7,y+L);g.quadraticCurveTo(x-L*1.15,y,x-L*.8,y-L);g.fill();
+      g.fillStyle='#e8c46a';g.strokeStyle='#6a4a18';g.lineWidth=r*.025;g.beginPath();g.arc(cx0+r*.08,cy0,r*.17,0,6.28);g.fill();g.stroke();
+      [[-.45,-.5,.11,'#efe2c4'],[.4,-.45,.14,'#262034'],[-.15,-.7,.09,'#efe2c4'],[.65,-.1,.08,'#efe2c4'],[-.6,-.05,.1,'#efe2c4']].forEach(([a,b,q,c])=>{g.fillStyle=c;g.beginPath();g.arc(cx0+a*r,cy0+b*r,q*r,0,6.28);g.fill()})}
     else if(kind==='hanoi'){g.fillStyle='#3a2418';g.fillRect(cx0-r,cy0-r,2*r,2*r);g.fillStyle='#7a4a2a';g.fillRect(cx0-r,cy0+r*.45,2*r,r*.1);const C=['#8e2f2a','#b0843a','#4c6b4a','#2f5d9a'],bh=r*.13;
       [[0,[4,3]],[1,[1]],[2,[2]]].forEach(([p,ks])=>ks.forEach((k,i)=>{const w=r*(.2+.12*k),x=cx0-r*.65+p*r*.65-w/2,y=cy0+r*.45-(i+1)*bh;g.fillStyle=C[k-1];g.fillRect(x,y,w,bh-1.5);g.fillStyle='#d9b45a';g.fillRect(x+2,y+1,1.5,bh-3.5)}))}
     else if(kind==='sudoku'){g.fillStyle='#efe2c4';g.fillRect(cx0-r,cy0-r,2*r,2*r);const s=r*.38,x0=cx0-2*s,y0=cy0-2*s,K=['一','二','三','四'];const m=[[1,0,3,0],[0,4,0,2],[2,0,4,0],[0,3,0,1]];

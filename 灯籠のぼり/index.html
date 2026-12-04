@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>灯籠のぼり</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../common/book.css">
+<script src="../common/book.js"></script>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  canvas{display:block;position:fixed;left:0;top:0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
+<div id="panel" class="bk-panel"><div class="bk-card">
+  <p class="chap">第 五 十 一 頁</p>
+  <h1>灯籠のぼり</h1>
+  <span class="orn-slot"></span>
+  <p id="rules">紙の灯籠が、夜空をゆっくりのぼっていく。<br>上から<b>紙玉</b>や<b>墨玉</b>が、横からは<b>はぐれ紙玉</b>がせまってくるので、指でうごかす<b>金の手鏡</b>でおしのけよう。<br>灯籠に何かがふれたら、おしまい。<br><b>星の高さ</b>までとどけば勝ち。</p>
+  <p id="result" class="big hide"></p>
+  <button id="start" class="bk-btn">はじめる</button>
+</div></div>
+<script>
+(()=>{
+const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
+const MUTE=/[?&]mute=1/.test(location.search);
+const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
+const RS=26,RL=20,STEP=1/120,GRAV=520;
+let W,H,DPR,win,LX,LY;
+let level=1;try{level=Math.max(1,+localStorage.getItem('tourou-level')||1)}catch(e){}
+let sweepT=0,warn=null;let mode='title',cam=0,speed=70,goal=2400,objs=[],nextY=0,S={x:0,y:0,vx:0,vy:0,px:0,py:0},tx=0,ty=0,acc=0,t=0,last=0,endT=0,hitObj=null,sparks=[],clouds=[];
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
+  win={x:16,y:16,w:W-32,h:H-32,r:16};LX=W/2;LY=win.y+win.h*.74}
+addEventListener('resize',resize);resize();
+let ac=null;
+function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+const R=(a,b)=>a+Math.random()*(b-a);
+function add(x,wy,r,kind='paper',vx=0){objs.push({x,wy,r,kind,vx,vy:0,dyn:false,mover:vx!==0,rot:Math.random()*6})}
+// formations arrive from above; harder ones unlock with the level
+function spawn(){const x0=win.x,ww=win.w,y=nextY,kinds=['scatter','row','column'];if(level>=2)kinds.push('cluster');if(level>=3)kinds.push('movers');if(level>=5)kinds.push('ink');
+  kinds.push('comet');if(level>=4)kinds.push('comet');const k=kinds[Math.floor(Math.random()*kinds.length)];let h=0;
+  if(k==='scatter'){const n=3+Math.floor(Math.random()*(2+Math.min(4,level)));for(let i=0;i<n;i++)add(R(x0+20,x0+ww-20),y-R(0,120),R(10,22));h=140}
+  else if(k==='row'){const r=R(12,16),gap=R(x0+40,x0+ww-40);for(let x=x0+r;x<x0+ww-r;x+=r*2.05)if(Math.abs(x-gap)>45)add(x,y,r);h=60}
+  else if(k==='column'){const cxp=LX+R(-30,30),n=4+Math.floor(Math.random()*3),r=R(12,17);for(let i=0;i<n;i++)add(cxp,y-i*r*2.05,r);h=n*r*2+20}
+  else if(k==='cluster'){const r=13,c0=LX+R(-60,60);for(let a=0;a<3;a++)for(let b=0;b<3;b++)add(c0+(a-1)*r*2.05,y-b*r*2.05,r);h=90}
+  else if(k==='movers'){for(let i=0;i<2;i++)add(R(x0+30,x0+ww-30),y-i*70,R(14,20),'paper',(Math.random()<.5?-1:1)*R(80,130));h=150}
+  else if(k==='comet'){// thrown in from a side, aimed at the lantern: a mirror parked above it will not stop this one
+    const n=level>=6?2:1;for(let i=0;i<n;i++){const side=Math.random()<.5?-1:1,x=LX+side*(win.w*.5-18),wy=y-i*90,y0=wy+cam,dy=LY-y0,tt=(-speed+Math.sqrt(speed*speed+2*GRAV*dy))/GRAV;
+      add(x,wy,R(11,15));const o=objs[objs.length-1];o.dyn=true;o.vx=(LX-x)/tt*R(.92,1.05);o.comet=true}h=120}
+  else if(k==='ink'){add(LX+R(-40,40),y,R(24,30),'ink');add(R(x0+30,x0+ww-30),y-60,R(10,16));h=90}
+  nextY=y-h-R(150,240)+Math.min(60,level*6)}
+function setup(){objs=[];cam=0;speed=Math.min(110,66+level*5);goal=2000+Math.min(level,10)*350;nextY=-140;S={x:LX,y:LY-130,vx:0,vy:0,px:LX,py:LY-130};tx=S.x;ty=S.y;hitObj=null;sparks=[];sweepT=4;warn=null;
+  clouds=[];for(let i=0;i<7;i++)clouds.push({x:R(0,1),y:R(0,1),s:R(.6,1.3),d:R(.15,.45)})}
+function wake(o){o.float=false;if(!o.dyn){o.dyn=true;o.mover=false}}
+function physics(dt){cam+=speed*dt;
+  // sweepers cross at the lantern's height after a warning mark on the side
+  sweepT-=dt;if(!warn&&sweepT<1.1){warn={side:Math.random()<.5?-1:1,y:LY+R(-60,8)}}
+  if(warn&&sweepT<=0){const x=warn.side<0?win.x-14:win.x+win.w+14;add(x,warn.y-cam,13);const o=objs[objs.length-1];o.float=true;o.vx=-warn.side*Math.min(240,150+level*8);warn=null;sweepT=Math.max(3.2,8-level*.5)+R(0,2);tone(880,.06,'triangle',.03)}
+  // the hand mirror follows the finger target
+  S.px=S.x;S.py=S.y;{const dx=tx-S.x,dy=ty-S.y,d=Math.hypot(dx,dy),mx=2400*dt,k=d>mx?mx/d:1;S.x+=dx*k;S.y+=dy*k}S.vx=(S.x-S.px)/dt;S.vy=(S.y-S.py)/dt;
+  for(const o of objs){if(o.float){o.x+=o.vx*dt;o.wy-=speed*dt;continue}if(o.mover){o.x+=o.vx*dt;if(o.x<win.x+o.r||o.x>win.x+win.w-o.r)o.vx=-o.vx}
+    else if(o.dyn){o.vy+=GRAV*dt;o.x+=o.vx*dt;o.wy+=o.vy*dt;o.vx*=.996;o.vy*=.996;o.rot+=o.vx*dt*.03}
+    if(o.x<win.x+o.r){o.x=win.x+o.r;o.vx=Math.abs(o.vx)*.5}if(o.x>win.x+win.w-o.r){o.x=win.x+win.w-o.r;o.vx=-Math.abs(o.vx)*.5}}
+  // mirror vs objects
+  for(const o of objs){const sy=o.wy+cam,dx=o.x-S.x,dy=sy-S.y,d=Math.hypot(dx,dy),m=RS+o.r;if(d<m&&d>0){const nx=dx/d,ny=dy/d;wake(o);o.x+=nx*(m-d);o.wy+=ny*(m-d);
+      const rv=(o.vx-S.vx)*nx+(o.vy-S.vy)*ny;if(rv<0){o.vx-=1.4*rv*nx;o.vy-=1.4*rv*ny}const sp=Math.hypot(o.vx,o.vy);if(sp>900){o.vx*=900/sp;o.vy*=900/sp}
+      if(-rv>200&&Math.random()<.3)tone(300+Math.random()*200,.05,'triangle',.03)}}
+  // objects vs objects
+  for(let i=0;i<objs.length;i++)for(let j=i+1;j<objs.length;j++){const a=objs[i],b=objs[j],dx=b.x-a.x,dy=b.wy-a.wy,m=a.r+b.r;if(Math.abs(dx)>m||Math.abs(dy)>m)continue;const d=Math.hypot(dx,dy);if(d>=m-.5||d===0)continue;
+    if(!a.dyn&&!b.dyn)continue;wake(a);wake(b);const nx=dx/d,ny=dy/d,ma=a.r*a.r*(a.kind==='ink'?3:1),mb=b.r*b.r*(b.kind==='ink'?3:1),ov=m-d,ta=mb/(ma+mb),tb=ma/(ma+mb);
+    a.x-=nx*ov*ta;a.wy-=ny*ov*ta;b.x+=nx*ov*tb;b.wy+=ny*ov*tb;const rv=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny;if(rv<0){const jj=-1.5*rv/(1/ma+1/mb);a.vx-=jj/ma*nx;a.vy-=jj/ma*ny;b.vx+=jj/mb*nx;b.vy+=jj/mb*ny}}
+  // the lantern
+  for(const o of objs){const sy=o.wy+cam;if(Math.hypot((o.x-LX)*1,(sy-LY)*.9)<RL+o.r-2){hitObj=o;mode='lose';endT=0;tone(180,.4,'sawtooth',.06,0,.4);for(let k=0;k<24;k++)sparks.push({x:LX,y:LY,vx:R(-160,160),vy:R(-200,60),l:1});return}}
+  objs=objs.filter(o=>o.wy+cam<H+80&&(!o.float||(o.x>win.x-40&&o.x<win.x+win.w+40)));while(nextY+cam>-200)spawn();
+  if(cam>=goal){mode='win';endT=0;tone(523,.15,'triangle',.08);tone(659,.15,'triangle',.08,.12);tone(784,.35,'triangle',.08,.24);for(let k=0;k<30;k++)sparks.push({x:LX,y:LY-20,vx:R(-180,180),vy:R(-260,-40),l:1,gold:1})}}
+function update(dt){for(const s of sparks){s.x+=s.vx*dt;s.y+=s.vy*dt;s.vy+=300*dt;s.l-=dt*.9}sparks=sparks.filter(s=>s.l>0);
+  if(mode==='run'){acc+=dt;while(acc>=STEP&&mode==='run'){acc-=STEP;physics(STEP)}}
+  else if(mode==='win'||mode==='lose'){endT+=dt;if(mode==='win')cam+=speed*dt*2;if(endT>2)showEnd(mode==='win')}}
+// relative drag: the mirror moves with the finger's motion
+let pd=null;
+cv.addEventListener('pointerdown',e=>{if(mode!=='run')return;pd={x:e.clientX,y:e.clientY};try{cv.setPointerCapture(e.pointerId)}catch(_){}});
+cv.addEventListener('pointermove',e=>{if(!pd||mode!=='run')return;setMirror(tx+(e.clientX-pd.x)*1.2,ty+(e.clientY-pd.y)*1.2);pd={x:e.clientX,y:e.clientY}});
+addEventListener('pointerup',()=>pd=null);
+function setMirror(x,y){tx=Math.max(win.x+RS,Math.min(win.x+win.w-RS,x));ty=Math.max(win.y+80,Math.min(win.y+win.h-RS,y))}
+function begin(){setup();mode='run';acc=0;$('panel').classList.add('hide');tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
+$('start').onclick=begin;
+function showEnd(won){$('rules').classList.add('hide');$('result').classList.remove('hide');
+  if(won){try{localStorage.setItem('tourou-level',level+1)}catch(e){}$('result').innerHTML=`星の高さにとどいた！<br><span style="font-size:15px">灯籠は ${Math.round(goal/100)} 段のぼった</span>`;level++;$('start').textContent=`つぎの夜へ（${level}夜目）`}
+  else{$('result').innerHTML=`灯籠にあたってしまった…<br><span style="font-size:15px">${Math.round(cam/goal*100)}% までのぼった。手鏡は灯籠の少し上で待とう</span>`;$('start').textContent='もう一度'}
+  $('panel').classList.remove('hide');mode='title'}
+function paperBall(o,x,y){if(o.kind==='ink'){cx.fillStyle='#262034';cx.beginPath();for(let k=0;k<=14;k++){const a=k/14*6.283,rr=o.r*(1+.1*Math.sin(a*4+o.rot));k?cx.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr):cx.moveTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr)}cx.fill();
+    cx.strokeStyle='rgba(200,180,240,.6)';cx.lineWidth=1.5;cx.stroke();cx.fillStyle='rgba(220,200,255,.25)';cx.beginPath();cx.arc(x-o.r*.3,y-o.r*.35,o.r*.22,0,6.28);cx.fill();return}
+  const g=cx.createRadialGradient(x-o.r*.35,y-o.r*.35,o.r*.1,x,y,o.r);g.addColorStop(0,'#fbf3dc');g.addColorStop(1,o.mover?'#e0c090':'#d6c49a');cx.fillStyle=g;cx.beginPath();cx.arc(x,y,o.r,0,6.28);cx.fill();if(o.comet){cx.strokeStyle='rgba(255,220,160,.35)';cx.lineWidth=o.r*.8;cx.beginPath();cx.moveTo(x,y);cx.lineTo(x-o.vx*.06,y-(o.vy+speed)*.06);cx.stroke()}
+  cx.strokeStyle='rgba(120,90,50,.45)';cx.lineWidth=1;cx.beginPath();for(let k=0;k<3;k++){const a=o.rot+k*2.1;cx.moveTo(x+Math.cos(a)*o.r*.2,y+Math.sin(a)*o.r*.2);cx.lineTo(x+Math.cos(a+.5)*o.r*.85,y+Math.sin(a+.5)*o.r*.85)}cx.stroke();
+  cx.strokeStyle='rgba(110,80,40,.6)';cx.beginPath();cx.arc(x,y,o.r,0,6.28);cx.stroke()}
+function lantern(x,y){const fl=.85+.15*Math.sin(t*9)+.05*Math.sin(t*23);
+  const gl=cx.createRadialGradient(x,y,4,x,y,RL*3.2);gl.addColorStop(0,`rgba(255,190,100,${.45*fl})`);gl.addColorStop(1,'rgba(255,190,100,0)');cx.fillStyle=gl;cx.beginPath();cx.arc(x,y,RL*3.2,0,6.28);cx.fill();
+  cx.fillStyle='#f2a45a';cx.beginPath();cx.moveTo(x-RL*.8,y-RL*1.05);cx.lineTo(x+RL*.8,y-RL*1.05);cx.quadraticCurveTo(x+RL*1.15,y,x+RL*.7,y+RL*.95);cx.lineTo(x-RL*.7,y+RL*.95);cx.quadraticCurveTo(x-RL*1.15,y,x-RL*.8,y-RL*1.05);cx.fill();
+  const ig=cx.createRadialGradient(x,y+RL*.4,1,x,y+RL*.3,RL);ig.addColorStop(0,`rgba(255,250,200,${fl})`);ig.addColorStop(1,'rgba(255,200,120,0)');cx.fillStyle=ig;cx.fill();
+  cx.strokeStyle='rgba(150,70,30,.5)';cx.lineWidth=1;for(const k of[-.4,0,.4]){cx.beginPath();cx.moveTo(x+RL*k*1.6,y-RL*1.05);cx.lineTo(x+RL*k*1.4,y+RL*.95);cx.stroke()}
+  cx.fillStyle='#7a4a2a';cx.fillRect(x-RL*.75,y+RL*.92,RL*1.5,3);cx.fillStyle='#fff3c0';cx.beginPath();cx.ellipse(x,y+RL*.62,2.5,4.5*fl,0,0,6.28);cx.fill()}
+function mirror(x,y){cx.fillStyle='rgba(255,230,150,.18)';cx.beginPath();cx.arc(x,y,RS*1.35,0,6.28);cx.fill();
+  const g=cx.createRadialGradient(x-RS*.3,y-RS*.3,2,x,y,RS);g.addColorStop(0,'#fff8dc');g.addColorStop(.6,'#e8c46a');g.addColorStop(1,'#a87a28');cx.fillStyle=g;cx.beginPath();cx.arc(x,y,RS,0,6.28);cx.fill();
+  cx.strokeStyle='#6a4a18';cx.lineWidth=2;cx.stroke();cx.strokeStyle='rgba(255,250,230,.8)';cx.lineWidth=1.3;cx.beginPath();cx.arc(x,y,RS*.68,0,6.28);cx.stroke();
+  cx.beginPath();for(let k=0;k<5;k++){const a=-Math.PI/2+k*Math.PI*4/5,rr=RS*.38;k?cx.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr):cx.moveTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr)}cx.closePath();cx.stroke()}
+function draw(){Book.windowBegin(cx,W,H,win);
+  const k=Math.min(1,cam/Math.max(1,goal)),bg=cx.createLinearGradient(0,win.y,0,win.y+win.h);bg.addColorStop(0,`hsl(${235+k*20},45%,${14+k*4}%)`);bg.addColorStop(1,`hsl(${265-k*30},35%,${30-k*8}%)`);cx.fillStyle=bg;cx.fillRect(win.x,win.y,win.w,win.h);
+  cx.fillStyle='rgba(255,245,210,.7)';for(let i=0;i<46;i++){const x=win.x+((i*137.5)%win.w),y=win.y+(((i*91.3)+cam*.12)%win.h);cx.fillRect(x,y,1.6,1.6)}
+  for(const c of clouds){const x=win.x+c.x*win.w,y=win.y+((c.y*win.h*1.6+cam*c.d)%(win.h*1.6))-win.h*.3;cx.fillStyle=`rgba(230,215,240,${.10+c.d*.25})`;
+    for(let j=0;j<4;j++){cx.beginPath();cx.arc(x+j*22*c.s,y+(j%2)*6,20*c.s,0,6.28);cx.fill()}}
+  // the goal: a ribbon of stars
+  const gy=LY-(goal-cam);if(gy>win.y-20){cx.strokeStyle='rgba(255,220,120,.8)';cx.setLineDash([6,6]);cx.lineWidth=2;cx.beginPath();cx.moveTo(win.x,gy);cx.lineTo(win.x+win.w,gy);cx.stroke();cx.setLineDash([]);
+    for(let i=0;i<6;i++){const x=win.x+win.w*(i+.5)/6;cx.fillStyle='#f3d27a';cx.beginPath();for(let q=0;q<10;q++){const a=-Math.PI/2+q*Math.PI/5,rr=q%2?4:9;q?cx.lineTo(x+Math.cos(a)*rr,gy+Math.sin(a)*rr):cx.moveTo(x+Math.cos(a)*rr,gy+Math.sin(a)*rr)}cx.fill()}}
+  for(const o of objs){const y=o.wy+cam;if(y<win.y-40)continue;paperBall(o,o.x,y)}
+  if(warn&&mode==='run'){const x=warn.side<0?win.x+10:win.x+win.w-10,a=.5+.5*Math.sin(t*20);cx.fillStyle=`rgba(255,200,120,${a})`;cx.beginPath();cx.moveTo(x,warn.y-10);cx.lineTo(x-warn.side*14,warn.y);cx.lineTo(x,warn.y+10);cx.fill()}
+  if(mode!=='lose'||Math.floor(endT*8)%2===0)lantern(LX,LY-(mode==='win'?endT*endT*60:0));
+  if(mode==='run'||mode==='win')mirror(S.x,S.y);
+  {const hb=cx.createLinearGradient(0,win.y,0,win.y+96);hb.addColorStop(0,'rgba(18,14,36,.9)');hb.addColorStop(.7,'rgba(18,14,36,.55)');hb.addColorStop(1,'rgba(18,14,36,0)');cx.fillStyle=hb;cx.fillRect(win.x,win.y,win.w,96)}
+  for(const s of sparks){cx.globalAlpha=Math.max(0,s.l);cx.fillStyle=s.gold?'#f3d27a':'#f2a45a';cx.fillRect(s.x-2,s.y-2,4,4);cx.globalAlpha=1}
+  Book.windowEnd(cx,win);
+  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 22px ${MINCHO}`;cx.fillStyle='#fff3d0';cx.fillText(`${level} 夜目`,W/2,win.y+28);
+  const bw=Math.min(220,win.w-90),bx=W/2-bw/2,by=win.y+52;cx.fillStyle='rgba(0,0,0,.35)';cx.fillRect(bx,by,bw,6);cx.fillStyle='#f3d27a';cx.fillRect(bx,by,bw*Math.min(1,cam/goal),6);
+  cx.font=`600 12px ${MINCHO}`;cx.fillStyle='rgba(255,240,200,.85)';cx.fillText(`星の高さまで ${Math.max(0,Math.ceil((goal-cam)/100))} 段`,W/2,win.y+70)}
+function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
+setup();$('start').textContent=`はじめる（${level}夜目）`;requestAnimationFrame(frame);
+window.__game={begin,step:update,setMirror,get objs(){return objs},get mirror(){return{x:S.x,y:S.y}},get target(){return{x:tx,y:ty}},get cam(){return cam},get goal(){return goal},get mode(){return mode},get lantern(){return{x:LX,y:LY}},set level(v){level=v}};
+})();
+</script>
+</body>
+</html>
