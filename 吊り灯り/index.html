@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>吊り灯り</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../common/book.css">
+<script src="../common/book.js"></script>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  canvas{display:block;position:fixed;left:0;top:0}
+  #tools{position:fixed;left:0;right:0;bottom:28px;display:flex;justify-content:center;z-index:5}
+  #tools .bk-btn.sub{background:#f3e7cc;margin:0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
+<div id="tools"><button id="redo" class="bk-btn sub">はじめから</button></div>
+<div id="panel" class="bk-panel"><div class="bk-card">
+  <p class="chap">第 四 十 一 頁</p>
+  <h1>吊り灯り</h1>
+  <span class="orn-slot"></span>
+  <p id="rules">ひもで吊られた<b>灯りの玉</b>。指で<b>なぞってひもを切り</b>、下の<b>紙のランタン</b>に入れよう。<br>切るじゅんばんとタイミングで、玉のゆれ方がかわる。<br><b>墨のしみ</b>にふれたり、頁の外へ落ちたらやりなおし。星のかけらも3つ集めてみよう。</p>
+  <p id="result" class="big hide"></p>
+  <button id="start" class="bk-btn">はじめる</button>
+</div></div>
+<script>
+(()=>{
+const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
+const MUTE=/[?&]mute=1/.test(location.search);
+const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
+// world: x 0..1, y 0..1.6, y grows downward
+const WH=1.6,G=1.6,BR=.04,LW=.24,DT=1/120;
+// a: rope anchors, b: ball start, l: lantern [x,y,swing amplitude,speed], h: ink blots [x,y,r], s: star bits
+const LEVELS=[
+  {b:[.5,.45],a:[[.5,.1]],l:[.5,1.42,0,0],h:[],s:[[.5,.75],[.5,.95],[.5,1.15]]},
+  {b:[.5,.4],a:[[.15,.15],[.85,.15]],l:[.8,1.42,0,0],h:[],s:[[.72,.62],[.82,.9],[.8,1.15]]},
+  {b:[.35,.35],a:[[.1,.12],[.62,.2]],l:[.22,1.42,0,0],h:[[.6,1.05,.1]],s:[[.35,.7],[.25,.95],[.22,1.2]]},
+  {b:[.5,.5],a:[[.15,.2],[.5,.06],[.85,.2]],l:[.18,1.42,0,0],h:[[.55,1.1,.11]],s:[[.47,.54],[.36,.66],[.25,.95]]},
+  {b:[.7,.35],a:[[.92,.1]],l:[.5,1.42,.3,1.1],h:[],s:[[.74,.51],[.76,.72],[.78,1.02]]},
+  {b:[.5,.35],a:[[.2,.1],[.8,.1]],l:[.5,1.42,0,0],h:[[.5,1.0,.12]],s:[[.84,.49],[.92,.44],[.87,.56]]},
+  {b:[.25,.3],a:[[.05,.1],[.5,.1],[.45,.62]],l:[.6,1.42,.25,.9],h:[[.85,.95,.1]],s:[[.34,.57],[.44,1.0],[.6,1.03]]},
+  {b:[.5,.3],a:[[.1,.2],[.9,.2],[.5,.05]],l:[.5,1.42,.22,1.3],h:[[.27,1.0,.1],[.73,1.0,.1]],s:[[.5,.6],[.5,.9],[.5,1.2]]}];
+let W,H,DPR,win,SC,OX,OY;
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
+  win={x:16,y:16,w:W-32,h:H-32,r:16};SC=Math.min(win.w-24,(win.h-170)/WH);OX=W/2-SC/2;OY=win.y+80+Math.max(0,(win.h-170-SC*WH)*.4)}
+addEventListener('resize',resize);resize();
+const X=x=>OX+x*SC,Y=y=>OY+y*SC;
+let ac=null;
+function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+let level=1;try{level=Math.max(1,+localStorage.getItem('tsuriakari-level')||1)}catch(e){}
+// later rounds reuse the pages mirrored, with a quicker lantern
+function levelData(n){const L=LEVELS[(n-1)%LEVELS.length],loop=Math.floor((n-1)/LEVELS.length),m=loop%2?(x=>1-x):(x=>x);
+  return{b:[m(L.b[0]),L.b[1]],a:L.a.map(([x,y])=>[m(x),y]),l:[m(L.l[0]),L.l[1],L.l[2]||(loop?.15:0),(L.l[3]||1)*(1+loop*.25)],h:L.h.map(([x,y,r])=>[m(x),y,r]),s:L.s.map(([x,y])=>[m(x),y])}}
+// ---- the world (a pure state so the bot can replay it)
+function makeWorld(n){const d=levelData(n);return{d,p:[...d.b],q:[...d.b],ropes:d.a.map(([x,y])=>({x,y,len:Math.hypot(d.b[0]-x,d.b[1]-y),on:true})),stars:d.s.map(s=>({x:s[0],y:s[1],got:false})),t:0,state:'run',got:0}}
+function lanternX(w){const l=w.d.l;return l[0]+l[2]*Math.sin(w.t*l[3])}
+function stepWorld(w){if(w.state!=='run')return;w.t+=DT;const p=w.p,q=w.q;
+  const vx=(p[0]-q[0])*.999,vy=(p[1]-q[1])*.999;q[0]=p[0];q[1]=p[1];p[0]+=vx;p[1]+=vy+G*DT*DT;
+  for(let it=0;it<4;it++)for(const r of w.ropes){if(!r.on)continue;const dx=p[0]-r.x,dy=p[1]-r.y,d=Math.hypot(dx,dy);if(d>r.len){p[0]=r.x+dx/d*r.len;p[1]=r.y+dy/d*r.len}}
+  for(const s of w.stars)if(!s.got&&Math.hypot(p[0]-s.x,p[1]-s.y)<BR+.035){s.got=true;w.got++;w.ev='star'}
+  for(const[hx,hy,hr]of w.d.h)if(Math.hypot(p[0]-hx,p[1]-hy)<hr+BR*.8){w.state='lose';w.why='ink';return}
+  const lx=lanternX(w),ly=w.d.l[1];if(p[1]>=ly-.02&&q[1]<ly-.02&&Math.abs(p[0]-lx)<LW/2-BR*.6){w.state='win';w.lx=lx;return}
+  if(p[1]>WH+.15||p[0]<-.25||p[0]>1.25){w.state='lose';w.why='fall'}}
+function cutRope(w,i){if(w.ropes[i]&&w.ropes[i].on){w.ropes[i].on=false;return true}return false}
+// try a plan of {rope,t} cuts from the start; used by the bot to prove each page can be cleared
+function simulate(n,plan,maxT=6){const w=makeWorld(n);const pl=[...plan].sort((a,b)=>a.t-b.t);let k=0;
+  while(w.state==='run'&&w.t<maxT){while(k<pl.length&&pl[k].t<=w.t){cutRope(w,pl[k].rope);k++}stepWorld(w)}return{state:w.state,got:w.got,t:w.t}}
+function findPlan(n,tries=6000){const d=levelData(n),R=d.a.length;let best=null;
+  for(let i=0;i<tries;i++){const plan=[];for(let r=0;r<R;r++)plan.push({rope:r,t:Math.round(Math.random()*30)/10});
+    const res=simulate(n,plan);if(res.state==='win'&&(!best||res.got>best.got)){best={plan,got:res.got};if(res.got===3)break}}return best}
+// ---- play
+let mode='title',world=null,t=0,last=0,acc=0,endT=0,trail=[],snips=[],finger=null,glowT=0;
+function setup(){world=makeWorld(level);trail=[];snips=[];finger=null;acc=0}
+function segHit(a,b,c,d){const r=(b[0]-a[0])*(d[1]-c[1])-(b[1]-a[1])*(d[0]-c[0]);if(Math.abs(r)<1e-9)return false;
+  const u=((c[0]-a[0])*(d[1]-c[1])-(c[1]-a[1])*(d[0]-c[0]))/r,v=((c[0]-a[0])*(b[1]-a[1])-(c[1]-a[1])*(b[0]-a[0]))/r;return u>=0&&u<=1&&v>=0&&v<=1}
+function swipe(x0,y0,x1,y1){if(mode!=='run')return 0;let n=0;world.ropes.forEach((r,i)=>{if(!r.on)return;
+  if(segHit([x0,y0],[x1,y1],[X(r.x),Y(r.y)],[X(world.p[0]),Y(world.p[1])])){cutRope(world,i);n++;snips.push({x:(x0+x1)/2,y:(y0+y1)/2,t:0,ax:r.x,ay:r.y,bx:world.p[0],by:world.p[1]});tone(900,.07,'triangle',.06,0,.6)}});return n}
+cv.addEventListener('pointerdown',e=>{finger=[e.clientX,e.clientY];trail.push({x:e.clientX,y:e.clientY,t:0})});
+cv.addEventListener('pointermove',e=>{if(!finger)return;swipe(finger[0],finger[1],e.clientX,e.clientY);finger=[e.clientX,e.clientY];trail.push({x:e.clientX,y:e.clientY,t:0})});
+addEventListener('pointerup',()=>finger=null);
+$('redo').onclick=()=>{if(mode==='run'){setup();tone(400,.1,'triangle',.05)}};
+function begin(){setup();mode='run';$('panel').classList.add('hide');tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
+$('start').onclick=begin;
+function showEnd(won){$('rules').classList.add('hide');$('result').classList.remove('hide');const got=world.got;
+  if(won){try{localStorage.setItem('tsuriakari-level',level+1)}catch(e){}$('result').innerHTML=`ランタンに灯りがともった！<br><span style="font-size:15px">星のかけら ${got} / 3</span>`;level++;$('start').textContent=`つぎへ（${level}頁目）`}
+  else{$('result').innerHTML=(world.why==='ink'?'墨のしみにふれてしまった…':'灯りの玉が落ちてしまった…')+`<br><span style="font-size:15px">切るじゅんばんと、タイミングをかえてみよう</span>`;$('start').textContent='もう一度'}
+  $('panel').classList.remove('hide');mode='title'}
+function update(dt){trail.forEach(p=>p.t+=dt);trail=trail.filter(p=>p.t<.25);snips.forEach(s=>s.t+=dt);snips=snips.filter(s=>s.t<.8);glowT=Math.max(0,glowT-dt);
+  if(mode==='run'){acc+=dt;while(acc>=DT){acc-=DT;stepWorld(world);if(world.ev==='star'){world.ev=null;tone(1000+world.got*200,.12,'triangle',.06)}}
+    if(world.state==='win'){mode='win';endT=0;glowT=1.5;tone(523,.15,'triangle',.08);tone(659,.15,'triangle',.08,.12);tone(784,.35,'triangle',.08,.24)}
+    else if(world.state==='lose'){mode='lose';endT=0;tone(200,.5,'sine',.08,0,.5)}}
+  else if(world&&world.state==='win'){world.t+=dt}
+  if(mode==='win'||mode==='lose'){endT+=dt;if(endT>1.4)showEnd(mode==='win')}}
+function drawLantern(x,y,lit){const w=LW*SC,h=w*1.15,px=X(x),py=Y(y);
+  if(lit){const g=cx.createRadialGradient(px,py+h*.45,0,px,py+h*.45,w*1.6);g.addColorStop(0,'rgba(255,220,140,.7)');g.addColorStop(1,'rgba(255,220,140,0)');cx.fillStyle=g;cx.fillRect(px-w*2,py-w,w*4,w*3.4)}
+  Book.cutout(cx,p=>{p.beginPath();p.moveTo(px-w/2,py);p.bezierCurveTo(px-w*.72,py+h*.3,px-w*.72,py+h*.7,px-w*.4,py+h);p.lineTo(px+w*.4,py+h);p.bezierCurveTo(px+w*.72,py+h*.7,px+w*.72,py+h*.3,px+w/2,py);p.closePath()},lit?'#ffe9b0':'#e8d6ae',{shadow:5,grain:.5,edge:'rgba(160,100,50,.6)',edgeW:1.5});
+  cx.strokeStyle='rgba(160,100,50,.45)';cx.lineWidth=1;for(const k of[.3,.55,.8]){cx.beginPath();cx.moveTo(px-w*.62,py+h*k);cx.quadraticCurveTo(px,py+h*k+6,px+w*.62,py+h*k);cx.stroke()}
+  cx.fillStyle='#5a3520';cx.fillRect(px-w/2-3,py-5,w+6,7);cx.fillRect(px-w*.42,py+h-2,w*.84,6)}
+function draw(){Book.windowBegin(cx,W,H,win);
+  const bg=cx.createLinearGradient(0,win.y,0,win.y+win.h);bg.addColorStop(0,'#1b1640');bg.addColorStop(1,'#3d2f5b');cx.fillStyle=bg;cx.fillRect(win.x,win.y,win.w,win.h);
+  let sd=7;const rnd=()=>((sd=(sd*16807)%2147483647)/2147483647);for(let i=0;i<50;i++){cx.fillStyle=`rgba(255,250,230,${.2+rnd()*.5})`;cx.fillRect(win.x+rnd()*win.w,win.y+rnd()*win.h,1.5,1.5)}
+  const w=world,lx=lanternX(w);
+  // each pin is pushed through a small paper tab
+  for(const r of w.ropes)Book.cutout(cx,p=>Book.rr(p,X(r.x)-11,Y(r.y)-11,22,22,4),'#6a4128',{shadow:3,grain:.5,edge:'rgba(255,220,170,.35)'});
+  for(const[hx,hy,hr]of w.d.h){Book.cutout(cx,p=>{p.beginPath();const n=12;for(let k=0;k<=n;k++){const a=k/n*6.28,rr=hr*SC*(1+.12*Math.sin(a*3+hx*9));p.lineTo(X(hx)+Math.cos(a)*rr,Y(hy)+Math.sin(a)*rr)}p.closePath()},'#1a1622',{shadow:3,grain:.25,edge:'rgba(150,140,190,.45)'})}
+  for(const s of w.stars){if(s.got)continue;cx.fillStyle='#ffe58a';cx.beginPath();const r=.03*SC*(1+.1*Math.sin(t*4+s.x*9));for(let k=0;k<10;k++){const a=-Math.PI/2+k*Math.PI/5,rr=k%2?r*.45:r;cx.lineTo(X(s.x)+Math.cos(a)*rr,Y(s.y)+Math.sin(a)*rr)}cx.closePath();cx.fill()}
+  drawLantern(lx,w.d.l[1],mode==='win'||glowT>0);
+  // ropes, drawn as ribbon thread; slack ropes sag
+  const bx=X(w.p[0]),by=Y(w.p[1]);
+  w.ropes.forEach(r=>{const ax=X(r.x),ay=Y(r.y);if(r.on){const d=Math.hypot(w.p[0]-r.x,w.p[1]-r.y),sag=Math.max(0,r.len-d)*SC*.7;cx.strokeStyle='#e8d8b0';cx.lineWidth=2.2;cx.beginPath();cx.moveTo(ax,ay);cx.quadraticCurveTo((ax+bx)/2,(ay+by)/2+sag,bx,by);cx.stroke()}
+    cx.fillStyle='#c9a24a';cx.beginPath();cx.arc(ax,ay,6,0,6.28);cx.fill();cx.fillStyle='#8a6a2a';cx.beginPath();cx.arc(ax,ay,2.5,0,6.28);cx.fill()});
+  snips.forEach(s=>{const k=s.t/.8;cx.strokeStyle=`rgba(232,216,176,${1-k})`;cx.lineWidth=2;cx.beginPath();cx.moveTo(X(s.ax),Y(s.ay));cx.lineTo(X(s.ax)+(s.x-X(s.ax))*.5,Y(s.ay)+(s.y-Y(s.ay))*.5+k*30);cx.stroke()});
+  // the light ball
+  if(!(mode==='win'&&endT>.2)){const g=cx.createRadialGradient(bx,by,0,bx,by,BR*SC*3);g.addColorStop(0,'rgba(255,230,150,.6)');g.addColorStop(1,'rgba(255,230,150,0)');cx.fillStyle=g;cx.beginPath();cx.arc(bx,by,BR*SC*3,0,6.28);cx.fill();
+    cx.fillStyle='#fff3c0';cx.beginPath();cx.arc(bx,by,BR*SC,0,6.28);cx.fill();cx.fillStyle='#ffd27a';cx.beginPath();cx.arc(bx+2,by+2,BR*SC*.55,0,6.28);cx.fill()}
+  // finger trail
+  if(trail.length>1){cx.strokeStyle='rgba(255,255,255,.55)';cx.lineCap='round';for(let i=1;i<trail.length;i++){cx.lineWidth=4*(1-trail[i].t/.25);cx.beginPath();cx.moveTo(trail[i-1].x,trail[i-1].y);cx.lineTo(trail[i].x,trail[i].y);cx.stroke()}}
+  Book.windowEnd(cx,win);
+  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 22px ${MINCHO}`;cx.fillStyle='#fff3d0';cx.fillText(`${level} 頁目`,W/2,win.y+24);
+  cx.font=`600 13px ${MINCHO}`;cx.fillStyle='rgba(255,240,200,.9)';cx.fillText(`星のかけら ${w.got} / 3`,W/2,win.y+50)}
+function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
+$('start').textContent=`はじめる（${level}頁目）`;setup();requestAnimationFrame(frame);
+window.__game={begin,step:update,simulate,findPlan,cut:i=>mode==='run'&&cutRope(world,i),swipe,get world(){return world},get mode(){return mode},set level(v){level=v},get level(){return level},toScreen:(x,y)=>[X(x),Y(y)]};
+})();
+</script>
+</body>
+</html>
