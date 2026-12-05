@@ -10,16 +10,14 @@
 <link rel="stylesheet" href="../common/book.css">
 <script src="../common/book.js"></script>
 <style>
-  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  html,body{margin:0;height:100%;overflow:hidden;background:#e8d9b8;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
   canvas{display:block;position:fixed;left:0;top:0}
-  #tools{position:fixed;left:0;right:0;bottom:28px;display:flex;justify-content:center;gap:10px;z-index:5}
-  #tools .bk-btn.sub{background:#f3e7cc;margin:0}
 </style>
 </head>
-<body>
+<body class="v2">
 <canvas id="c"></canvas>
 <a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
-<div id="tools"><button id="undo" class="bk-btn sub">ひとつもどす</button><button id="redo" class="bk-btn sub">はじめから</button></div>
+<div id="tools" class="bk-foot"><button id="undo">ひとつもどす</button><button id="redo">はじめから</button></div>
 <div id="panel" class="bk-panel"><div class="bk-card">
   <p class="chap">第 二 十 一 頁</p>
   <h1>本おし</h1>
@@ -43,11 +41,12 @@ const LEVELS=[
 ["########","#  .   #","# $##$ #","#. @  .#","# $##$ #","#   .  #","########"],
 ["#########","#.  #   #","#.$ $ # #","## # $  #","#.  @   #","#########"],
 ["########","#   #  #","# $   .#","#  #$  #","#@ # . #","########"]];
+Book.preload(['honoshi_floor','honoshi_wall','honoshi_book','honoshi_book_done','honoshi_target','kumo_kid_stand','kumo_kid_walk']);
 const COLS=['#8e2f2a','#2f5d9a','#4c6b4a','#b0843a','#6b3f7a','#2f6b6b'];
-let W,H,DPR,win,cs,gx,gy,LW=7,LH=5;
+let SH,W,H,DPR,win,cs,gx,gy,LW=7,LH=5;
 function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
-  win={x:16,y:16,w:W-32,h:H-32,r:16};layout()}
-function layout(){cs=Math.floor(Math.min((win.w-20)/LW,(win.h-200)/LH,64));gx=Math.round(W/2-cs*LW/2);gy=Math.round(win.y+110+Math.max(0,(win.h-200-cs*LH)/2))}
+  SH=Book.sheet(W,H,{foot:true});win=Book.gameWin(SH,0);layout()}
+function layout(){cs=Math.floor(Math.min((win.w-20)/LW,(win.h-40)/LH,64));gx=Math.round(W/2-cs*LW/2);gy=Math.round(win.y+20+Math.max(0,(win.h-40-cs*LH)/2))}
 let ac=null;
 function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
   const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
@@ -77,9 +76,9 @@ addEventListener('pointerup',()=>sw=null);
 addEventListener('keydown',e=>{const m={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.code];if(m){e.preventDefault();step(...m)}});
 $('undo').onclick=()=>{if(mode!=='run'||!hist.length)return;const h=hist.pop();pl=h.pl;boxes=h.boxes;steps=h.steps;anim=1;from=null};
 $('redo').onclick=()=>{if(mode!=='run')return;load()};
-function begin(){load();mode='run';$('panel').classList.add('hide');tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
+function begin(){load();mode='run';$('panel').classList.add('hide');Book.sfx('common_start')}
 $('start').onclick=begin;
-function showEnd(win){$('rules').classList.add('hide');$('result').classList.remove('hide');
+function showEnd(win){Book.sfx(win?'common_clear':'common_fail');$('rules').classList.add('hide');$('result').classList.remove('hide');
   if(win){const last=level>=LEVELS.length;try{localStorage.setItem('honoshi-level',Math.min(LEVELS.length,level+1))}catch(e){}
     $('result').innerHTML=last?`${level} 頁目 ぜんぶもどした！<br><span style="font-size:15px">この本はおしまい。おつかれさま</span>`:`${level} 頁目 もどせた！<br><span style="font-size:15px">${steps} 歩（いちばん少ないと ${opt} 歩）</span>`;
     if(!last)level++;$('start').textContent=last?'もう一度':`つぎへ（${level}頁目）`}
@@ -89,8 +88,17 @@ function update(dt){anim=Math.min(1,anim+dt*12);if(mode==='win'||mode==='lose'){
 // ---------- drawing ----------
 const XY=k=>[gx+(k%LW)*cs,gy+Math.floor(k/LW)*cs];
 function lerpXY(a,b,k){const[ax,ay]=XY(a),[bx,by]=XY(b);return[ax+(bx-ax)*k,ay+(by-ay)*k]}
-function draw(){Book.windowBegin(cx,W,H,win);cx.fillStyle='#3a2418';cx.fillRect(win.x,win.y,win.w,win.h);
-  if(walls){for(let y=0;y<LH;y++)for(let x=0;x<LW;x++){const k=y*LW+x,[px,py]=XY(k);
+function draw(){Book.sheetBegin(cx,SH,'paper',t);
+  const IM={f:Book.pi('honoshi_floor'),w:Book.pi('honoshi_wall'),b:Book.pi('honoshi_book'),d:Book.pi('honoshi_book_done'),g:Book.pi('honoshi_target'),ks:Book.pi('kumo_kid_stand'),kw:Book.pi('kumo_kid_walk')};
+  if(walls&&IM.f&&IM.w&&IM.b&&IM.d&&IM.g&&IM.ks&&IM.kw){cx.fillStyle='#5a3a26';cx.fillRect(gx-4,gy-4,cs*LW+8,cs*LH+8);
+    for(let y=0;y<LH;y++)for(let x=0;x<LW;x++){const k=y*LW+x,[px,py]=XY(k);cx.drawImage(walls.has(k)?IM.w:IM.f,px,py,cs+.5,cs+.5);
+      if(goals.has(k)){const g=cx.createRadialGradient(px+cs/2,py+cs/2,0,px+cs/2,py+cs/2,cs*.55);g.addColorStop(0,`rgba(255,220,120,${.4+.15*Math.sin(t*3+k)})`);g.addColorStop(1,'rgba(255,220,120,0)');cx.fillStyle=g;cx.fillRect(px,py,cs,cs);cx.drawImage(IM.g,px+cs*.1,py+cs*.1,cs*.8,cs*.8)}}
+    const k=1-(1-anim)**2;
+    for(const b of boxes){let[px,py]=XY(b.k);if(from&&from.b&&from.b.ref===b&&anim<1)[px,py]=lerpXY(from.b.bk,b.k,k);Book.drawSh(cx,goals.has(b.k)?IM.d:IM.b,px+2,py+2,cs-4,cs-4,{a:.4,b:3,x:2,y:3})}
+    let[qx,qy]=XY(pl);if(from&&anim<1)[qx,qy]=lerpXY(from.pl,pl,k);const cxp=qx+cs/2,cyp=qy+cs/2;
+    const gl=cx.createRadialGradient(cxp,cyp,0,cxp,cyp,cs*.9);gl.addColorStop(0,'rgba(255,220,140,.4)');gl.addColorStop(1,'rgba(255,220,140,0)');cx.fillStyle=gl;cx.beginPath();cx.arc(cxp,cyp,cs*.9,0,6.28);cx.fill();
+    const z=cs*1.05,kim=anim<1?IM.kw:IM.ks;cx.save();cx.translate(cxp,qy+cs*.96+Math.sin(t*5)*1.2);cx.scale(face,1);cx.drawImage(kim,-z/2,-z*154/160,z,z);cx.restore()}
+  else if(walls){for(let y=0;y<LH;y++)for(let x=0;x<LW;x++){const k=y*LW+x,[px,py]=XY(k);
       if(walls.has(k)){cx.fillStyle='#5a3420';cx.fillRect(px,py,cs,cs);// shelf with book spines
         for(let i=0;i<4;i++){cx.fillStyle=COLS[(x*3+y*5+i)%COLS.length];cx.globalAlpha=.75;cx.fillRect(px+3+i*(cs-6)/4,py+cs*.18+((x+i)%2)*3,(cs-6)/4-1.5,cs*.62-((x+i)%2)*3)}cx.globalAlpha=1;
         cx.fillStyle='#7a4a2a';cx.fillRect(px,py+cs*.82,cs,cs*.18);cx.fillRect(px,py,cs,cs*.1)}
@@ -107,11 +115,8 @@ function draw(){Book.windowBegin(cx,W,H,win);cx.fillStyle='#3a2418';cx.fillRect(
     const gl=cx.createRadialGradient(cxp,cyp,0,cxp,cyp,cs*.9);gl.addColorStop(0,'rgba(255,220,140,.45)');gl.addColorStop(1,'rgba(255,220,140,0)');cx.fillStyle=gl;cx.beginPath();cx.arc(cxp,cyp,cs*.9,0,6.28);cx.fill();
     cx.save();cx.translate(cxp,cyp+bob);cx.scale(face,1);cx.fillStyle='#ffd27a';cx.beginPath();cx.moveTo(0,-r*1.5);cx.quadraticCurveTo(r*1.2,-r*.4,r,r*.4);cx.quadraticCurveTo(0,r*1.2,-r,r*.4);cx.quadraticCurveTo(-r*1.2,-r*.4,0,-r*1.5);cx.fill();
     cx.fillStyle='#fff3cf';cx.beginPath();cx.arc(r*.1,-r*.15,r*.48,0,6.28);cx.fill();cx.fillStyle='#5a3a3a';cx.beginPath();cx.arc(-r*.1,0,r*.1,0,6.28);cx.arc(r*.42,0,r*.1,0,6.28);cx.fill();cx.restore()}
-  Book.windowEnd(cx,win);
-  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 26px ${MINCHO}`;cx.fillStyle='#fff3d0';cx.fillText(`${level} 頁目`,W/2,win.y+34);
-  if(limit){const left=Math.max(0,limit-steps),bw=Math.min(220,win.w*.55),bx=W/2-bw/2,by=win.y+62;cx.fillStyle='rgba(0,0,0,.35)';Book.rr(cx,bx,by,bw,10,5);cx.fill();
-    cx.fillStyle=left/limit<.2?'#e07050':'#f3e7cc';Book.rr(cx,bx,by,bw*left/limit,10,5);cx.fill();cx.fillStyle='#ffc860';cx.beginPath();cx.ellipse(bx+bw*left/limit,by-4,4,7,0,0,6.28);cx.fill();
-    cx.font=`600 12px ${MINCHO}`;cx.fillStyle='rgba(255,240,200,.85)';cx.fillText(`ろうそく あと ${left} 歩`,W/2,by+26)}}
+  Book.sheetEnd(cx,SH,'paper');
+  Book.hud(cx,SH,{title:'本おし',prog:limit?Math.max(0,limit-steps)/limit:0,main:['',level,'頁目'],sub:['ろうそく',limit?Math.max(0,limit-steps):'-','歩']})}
 function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
 addEventListener('resize',resize);resize();parse(level);$('start').textContent=`はじめる（${level}頁目）`;requestAnimationFrame(frame);
 window.__game={begin,step,step2:update,solveFrom:solve,get boxes(){return boxes},get pl(){return pl},get mode(){return mode},get opt(){return opt},get limit(){return limit},get LW(){return LW},get walls(){return walls},get goals(){return goals},set level(v){level=v},get level(){return level},LEVELS};

@@ -10,11 +10,11 @@
 <link rel="stylesheet" href="../common/book.css">
 <script src="../common/book.js"></script>
 <style>
-  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  html,body{margin:0;height:100%;overflow:hidden;background:#e8d9b8;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
   canvas{display:block;position:fixed;left:0;top:0}
 </style>
 </head>
-<body>
+<body class="v2">
 <canvas id="c"></canvas>
 <a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
 <div id="panel" class="bk-panel"><div class="bk-card">
@@ -31,9 +31,9 @@ const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getE
 const MUTE=/[?&]mute=1/.test(location.search);
 const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
 const COLS=9;
-let W,H,DPR,win,cs;
+let SH,W,H,DPR,win,cs;
 function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
-  win={x:16,y:16,w:W-32,h:H-32,r:16};cs=Math.min(win.w/COLS,56)}
+  SH=Book.sheet(W,H,{});win=Book.gameWin(SH,0);cs=Math.min(win.w/COLS,56)}
 addEventListener('resize',resize);resize();
 let ac=null;
 function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
@@ -42,7 +42,10 @@ function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac
 let best=0;try{best=+localStorage.getItem('origaeru-best')||0}catch(e){}
 // rows: index grows forward (up the screen). each row: {type:'paper'|'desk'|'ink', items:[{x,len}], v}
 let mode='title',rows=[],frog,cam=0,maxRow=0,t=0,last=0,endT=0,deathKind='',splash=null;
-const PENC=['#e8b84a','#4a80b8','#c84a4a','#4c7a48','#6b3f7a'];
+const PENC=['#e8b84a','#4a80b8','#c84a4a','#4c7a48','#6b3f7a'],PIMG={'#e8b84a':'kaeru_pencil_yellow','#4a80b8':'kaeru_pencil_blue','#c84a4a':'kaeru_pencil_red','#4c7a48':'kaeru_pencil_green','#6b3f7a':'kaeru_pencil_purple'};
+Book.preload([...Object.values(PIMG),'kaeru_frog','kaeru_frog_jump','kaeru_ribbon','kaeru_ink_river','kaeru_desk_lane','kaeru_grass_lane']);
+// a lane picture repeated across the row
+function lane(im,y,off){const h=cs,w=h*im.width/im.height;let x=win.x-((off%w)+w)%w;for(;x<win.x+win.w;x+=w-1)cx.drawImage(im,x,y,w,h)}
 function makeRow(i){if(i<3)return{type:'paper',items:[],v:0};const diff=Math.min(1,i/80);
   const prev=rows[i-1];let type;const r=Math.random();
   if(prev&&prev.type!=='paper'&&Math.random()<.3)type='paper';else type=r<.5?'desk':r<.85?'ink':'paper';
@@ -62,11 +65,12 @@ cv.addEventListener('pointerdown',e=>{sw={x:e.clientX,y:e.clientY,moved:false}})
 addEventListener('pointermove',e=>{if(!sw||sw.moved)return;const dx=e.clientX-sw.x,dy=e.clientY-sw.y;if(Math.hypot(dx,dy)<26)return;sw.moved=true;if(Math.abs(dx)>Math.abs(dy))hop(Math.sign(dx),0);else hop(0,dy<0?1:-1)});
 addEventListener('pointerup',()=>{if(sw&&!sw.moved)hop(0,1);sw=null});
 addEventListener('keydown',e=>{const m={ArrowUp:[0,1],ArrowDown:[0,-1],ArrowLeft:[-1,0],ArrowRight:[1,0],Space:[0,1]}[e.code];if(m){e.preventDefault();hop(...m)}});
-function start(){reset();mode='run';$('panel').classList.add('hide');tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
+function start(){reset();mode='run';$('panel').classList.add('hide');Book.sfx('common_start')}
 $('start').onclick=start;
 function die(kind){if(mode!=='run')return;mode='lose';endT=0;deathKind=kind;if(kind==='ink'){splash={x:frog.x,r:frog.r,t:0};tone(200,.4,'sine',.08,0,.4)}else{tone(180,.3,'square',.05);tone(120,.5,'sine',.08,.05,.6)}}
 function showEnd(){const sc=maxRow-1,nb=sc>best;if(nb){best=sc;try{localStorage.setItem('origaeru-best',best)}catch(e){}}
   const why={pencil:'鉛筆にぶつかってしまった',ink:'インクの川に落ちてしまった',page:'めくれる頁においつかれた',edge:'しおりごと頁のそとへ'}[deathKind]||'';
+  Book.sfx(nb?'common_best':'common_clear');
   $('rules').classList.add('hide');$('result').innerHTML=`${sc} 段すすんだ<br><span style="font-size:15px">${why}　${nb?'新記録！':'さいこう '+best+' 段'}</span>`;$('result').classList.remove('hide');
   $('start').textContent='もう一度';$('panel').classList.remove('hide');mode='title'}
 const wrapX=x=>{const span=COLS+6;return((x+3)%span+span)%span-3};
@@ -85,35 +89,39 @@ function update(dt){
   if(mode==='lose'){endT+=dt;if(endT>1.1)showEnd()}}
 // ---------- drawing ----------
 function rowY(r){return win.y+win.h-cs*1.2-(r-cam)*cs}
-function draw(){Book.windowBegin(cx,W,H,win);cx.fillStyle='#5a3a24';cx.fillRect(win.x,win.y,win.w,win.h);
+function draw(){Book.sheetBegin(cx,SH,'paper',t);const LI={paper:Book.pi('kaeru_grass_lane'),desk:Book.pi('kaeru_desk_lane'),ink:Book.pi('kaeru_ink_river')};
   const ox=W/2-COLS*cs/2;
   const r0=Math.max(0,Math.floor(cam)-2),r1=Math.ceil(cam+win.h/cs)+1;
   for(let r=r1;r>=r0;r--){const row=rows[r];if(!row)continue;const y=rowY(r);
-    if(row.type==='paper'){cx.fillStyle=r%2?'#efe2c4':'#e8d9b8';cx.fillRect(win.x,y,win.w,cs);cx.fillStyle='rgba(76,122,72,.35)';for(let k=0;k<4;k++){const gx=ox+((r*37+k*71)%COLS+.5)*cs,gy=y+cs*(.35+((r+k)%3)*.15);cx.beginPath();cx.moveTo(gx,gy+6);cx.quadraticCurveTo(gx-4,gy,gx-2,gy-5);cx.moveTo(gx,gy+6);cx.quadraticCurveTo(gx+4,gy,gx+3,gy-6);cx.strokeStyle='rgba(76,122,72,.5)';cx.lineWidth=1.5;cx.stroke()}}
+    if(LI[row.type])lane(LI[row.type],y,row.type==='ink'?-t*row.v*cs*.3+r*97:r*173);
+    else if(row.type==='paper'){cx.fillStyle=r%2?'#efe2c4':'#e8d9b8';cx.fillRect(win.x,y,win.w,cs);cx.fillStyle='rgba(76,122,72,.35)';for(let k=0;k<4;k++){const gx=ox+((r*37+k*71)%COLS+.5)*cs,gy=y+cs*(.35+((r+k)%3)*.15);cx.beginPath();cx.moveTo(gx,gy+6);cx.quadraticCurveTo(gx-4,gy,gx-2,gy-5);cx.moveTo(gx,gy+6);cx.quadraticCurveTo(gx+4,gy,gx+3,gy-6);cx.strokeStyle='rgba(76,122,72,.5)';cx.lineWidth=1.5;cx.stroke()}}
     else if(row.type==='desk'){cx.fillStyle=r%2?'#6a4430':'#5f3c2a';cx.fillRect(win.x,y,win.w,cs);cx.strokeStyle='rgba(30,15,5,.25)';cx.lineWidth=1;cx.beginPath();cx.moveTo(win.x,y+cs*.5);cx.lineTo(win.x+win.w,y+cs*.5);cx.stroke()}
     else{const g=cx.createLinearGradient(0,y,0,y+cs);g.addColorStop(0,'#1f2a48');g.addColorStop(1,'#161c34');cx.fillStyle=g;cx.fillRect(win.x,y,win.w,cs);
       cx.strokeStyle='rgba(150,170,230,.25)';cx.lineWidth=1.2;for(let k=0;k<5;k++){const wx=((k*83+t*row.v*cs*.6)%win.w+win.w)%win.w+win.x;cx.beginPath();cx.moveTo(wx,y+cs*.4+k%2*8);cx.quadraticCurveTo(wx+8,y+cs*.3+k%2*8,wx+16,y+cs*.4+k%2*8);cx.stroke()}}
     for(const it of row.items){const x=ox+it.x*cs,w=it.len*cs;
       if(row.type==='desk'){if(it.eraser){Book.cutout(cx,p=>Book.rr(p,x+3,y+cs*.2,w-6,cs*.6,5),'#f0e6dc',{shadow:3,grain:.4,edge:false});cx.fillStyle='#4a80b8';cx.fillRect(x+w*.45,y+cs*.2,w*.3,cs*.6)}
+        else if(Book.pi(PIMG[it.col])){const im=Book.pi(PIMG[it.col]),ph=cs*.46,py=y+cs*.27;cx.save();cx.translate(x+w/2,py+ph/2);if(row.v>0)cx.scale(-1,1);Book.drawSh(cx,im,-w/2,-ph/2,w,ph,{a:.35,b:3,x:row.v>0?-2:2,y:3});cx.restore()}
         else{const left=row.v<0;// pencil pointing the way it rolls
           const py=y+cs*.28,ph=cs*.44;cx.fillStyle='rgba(0,0,0,.25)';cx.fillRect(x+4,py+4,w-8,ph);
           cx.fillStyle=it.col;cx.fillRect(x+(left?cs*.4:2),py,w-cs*.4-2,ph);cx.fillStyle='rgba(255,255,255,.25)';cx.fillRect(x+(left?cs*.4:2),py+ph*.15,w-cs*.4-2,ph*.18);
           cx.fillStyle='#efd5a8';cx.beginPath();if(left){cx.moveTo(x+cs*.4,py);cx.lineTo(x+2,py+ph/2);cx.lineTo(x+cs*.4,py+ph)}else{cx.moveTo(x+w-cs*.4,py);cx.lineTo(x+w-2,py+ph/2);cx.lineTo(x+w-cs*.4,py+ph)}cx.fill();
           cx.fillStyle='#3a2a1c';cx.beginPath();if(left){cx.moveTo(x+cs*.15,py+ph*.35);cx.lineTo(x+2,py+ph/2);cx.lineTo(x+cs*.15,py+ph*.65)}else{cx.moveTo(x+w-cs*.15,py+ph*.35);cx.lineTo(x+w-2,py+ph/2);cx.lineTo(x+w-cs*.15,py+ph*.65)}cx.fill();
           cx.fillStyle='#e8a0a8';cx.fillRect(left?x+w-cs*.25:x+2,py,cs*.22,ph)}}
+      else if(Book.pi('kaeru_ribbon')){const rim=Book.pi('kaeru_ribbon');cx.save();if(it.col!=='#a8322c')cx.filter='hue-rotate(40deg) saturate(.8) brightness(1.15)';Book.drawSh(cx,rim,x+2,y+cs*.22,w-4,cs*.56,{c:'0,0,20',a:.45,b:3,x:2,y:3});cx.restore()}
       else{Book.cutout(cx,p=>Book.rr(p,x+3,y+cs*.18,w-6,cs*.64,3),it.col,{shadow:3,grain:.45,edge:'rgba(255,255,255,.5)'});cx.fillStyle='rgba(255,240,200,.6)';cx.fillRect(x+w*.15,y+cs*.45,w*.7,2)}}}
   // the turning page that chases from below
   const py=rowY(cam-.9)+cs;if(py<win.y+win.h){const g=cx.createLinearGradient(0,py-30,0,py+10);g.addColorStop(0,'rgba(243,231,204,0)');g.addColorStop(1,'rgba(243,231,204,.95)');cx.fillStyle=g;cx.fillRect(win.x,py-30,win.w,win.y+win.h-py+30)}
   // frog
   if(!(deathKind==='ink'&&splash)){const y=rowY(frog.r)+cs/2,x=ox+(frog.x+.5)*cs,hk=frog.hop>0?Math.sin((1-frog.hop/.13)*Math.PI):0,s=cs*.42;
     cx.save();cx.translate(x,y-hk*cs*.3);if(deathKind==='pencil')cx.scale(1.3,.35);
+    {const fim=Book.pi(frog.hop>0?'kaeru_frog_jump':'kaeru_frog');if(fim){cx.rotate(frog.dir*Math.PI/2*(frog.hop>0?1:0));const z=cs*(frog.hop>0?1.35:1.2);Book.drawSh(cx,fim,-z/2,-z/2,z,z,{a:.35,b:3,x:2,y:3+hk*cs*.25});cx.restore()}else{
     cx.fillStyle='rgba(0,0,0,.25)';cx.beginPath();cx.ellipse(2,s*.7+hk*cs*.3,s*.8,s*.25,0,0,6.28);cx.fill();
     Book.cutout(cx,p=>{p.beginPath();p.moveTo(0,-s);p.lineTo(s*.95,s*.1);p.lineTo(s*.6,s*.7);p.lineTo(-s*.6,s*.7);p.lineTo(-s*.95,s*.1);p.closePath()},'#6ab06a',{shadow:2,grain:.4,edge:'rgba(255,255,255,.7)'});
     cx.strokeStyle='rgba(40,80,40,.45)';cx.lineWidth=1;cx.beginPath();cx.moveTo(0,-s);cx.lineTo(0,s*.7);cx.moveTo(-s*.95,s*.1);cx.lineTo(s*.95,s*.1);cx.stroke();
-    cx.fillStyle='#fff';cx.beginPath();cx.arc(-s*.35,-s*.45,s*.2,0,6.28);cx.arc(s*.35,-s*.45,s*.2,0,6.28);cx.fill();cx.fillStyle='#2a2a2a';cx.beginPath();cx.arc(-s*.35,-s*.48,s*.1,0,6.28);cx.arc(s*.35,-s*.48,s*.1,0,6.28);cx.fill();cx.restore()}
+    cx.fillStyle='#fff';cx.beginPath();cx.arc(-s*.35,-s*.45,s*.2,0,6.28);cx.arc(s*.35,-s*.45,s*.2,0,6.28);cx.fill();cx.fillStyle='#2a2a2a';cx.beginPath();cx.arc(-s*.35,-s*.48,s*.1,0,6.28);cx.arc(s*.35,-s*.48,s*.1,0,6.28);cx.fill();cx.restore()}}}
   if(splash){const y=rowY(splash.r)+cs/2,x=ox+(splash.x+.5)*cs,a=Math.max(0,1-splash.t);cx.strokeStyle=`rgba(180,200,255,${a})`;cx.lineWidth=2;for(const k of[1,1.6]){cx.beginPath();cx.ellipse(x,y,cs*.3*k*(1+splash.t*2),cs*.12*k*(1+splash.t*2),0,0,6.28);cx.stroke()}}
-  Book.windowEnd(cx,win);
-  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 28px ${MINCHO}`;cx.strokeStyle='rgba(40,20,10,.7)';cx.lineWidth=4;cx.strokeText(Math.max(0,maxRow-1),W/2,win.y+36);cx.fillStyle='#fff3d0';cx.fillText(Math.max(0,maxRow-1),W/2,win.y+36)}
+  Book.sheetEnd(cx,SH,'paper');
+  Book.hud(cx,SH,{title:'折りがえる',main:['',Math.max(0,maxRow-1),'段'],sub:['さいこう',best,'段']})}
 function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
 reset();requestAnimationFrame(frame);
 window.__game={start,hop,step:update,get rows(){return rows},get frog(){return frog},get mode(){return mode},get maxRow(){return maxRow},get cam(){return cam},COLS};

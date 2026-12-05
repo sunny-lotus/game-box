@@ -10,11 +10,11 @@
 <link rel="stylesheet" href="../common/book.css">
 <script src="../common/book.js"></script>
 <style>
-  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  html,body{margin:0;height:100%;overflow:hidden;background:#e8d9b8;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
   canvas{display:block;position:fixed;left:0;top:0}
 </style>
 </head>
-<body>
+<body class="v2">
 <canvas id="c"></canvas>
 <a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
 <div id="panel" class="bk-panel"><div class="bk-card">
@@ -30,10 +30,11 @@
 const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
 const MUTE=/[?&]mute=1/.test(location.search);
 const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
-const BOOKC=['#8e2f2a','#2f5d9a','#4c6b4a','#b0843a','#6b3f7a','#2f6b6b'];
-let W,H,DPR,win,K;
+const BOOKC=['#8e2f2a','#2f5d9a','#4c6b4a','#b0843a','#6b3f7a','#2f6b6b'],BIMG=['red','blue','green','gold','purple','teal'];
+Book.preload([...BIMG.map(n=>'nobori_book_'+n),'nobori_book_torn','nobori_tower_bg','kumo_kid_jump','kumo_kid_fall','kumo_kid_stand']);
+let SH,W,H,DPR,win,K;
 function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
-  win={x:16,y:16,w:W-32,h:H-32,r:16};K=Math.max(.8,Math.min(1.3,Math.min(W/400,H/760)))}
+  SH=Book.sheet(W,H,{});win=Book.gameWin(SH,0);K=Math.max(.8,Math.min(1.3,Math.min(W/400,H/760)))}
 addEventListener('resize',resize);resize();
 let ac=null;
 function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
@@ -45,15 +46,16 @@ let mode='title',p,plats=[],cam=0,top=0,targetX=null,keys={},t=0,last=0,endT=0,h
 const G=()=>1500*K,JUMP=()=>820*K,PW=()=>70*K;
 function addPlat(y){const diff=Math.min(1,y/(9000*K));const r=Math.random();const type=r<.08+diff*.12?'torn':r<.16+diff*.16?'move':'book';
   const w=PW()*(type==='torn'?.9:1);plats.push({x:win.x+Math.random()*(win.w-w),y,w,type,vx:type==='move'?(Math.random()<.5?-1:1)*(50+diff*90)*K:0,spring:type==='book'&&Math.random()<.07,col:BOOKC[Math.floor(Math.random()*BOOKC.length)],broken:0})}
-function fill(){while(top<cam+H*1.6){const diff=Math.min(1,top/(9000*K));top+=(55+Math.random()*(45+diff*75))*K;addPlat(top)}}
+function fill(){while(top<cam+win.h*1.6){const diff=Math.min(1,top/(9000*K));top+=(55+Math.random()*(45+diff*75))*K;addPlat(top)}}
 function reset(){plats=[];cam=0;top=0;height=0;bits=[];endT=0;plats.push({x:W/2-PW()/2,y:40*K,w:PW(),type:'book',vx:0,spring:false,col:BOOKC[0],broken:0});top=40*K;fill();p={x:W/2,y:60*K,vy:JUMP(),vx:0,face:1,sq:1}}
 const base=()=>win.y+win.h-20;
 const sy=y=>base()-(y-cam);
 cv.addEventListener('pointerdown',e=>{targetX=e.clientX});addEventListener('pointermove',e=>{if(targetX!==null||e.pointerType==='mouse')targetX=e.clientX});addEventListener('pointerup',e=>{if(e.pointerType!=='mouse')targetX=null});
 addEventListener('keydown',e=>{keys[e.code]=1});addEventListener('keyup',e=>{keys[e.code]=0});
-function start(){reset();mode='run';$('panel').classList.add('hide');tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
+function start(){reset();mode='run';$('panel').classList.add('hide');Book.sfx('common_start')}
 $('start').onclick=start;
 function showEnd(){const sc=Math.floor(height/(10*K)),nb=sc>best;if(nb){best=sc;try{localStorage.setItem('pagenobori-best',best)}catch(e){}}
+  Book.sfx(nb?'common_best':'common_clear');
   $('rules').classList.add('hide');$('result').innerHTML=`${sc} 段のぼった<br><span style="font-size:15px">${nb?'新記録！':'さいこう '+best+' 段'}</span>`;$('result').classList.remove('hide');
   $('start').textContent='もう一度';$('panel').classList.remove('hide');mode='title'}
 function update(dt){for(const b of bits){b.t+=dt;b.vy-=G()*.5*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;b.r+=b.vr*dt}bits=bits.filter(b=>b.t<1.2);
@@ -69,17 +71,24 @@ function update(dt){for(const b of bits){b.t+=dt;b.vy-=G()*.5*dt;b.x+=b.vx*dt;b.
       else{p.y=pl.y;const spr=pl.spring&&p.x>pl.x+pl.w*.3&&p.x<pl.x+pl.w*.7;p.vy=JUMP()*(spr?1.75:1);p.sq=.7;tone(spr?440:600,spr?.3:.08,'triangle',.06,0,spr?2:1.3)}
       break}}
   p.sq+=(1-p.sq)*Math.min(1,dt*10);
-  if(mode==="run"){cam+=Math.min(40,12+height/(400*K))*K*dt;if(p.y-cam>H*.45)cam=p.y-H*.45;height=Math.max(height,p.y);fill();plats=plats.filter(pl=>pl.y>cam-60);
-    if(sy(p.y)>H+40){mode='lose';endT=0;tone(400,.6,'sine',.08,0,.4)}}
+  if(mode==="run"){cam+=Math.min(40,12+height/(400*K))*K*dt;if(p.y-cam>win.h*.5)cam=p.y-win.h*.5;height=Math.max(height,p.y);fill();plats=plats.filter(pl=>pl.y>cam-60);
+    if(sy(p.y)>win.y+win.h+40){mode='lose';endT=0;tone(400,.6,'sine',.08,0,.4)}}
   if(mode==='lose'){endT+=dt;cam-=0;if(endT>.9)showEnd()}}
 // ---------- drawing ----------
-function draw(){Book.windowBegin(cx,W,H,win);
+function draw(){Book.sheetBegin(cx,SH,'night',t);
   // tower interior: a tall library that gets darker and starrier higher up
-  const k=Math.min(1,cam/(12000*K));const bg=cx.createLinearGradient(0,win.y,0,win.y+win.h);bg.addColorStop(0,`rgb(${40-20*k|0},${30-14*k|0},${60-10*k|0})`);bg.addColorStop(1,`rgb(${90-50*k|0},${60-30*k|0},${50-10*k|0})`);cx.fillStyle=bg;cx.fillRect(win.x,win.y,win.w,win.h);
+  const k=Math.min(1,cam/(12000*K)),tw=Book.pi('nobori_tower_bg');
+  if(tw){const s=win.w,o=(cam*.3)%s;cx.save();cx.globalAlpha=.75-k*.35;for(let y=win.y+win.h-s+o;y>win.y-s;y-=s-1)cx.drawImage(tw,win.x,y,s,s);cx.restore()}
+  else{const bg=cx.createLinearGradient(0,win.y,0,win.y+win.h);bg.addColorStop(0,`rgb(${40-20*k|0},${30-14*k|0},${60-10*k|0})`);bg.addColorStop(1,`rgb(${90-50*k|0},${60-30*k|0},${50-10*k|0})`);cx.fillStyle=bg;cx.fillRect(win.x,win.y,win.w,win.h)}
   // distant shelves scrolling slowly
-  const sh=130*K,off=(cam*.3)%sh;cx.fillStyle='rgba(20,10,10,.25)';for(let y=win.y-sh+off;y<win.y+win.h;y+=sh){cx.fillRect(win.x,y,win.w,6);for(let x=win.x+6,i=0;x<win.x+win.w;x+=13,i++){const hh=30+((i*37+Math.floor((y-off)/sh)*13)%40);cx.fillRect(x,y-hh,10,hh)}}
+  if(!tw){const sh=130*K,off=(cam*.3)%sh;cx.fillStyle='rgba(20,10,10,.25)';for(let y=win.y-sh+off;y<win.y+win.h;y+=sh){cx.fillRect(win.x,y,win.w,6);for(let x=win.x+6,i=0;x<win.x+win.w;x+=13,i++){const hh=30+((i*37+Math.floor((y-off)/sh)*13)%40);cx.fillRect(x,y-hh,10,hh)}}}
   for(let i=0;i<30;i++){cx.fillStyle=`rgba(255,250,220,${k*.5*Math.abs(Math.sin(t+i))})`;cx.fillRect(win.x+(i*137.5)%win.w,win.y+((i*71.3+cam*.1)%win.h),1.6,1.6)}
   for(const pl of plats){const y=sy(pl.y);if(y<win.y-30||y>win.y+win.h+30)continue;let a=1,dy=0;if(pl.broken){a=Math.max(0,1-pl.broken*2);dy=pl.broken*200}if(a<=0)continue;cx.save();cx.globalAlpha=a;
+    const bim=Book.pi(pl.type==='torn'?'nobori_book_torn':'nobori_book_'+BIMG[Math.max(0,BOOKC.indexOf(pl.col))]);
+    if(bim){const w=pl.w*1.3,h=w*.3;Book.drawSh(cx,bim,pl.x+pl.w/2-w/2,y+dy-h*.36,w,h,{c:'6,4,18',a:.45,b:4,x:2,y:4});
+      if(pl.type==='move'){cx.fillStyle='rgba(255,240,200,.7)';cx.beginPath();cx.moveTo(pl.x-14,y+6);cx.lineTo(pl.x-8,y+1);cx.lineTo(pl.x-8,y+11);cx.moveTo(pl.x+pl.w+14,y+6);cx.lineTo(pl.x+pl.w+8,y+1);cx.lineTo(pl.x+pl.w+8,y+11);cx.fill()}
+      if(pl.spring){const sx=pl.x+pl.w/2;cx.strokeStyle='#c9a24a';cx.lineWidth=2;cx.beginPath();for(let i=0;i<5;i++){cx.lineTo(sx+(i%2?5:-5)*K,y-i*3*K)}cx.stroke();Book.cutout(cx,q=>Book.rr(q,sx-9*K,y-16*K,18*K,5*K,2),'#e07a8a',{shadow:1,edge:false})}
+      cx.restore();continue}
     if(pl.type==='torn'){Book.cutout(cx,q=>{q.beginPath();q.moveTo(pl.x,y+dy);for(let i=0;i<=8;i++)q.lineTo(pl.x+pl.w*i/8,y+dy+(i%2?3:-2));q.lineTo(pl.x+pl.w,y+dy+10*K);for(let i=8;i>=0;i--)q.lineTo(pl.x+pl.w*i/8,y+dy+10*K+(i%2?3:0));q.closePath()},'#e8d8b4',{shadow:3,grain:.5,edge:false});cx.strokeStyle='rgba(120,90,50,.5)';cx.beginPath();cx.moveTo(pl.x+pl.w*.5,y+dy-2);cx.lineTo(pl.x+pl.w*.45,y+dy+10*K);cx.stroke()}
     else{// an open book floating flat: two page halves on a cover
       Book.cutout(cx,q=>Book.rr(q,pl.x-2,y,pl.w+4,12*K,3),pl.col,{shadow:4,grain:.4,edge:false});
@@ -89,12 +98,15 @@ function draw(){Book.windowBegin(cx,W,H,win);
       if(pl.spring){const sx=pl.x+pl.w/2;cx.strokeStyle='#c9a24a';cx.lineWidth=2;cx.beginPath();for(let i=0;i<5;i++){cx.lineTo(sx+(i%2?5:-5)*K,y-i*3*K)}cx.stroke();Book.cutout(cx,q=>Book.rr(q,sx-9*K,y-16*K,18*K,5*K,2),'#e07a8a',{shadow:1,edge:false})}}
     cx.restore()}
   for(const b of bits){const y=sy(b.y);cx.save();cx.globalAlpha=1-b.t/1.2;cx.translate(b.x,y);cx.rotate(b.r);cx.fillStyle='#e8d8b4';cx.fillRect(-4,-3,8,6);cx.restore()}
-  if(p){const x=p.x,y=sy(p.y),r=15*K;cx.save();cx.translate(x,y-r*p.sq);cx.scale(p.face/Math.sqrt(p.sq),p.sq);
+  const kim=p&&Book.pi(p.vy>200?'kumo_kid_jump':p.vy<-200?'kumo_kid_fall':'kumo_kid_stand');
+  if(kim){const x=p.x,y=sy(p.y),z=46*K;const gl=cx.createRadialGradient(x,y-z*.4,0,x,y-z*.4,z*1.2);gl.addColorStop(0,'rgba(255,220,140,.4)');gl.addColorStop(1,'rgba(255,220,140,0)');cx.fillStyle=gl;cx.beginPath();cx.arc(x,y-z*.4,z*1.2,0,6.28);cx.fill();
+    cx.save();cx.translate(x,y);cx.scale(p.face/Math.sqrt(p.sq),p.sq);cx.drawImage(kim,-z/2,-z*154/160,z,z);cx.restore()}
+  else if(p){const x=p.x,y=sy(p.y),r=15*K;cx.save();cx.translate(x,y-r*p.sq);cx.scale(p.face/Math.sqrt(p.sq),p.sq);
     const gl=cx.createRadialGradient(0,0,0,0,0,r*3);gl.addColorStop(0,'rgba(255,220,140,.5)');gl.addColorStop(1,'rgba(255,220,140,0)');cx.fillStyle=gl;cx.beginPath();cx.arc(0,0,r*3,0,6.28);cx.fill();
     cx.fillStyle='#ffd27a';cx.beginPath();cx.moveTo(0,-r*1.5);cx.quadraticCurveTo(r*1.2,-r*.4,r,r*.4);cx.quadraticCurveTo(0,r*1.2,-r,r*.4);cx.quadraticCurveTo(-r*1.2,-r*.4,0,-r*1.5);cx.fill();
     cx.fillStyle='#fff3cf';cx.beginPath();cx.arc(r*.1,-r*.15,r*.48,0,6.28);cx.fill();cx.fillStyle='#5a3a3a';cx.beginPath();cx.arc(-r*.1,0,r*.1,0,6.28);cx.arc(r*.42,0,r*.1,0,6.28);cx.fill();cx.restore()}
-  Book.windowEnd(cx,win);
-  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 28px ${MINCHO}`;cx.fillStyle='#fff3d0';cx.fillText(`${Math.floor(height/(10*K))} 段`,W/2,win.y+38)}
+  Book.sheetEnd(cx,SH,'night');
+  Book.hud(cx,SH,{title:'頁のぼり',main:['',Math.floor(height/(10*K)),'段'],sub:['さいこう',best,'段']})}
 function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
 reset();requestAnimationFrame(frame);
 window.__game={start,step:update,get p(){return p},get plats(){return plats},get mode(){return mode},get height(){return height},set target(v){targetX=v},get cam(){return cam}};

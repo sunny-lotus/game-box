@@ -282,7 +282,7 @@
 <script src="common/book.js"></script>
 <script>
 // 美術室の目次の絵（届いた頁だけ。読みこめなければ元の絵のまま）
-const TOCART=[1,2,3,4,5,6,7,8,9,10,11,12,26,51,58];
+const TOCART=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,26,51,58];
 document.querySelectorAll('.toc li').forEach((li,i)=>{const n=i+1;if(!TOCART.includes(n))return;const sv=li.querySelector('svg');if(!sv)return;
   const im=new Image();im.className='pic';im.alt='';im.onload=()=>{const sp=document.createElement('span');sp.className='ic';const fr=new Image();fr.className='fr';fr.alt='';fr.src='common/toc/toc_frame.webp';sp.append(im,fr);sv.replaceWith(sp)};
   im.src='common/toc/toc_icon_'+String(n).padStart(2,'0')+'.webp'});

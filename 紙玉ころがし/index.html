@@ -35,6 +35,8 @@ let W,H,DPR,win,F,K;
 function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
   SH=Book.sheet(W,H,{pills:1});win=Book.gameWin(SH,78);const fw=Math.min(win.w-24,440),fh=Math.min(win.h-130,fw*1.75);F={x:W/2-fw/2,y:win.y+92,w:fw,h:fh};K=fw/360}
 addEventListener('resize',resize);resize();
+Book.preload(['korogashi_felt','korogashi_felt_edge','korogashi_ball','korogashi_hole','korogashi_flag','korogashi_book_red','korogashi_book_blue','korogashi_book_green']);
+let feltPat=null;const BOOKIMG={'#8e2f2a':'korogashi_book_red','#2f5d9a':'korogashi_book_blue','#4c6b4a':'korogashi_book_green'};
 let ac=null;
 function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
   const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
@@ -92,14 +94,20 @@ function draw(){Book.sheetBegin(cx,SH,SHK,performance.now()/1000);
   cx.save();cx.globalAlpha=.25;cx.strokeStyle='#2a160c';cx.lineWidth=1;for(let y=win.y;y<win.y+win.h;y+=7){cx.beginPath();cx.moveTo(win.x,y+Math.sin(y)*2);cx.bezierCurveTo(win.x+win.w*.3,y+4,win.x+win.w*.6,y-3,win.x+win.w,y+2);cx.stroke()}cx.restore();
   const s=S();cx.save();cx.translate(OX(),F.y);cx.scale(s,s);
   // the blotter sheet the game is played on
-  Book.cutout(cx,p=>Book.rr(p,0,0,FW,FH,8),'#5c7a5a',{shadow:6/s,grain:.5,edge:'#c9a24a',edgeW:2/s});
-  cx.strokeStyle='rgba(255,255,255,.08)';cx.lineWidth=1;for(let y=30;y<FH;y+=30){cx.beginPath();cx.moveTo(10,y);cx.lineTo(FW-10,y);cx.stroke()}
+  const fim=Book.pi('korogashi_felt'),eim=Book.pi('korogashi_felt_edge');
+  if(fim&&eim){if(!feltPat){feltPat=cx.createPattern(fim,'repeat');feltPat.setTransform(new DOMMatrix().scale(200/fim.width))}
+    cx.fillStyle=feltPat;Book.rr(cx,-4,-4,FW+8,FH+8,8);cx.fill();Book.slice9(cx,eim,-16,-16,FW+32,FH+32,eim.width*80/600,20)}
+  else{Book.cutout(cx,p=>Book.rr(p,0,0,FW,FH,8),'#5c7a5a',{shadow:6/s,grain:.5,edge:'#c9a24a',edgeW:2/s});
+  cx.strokeStyle='rgba(255,255,255,.08)';cx.lineWidth=1;for(let y=30;y<FH;y+=30){cx.beginPath();cx.moveTo(10,y);cx.lineTo(FW-10,y);cx.stroke()}}
   // inkwell
-  const cg=cx.createRadialGradient(cup.x,cup.y,2,cup.x,cup.y,CR+6);cg.addColorStop(0,'#05040a');cg.addColorStop(.7,'#1f1a30');cg.addColorStop(1,'rgba(31,26,48,0)');cx.fillStyle=cg;cx.beginPath();cx.arc(cup.x,cup.y,CR+6,0,6.28);cx.fill();
-  cx.strokeStyle='#c9a24a';cx.lineWidth=2.5;cx.beginPath();cx.arc(cup.x,cup.y,CR+1,0,6.28);cx.stroke();
+  const him=Book.pi('korogashi_hole'),flim=Book.pi('korogashi_flag');
+  if(him){const z=(CR+5)*2.3;Book.drawSh(cx,him,cup.x-z/2,cup.y-z/2,z,z,{c:'10,20,10',a:.4,b:3,x:1,y:2})}else{const cg=cx.createRadialGradient(cup.x,cup.y,2,cup.x,cup.y,CR+6);cg.addColorStop(0,'#05040a');cg.addColorStop(.7,'#1f1a30');cg.addColorStop(1,'rgba(31,26,48,0)');cx.fillStyle=cg;cx.beginPath();cx.arc(cup.x,cup.y,CR+6,0,6.28);cx.fill();
+  cx.strokeStyle='#c9a24a';cx.lineWidth=2.5;cx.beginPath();cx.arc(cup.x,cup.y,CR+1,0,6.28);cx.stroke()}
   // a feather quill standing beside it as a flag
-  cx.strokeStyle='#5a3a22';cx.lineWidth=2;cx.beginPath();cx.moveTo(cup.x+CR*.6,cup.y-CR*.3);cx.lineTo(cup.x+CR*1.4,cup.y-CR*3.2);cx.stroke();cx.fillStyle='#f6ecd6';cx.beginPath();cx.ellipse(cup.x+CR*1.5,cup.y-CR*3.4,5,14,.25,0,6.28);cx.fill();
-  for(const o of obs){Book.cutout(cx,p=>Book.rr(p,o.x,o.y,o.w,o.h,o.label==='消しゴム'?6:3),o.c,{shadow:5/s,grain:.45,edge:'rgba(255,255,255,.45)'});
+  if(flim){const fh=CR*4.2,fw=fh*128/320;cx.save();cx.translate(cup.x+CR*.7,cup.y-CR*.2);cx.rotate(.22);Book.drawSh(cx,flim,-fw/2,-fh,fw,fh,{c:'10,20,10',a:.35,b:3,x:3,y:3});cx.restore()}else{cx.strokeStyle='#5a3a22';cx.lineWidth=2;cx.beginPath();cx.moveTo(cup.x+CR*.6,cup.y-CR*.3);cx.lineTo(cup.x+CR*1.4,cup.y-CR*3.2);cx.stroke();cx.fillStyle='#f6ecd6';cx.beginPath();cx.ellipse(cup.x+CR*1.5,cup.y-CR*3.4,5,14,.25,0,6.28);cx.fill()}
+  for(const o of obs){const bk=o.label==='本'&&Book.pi(BOOKIMG[o.c]);
+    if(bk){const v=o.h>o.w;cx.save();cx.translate(o.x+o.w/2,o.y+o.h/2);if(v)cx.rotate(Math.PI/2);const L=v?o.h:o.w,T=v?o.w:o.h;Book.drawSh(cx,bk,-L/2,-T/2,L,T,{c:'10,20,10',a:.4,b:4,x:v?3:2,y:v?-2:3});cx.restore();continue}
+    Book.cutout(cx,p=>Book.rr(p,o.x,o.y,o.w,o.h,o.label==='消しゴム'?6:3),o.c,{shadow:5/s,grain:.45,edge:'rgba(255,255,255,.45)'});
     if(o.label==='本'){cx.fillStyle='#d9b45a';const v=o.h>o.w;if(v){cx.fillRect(o.x+3,o.y+6,o.w-6,3);cx.fillRect(o.x+3,o.y+o.h-9,o.w-6,3)}else{cx.fillRect(o.x+6,o.y+3,3,o.h-6);cx.fillRect(o.x+o.w-9,o.y+3,3,o.h-6)}}
     if(o.label==='定規'){cx.strokeStyle='rgba(60,30,10,.6)';cx.lineWidth=1;const v=o.h>o.w,L=v?o.h:o.w;for(let k=4,i=0;k<L-2;k+=6,i++){cx.beginPath();if(v){cx.moveTo(o.x,o.y+k);cx.lineTo(o.x+(i%5?5:9),o.y+k)}else{cx.moveTo(o.x+k,o.y);cx.lineTo(o.x+k,o.y+(i%5?5:9))}cx.stroke()}}}
   // rolling trail
@@ -109,9 +117,10 @@ function draw(){Book.sheetBegin(cx,SH,SHK,performance.now()/1000);
     cx.strokeStyle=v.len>130?'#e07050':'#f4c24a';cx.lineWidth=3;cx.beginPath();cx.arc(ball.x,ball.y,BR+6,v.a-v.len/160*Math.PI,v.a+v.len/160*Math.PI);cx.stroke()}}
   // paper ball
   if(mode!=='sink'||sinkT<.35){const sc=mode==='sink'?1-sinkT/.35:1;cx.save();cx.translate(mode==='sink'?cup.x+(ball.x-cup.x)*sc:ball.x,mode==='sink'?cup.y+(ball.y-cup.y)*sc:ball.y);cx.scale(sc,sc);
+    const bim=Book.pi('korogashi_ball');if(bim){const z=BR*2.3;Book.drawSh(cx,bim,-z/2,-z/2,z,z,{c:'10,20,10',a:.4,b:3,x:2,y:3});cx.restore()}else{
     cx.fillStyle='rgba(0,0,0,.3)';cx.beginPath();cx.ellipse(2,3,BR,BR*.8,0,0,6.28);cx.fill();
     cx.fillStyle='#f6ecd6';cx.beginPath();for(let i=0;i<10;i++){const a=i/10*6.28,r=BR*(.86+.14*Math.sin(i*2.7));cx.lineTo(Math.cos(a)*r,Math.sin(a)*r)}cx.closePath();cx.fill();
-    cx.strokeStyle='rgba(120,90,50,.55)';cx.lineWidth=.8;cx.beginPath();cx.moveTo(-BR*.5,-BR*.2);cx.lineTo(BR*.1,BR*.1);cx.lineTo(BR*.5,-BR*.3);cx.moveTo(-BR*.2,BR*.5);cx.lineTo(BR*.2,BR*.15);cx.stroke();cx.restore()}
+    cx.strokeStyle='rgba(120,90,50,.55)';cx.lineWidth=.8;cx.beginPath();cx.moveTo(-BR*.5,-BR*.2);cx.lineTo(BR*.1,BR*.1);cx.lineTo(BR*.5,-BR*.3);cx.moveTo(-BR*.2,BR*.5);cx.lineTo(BR*.2,BR*.15);cx.stroke();cx.restore()}}
   cx.restore();
   Book.sheetEnd(cx,SH,SHK);
   Book.hud(cx,SH,{title:`紙玉ころがし　${hole}番`,main:['のこり',Math.max(0,limit-strokes),'打']})}

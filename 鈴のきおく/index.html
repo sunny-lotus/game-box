@@ -37,6 +37,7 @@ function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight
   SH=Book.sheet(W,H,{});win=Book.gameWin(SH,0);R=Math.min(win.w*.17,win.h*.1,70);const cxm=W/2,cy=win.y+win.h*.5,rx=Math.min(win.w*.3,170),ry=Math.min(win.h*.2,170);
   pos=[[cxm-rx,cy-ry*.35],[cxm+rx,cy-ry*.35],[cxm-rx*.55,cy+ry*.75],[cxm+rx*.55,cy+ry*.75]].map(([x,y])=>({x,y}))}
 addEventListener('resize',resize);resize();
+const BIMG=['gold','red','blue','green'];Book.preload([...BIMG.map(n=>'suzu_bell_'+n),...BIMG.map(n=>'suzu_bell_'+n+'_lit'),'suzu_branch','suzu_moon']);
 let ac=null;
 function bellSound(i){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const f=BELLS[i].n,t=ac.currentTime;
   [[1,.12],[2.76,.05],[5.4,.025]].forEach(([m,v])=>{const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.setValueAtTime(f*m,t);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.005);g.gain.exponentialRampToValueAtTime(.0008,t+1.2/m**.3);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+1.3)})}catch(e){}}
@@ -66,9 +67,13 @@ function update(dt){for(let i=0;i<4;i++){ring[i]=Math.max(0,ring[i]-dt*2.2);swin
 // ---------- drawing ----------
 function drawBell(i){const p=pos[i],b=BELLS[i],s=R,sw=Math.sin(t*14)*swing[i]*.35;
   // the string from the branch
-  const topY=win.y+win.h*.2;cx.strokeStyle='rgba(230,210,170,.7)';cx.lineWidth=1.5;cx.beginPath();cx.moveTo(p.x,topY);cx.lineTo(p.x+Math.sin(sw)*s*.9,p.y-s*.9);cx.stroke();
+  const topY=win.y+win.h*.2;cx.strokeStyle='rgba(230,210,170,.7)';cx.lineWidth=1.5;cx.beginPath();cx.moveTo(p.x,topY);cx.lineTo(p.x,Book.pi('suzu_bell_gold')?p.y-s*1.28:p.y-s*.9);cx.stroke();
   if(ring[i]>0){const g=cx.createRadialGradient(p.x,p.y,0,p.x,p.y,s*2.2);g.addColorStop(0,`rgba(255,240,180,${.55*ring[i]})`);g.addColorStop(1,'rgba(255,240,180,0)');cx.fillStyle=g;cx.beginPath();cx.arc(p.x,p.y,s*2.2,0,6.28);cx.fill();
     cx.strokeStyle=`rgba(255,240,200,${ring[i]*.6})`;cx.lineWidth=2;for(const k of[1,1.35]){cx.beginPath();cx.arc(p.x,p.y,s*(1.1+(1-ring[i])*.9*k),0,6.28);cx.stroke()}}
+  const bim=Book.pi('suzu_bell_'+BIMG[i]),lim=Book.pi('suzu_bell_'+BIMG[i]+'_lit');
+  if(bim){const w=s*2,h=w*400/360,top=p.y-s*1.3;cx.save();cx.translate(p.x,top);cx.rotate(sw);if(wrong===i&&mode==='lose')cx.globalAlpha=.45;
+    Book.drawSh(cx,bim,-w/2,0,w,h,{c:'6,4,18',a:.45,b:5,x:2,y:4});if(lim&&ring[i]>0){cx.globalAlpha=Math.min(1,ring[i]*1.6);cx.drawImage(lim,-w/2,0,w,h)}cx.restore();
+    cx.fillStyle='rgba(255,240,200,.7)';cx.font=`600 ${Math.round(s*.24)}px ${MINCHO}`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText(b.name,p.x,p.y+s*1.08);return}
   cx.save();cx.translate(p.x,p.y-s*.9);cx.rotate(sw);cx.translate(0,s*.9);
   const path=q=>{q.beginPath();q.moveTo(-s*.12,-s*.9);q.quadraticCurveTo(-s*.62,-s*.75,-s*.66,-s*.05);q.quadraticCurveTo(-s*.7,s*.42,-s*.92,s*.55);q.lineTo(s*.92,s*.55);q.quadraticCurveTo(s*.7,s*.42,s*.66,-s*.05);q.quadraticCurveTo(s*.62,-s*.75,s*.12,-s*.9);q.closePath()};
   Book.cutout(cx,path,wrong===i&&mode==='lose'?'#6a5a6a':b.c,{shadow:4,grain:.4,edge:'rgba(255,255,255,.7)',edgeW:1.5});
@@ -79,11 +84,12 @@ function drawBell(i){const p=pos[i],b=BELLS[i],s=R,sw=Math.sin(t*14)*swing[i]*.3
   cx.restore();
   cx.fillStyle='rgba(255,240,200,.7)';cx.font=`600 ${Math.round(s*.24)}px ${MINCHO}`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText(b.name,p.x,p.y+s*.95)}
 function draw(){Book.sheetBegin(cx,SH,SHK,performance.now()/1000);
-  const bg=cx.createLinearGradient(0,win.y,0,win.y+win.h);bg.addColorStop(0,'#1f1e36');bg.addColorStop(1,'#26344a');cx.fillStyle=bg;cx.fillRect(win.x,win.y,win.w,win.h);
   // moon and the pop-up branch the bells hang from
-  const mr=Math.min(win.w,win.h)*.06;Book.cutout(cx,p=>{p.beginPath();p.arc(win.x+win.w*.82,win.y+win.h*.1,mr,0,6.28)},'#f3e2b0',{shadow:3,grain:.4,edge:false});
-  const by=win.y+win.h*.2;Book.cutout(cx,p=>{p.beginPath();p.moveTo(win.x-10,by-14);p.quadraticCurveTo(W/2,by-34,win.x+win.w+10,by-6);p.lineTo(win.x+win.w+10,by+8);p.quadraticCurveTo(W/2,by-16,win.x-10,by);p.closePath()},'#4a3424',{shadow:5,grain:.5,edge:'rgba(255,220,170,.3)'});
-  for(let k=0;k<7;k++){const lx=win.x+win.w*(.08+k*.14),ly=by-18+Math.sin(k*2)*6;Book.cutout(cx,p=>{p.beginPath();p.ellipse(lx,ly,12,6,-.5+k*.3,0,6.28)},'#3f6a4a',{shadow:2,grain:.4,edge:false})}
+  const mr=Math.min(win.w,win.h)*.06,mim=Book.pi('suzu_moon'),brim=Book.pi('suzu_branch');
+  if(mim)Book.drawSh(cx,mim,win.x+win.w*.82-mr,win.y+win.h*.1-mr,mr*2,mr*2,{c:'6,4,18',a:.4,b:4,x:1,y:2});else Book.cutout(cx,p=>{p.beginPath();p.arc(win.x+win.w*.82,win.y+win.h*.1,mr,0,6.28)},'#f3e2b0',{shadow:3,grain:.4,edge:false});
+  const by=win.y+win.h*.2;
+  if(brim){const bh=Math.max(36,win.h*.07),bw=bh*6;for(let x=win.x-((bw*.3)|0);x<win.x+win.w;x+=bw)Book.drawSh(cx,brim,x,by-bh*.6,bw+1,bh,{c:'6,4,18',a:.45,b:4,x:2,y:3})}else{Book.cutout(cx,p=>{p.beginPath();p.moveTo(win.x-10,by-14);p.quadraticCurveTo(W/2,by-34,win.x+win.w+10,by-6);p.lineTo(win.x+win.w+10,by+8);p.quadraticCurveTo(W/2,by-16,win.x-10,by);p.closePath()},'#4a3424',{shadow:5,grain:.5,edge:'rgba(255,220,170,.3)'});
+  for(let k=0;k<7;k++){const lx=win.x+win.w*(.08+k*.14),ly=by-18+Math.sin(k*2)*6;Book.cutout(cx,p=>{p.beginPath();p.ellipse(lx,ly,12,6,-.5+k*.3,0,6.28)},'#3f6a4a',{shadow:2,grain:.4,edge:false})}}
   // garden silhouettes and fireflies
   Book.cutout(cx,p=>{p.beginPath();p.moveTo(win.x,win.y+win.h);for(let x=0;x<=win.w;x+=14)p.lineTo(win.x+x,win.y+win.h*(.9-.03*Math.sin(x/37)-.02*Math.sin(x/13)));p.lineTo(win.x+win.w,win.y+win.h);p.closePath()},'#1c2c2a',{shadow:4,grain:.4,edge:'rgba(180,220,200,.2)'});
   for(const f of fireflies){const x=win.x+win.w*((f.x+Math.sin(t*f.sp+f.ph)*.03+1)%1),y=win.y+win.h*(f.y+Math.cos(t*f.sp*.8+f.ph)*.02);cx.fillStyle=`rgba(220,255,150,${.25+.35*Math.abs(Math.sin(t*1.5+f.ph))})`;cx.beginPath();cx.arc(x,y,1.8,0,6.28);cx.fill()}
