@@ -29,6 +29,7 @@
 (()=>{
 const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
 const MUTE=/[?&]mute=1/.test(location.search);
+Book.loadSnd(['katsuji_pick','katsuji_place','katsuji_clear','katsuji_no']);
 const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
 const N=8;
 const SHAPES=[[[0,0]],[[0,0],[0,1]],[[0,0],[1,0]],[[0,0],[0,1],[0,2]],[[0,0],[1,0],[2,0]],[[0,0],[0,1],[0,2],[0,3]],[[0,0],[1,0],[2,0],[3,0]],
@@ -61,7 +62,7 @@ function newPiece(){const sh=SHAPES[Math.floor(Math.random()*SHAPES.length)];ret
 function refill(){for(let tries=0;tries<12;tries++){tray=[newPiece(),newPiece(),newPiece()];if(tray.some(p=>fitsAnywhere(p.sh)))break}}
 function reset(){emptyGrid();score=0;combo=0;flashes=[];bits=[];pops=[];refill();endT=0}
 function place(i,r,c){const p=tray[i];if(!p||!fits(p.sh,r,c))return false;
-  p.sh.forEach(([dr,dc],k)=>{grid[r+dr][c+dc]={ink:p.ink,wood:p.wood,g:(p.g+k)%GLYPHS.length,t:0}});score+=p.sh.length;tray[i]=null;tone(260,.06,'square',.04);tone(180,.1,'sine',.07);
+  p.sh.forEach(([dr,dc],k)=>{grid[r+dr][c+dc]={ink:p.ink,wood:p.wood,g:(p.g+k)%GLYPHS.length,t:0}});score+=p.sh.length;tray[i]=null;Book.sfx('katsuji_place');
   // full lines
   const rows=[],cols=[];for(let k=0;k<N;k++){if(grid[k].every(x=>x))rows.push(k);if(grid.every(row=>row[k]))cols.push(k)}
   const lines=rows.length+cols.length;
@@ -69,10 +70,10 @@ function place(i,r,c){const p=tray[i];if(!p||!fits(p.sh,r,c))return false;
     const kill=new Set();rows.forEach(R=>{for(let C=0;C<N;C++)kill.add(R*N+C)});cols.forEach(C=>{for(let R=0;R<N;R++)kill.add(R*N+C)});
     kill.forEach(k=>{const R=Math.floor(k/N),C=k%N,cell=grid[R][C];for(let j=0;j<2;j++)bits.push({x:gx+C*cs+cs/2,y:gy+R*cs+cs/2,vx:(Math.random()-.5)*240,vy:-Math.random()*260-60,t:0,c:j?cell.ink:'#e8dcc4',rot:Math.random()*6,vr:(Math.random()-.5)*10});grid[R][C]=null});
     rows.forEach(R=>flashes.push({r:R,c:-1,t:0}));cols.forEach(C=>flashes.push({r:-1,c:C,t:0}));
-    for(let k=0;k<lines;k++)tone(523*Math.pow(1.122,k+combo-1),.2,'triangle',.08,k*.07)}
+    Book.sfx('katsuji_clear');if(combo>1)Book.sfx('common_combo_'+Math.min(5,combo),{delay:.15})}
   else combo=0;
   if(tray.every(x=>!x))refill();
-  if(!tray.some(p=>p&&fitsAnywhere(p.sh))){mode='lose';endT=0;tone(300,.6,'sine',.1,0,.5)}
+  if(!tray.some(p=>p&&fitsAnywhere(p.sh))){mode='lose';endT=0;Book.sfx('common_fail')}
   return true}
 // ---------- input ----------
 function trayPos(i){const slotW=(trayBox.w-24)/3;return{x:trayBox.x+12+slotW*(i+.5),y:trayY}}
@@ -80,10 +81,10 @@ const LIFT=()=>cs*2.1;
 function pieceSize(sh){let mr=0,mc=0;sh.forEach(([r,c])=>{mr=Math.max(mr,r);mc=Math.max(mc,c)});return[mr+1,mc+1]}
 function snapFor(p,px,py){const[h,w]=pieceSize(p.sh);const left=px-w*cs/2,top=py-LIFT()-h*cs/2;return[Math.round((top-gy)/cs),Math.round((left-gx)/cs)]}
 cv.addEventListener('pointerdown',e=>{if(mode!=='run')return;let bi=-1,bd=1e9;tray.forEach((p,i)=>{if(!p)return;const q=trayPos(i),d=Math.hypot(e.clientX-q.x,e.clientY-q.y);if(d<bd){bd=d;bi=i}});
-  if(bi>=0&&bd<win.w/4){drag={i:bi,x:e.clientX,y:e.clientY};tone(500,.04,'triangle',.03)}});
+  if(bi>=0&&bd<win.w/4){drag={i:bi,x:e.clientX,y:e.clientY};Book.sfx('katsuji_pick')}});
 addEventListener('pointermove',e=>{if(drag){drag.x=e.clientX;drag.y=e.clientY}});
-addEventListener('pointerup',()=>{if(!drag)return;const p=tray[drag.i];const[r,c]=snapFor(p,drag.x,drag.y);if(!place(drag.i,r,c))tone(200,.08,'square',.03);drag=null});
-function start(){reset();mode='run';$('panel').classList.add('hide');tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
+addEventListener('pointerup',()=>{if(!drag)return;const p=tray[drag.i];const[r,c]=snapFor(p,drag.x,drag.y);if(!place(drag.i,r,c))Book.sfx('katsuji_no');drag=null});
+function start(){reset();mode='run';$('panel').classList.add('hide');Book.sfx('common_start')}
 $('start').onclick=start;
 function showEnd(){const nb=score>best;if(nb){best=score;try{localStorage.setItem('katsuji-best',best)}catch(e){}}
   $('rules').classList.add('hide');$('result').innerHTML=`${score} 点<br><span style="font-size:15px">${nb?'新記録！':'さいこう '+best+' 点'}</span>`;$('result').classList.remove('hide');

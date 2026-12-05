@@ -29,6 +29,7 @@
 (()=>{
 const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
 const MUTE=/[?&]mute=1/.test(location.search);
+Book.loadSnd(['suikomi_gulp_s','suikomi_gulp_l','suikomi_grow']);
 const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
 let W,H,DPR,L,win,U,AR;
 let level=1;try{level=Math.max(1,+localStorage.getItem('suikomi-level')||1)}catch(e){}
@@ -63,7 +64,7 @@ function place(e){const r=cv.getBoundingClientRect();tgt={x:e.clientX-r.left,y:e
 cv.addEventListener('pointerdown',e=>{if(mode!=='run')return;place(e);try{cv.setPointerCapture(e.pointerId)}catch(_){}});
 cv.addEventListener('pointermove',e=>{if(mode==='run'&&tgt)place(e)});
 const up=()=>{tgt=null};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
-function begin(){setup();mode='run';endT=0;$('panel').classList.add('hide');tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
+function begin(){setup();mode='run';endT=0;$('panel').classList.add('hide');Book.sfx('common_start')}
 $('start').onclick=begin;
 function showEnd(){$('rules').classList.add('hide');$('result').classList.remove('hide');const pc=Math.round(eaten/total*100);
   if(mode==='win'){try{localStorage.setItem('suikomi-level',level+1)}catch(e){}$('result').innerHTML=objs.length?`机が ${pc}% かたづいた！<br><span style="font-size:15px">めあて ${Math.round(goal*100)}% をこえた</span>`:`ぜんぶかたづいた！<br><span style="font-size:15px">のこり ${Math.ceil(timeLeft)} びょう</span>`;level++;$('start').textContent=`つぎの机へ（${level}つ目）`}
@@ -79,13 +80,13 @@ function update(dt){t+=dt;for(const p of pops)p.t+=dt;pops=pops.filter(p=>p.t<.9
   for(const o of objs){if(!fits(o))continue;const dx=hole.x-o.x,dy=hole.y-o.y,d=Math.hypot(dx,dy);
     if(d<hole.r+o.s*.3){const m=Math.min(d,90*U*dt);if(d>0){o.x+=dx/d*m;o.y+=dy/d*m}}
     if(d<hole.r-o.s*.45){o.gone=1;falling.push({o,f:0,x0:o.x,y0:o.y});eaten+=o.s*o.s;
-      hole.r=Math.sqrt(hole.r*hole.r+o.s*o.s*.36);combo++;comboT=.8;pops.push({x:hole.x,y:hole.y-hole.r-8,t:0,big:o.s>18*U});tone(400+o.s/U*12+Math.min(combo,8)*40,.12,'triangle',.05,0,1.5)}}
+      hole.r=Math.sqrt(hole.r*hole.r+o.s*o.s*.36);combo++;comboT=.8;pops.push({x:hole.x,y:hole.y-hole.r-8,t:0,big:o.s>18*U});Book.sfx(o.s>18*U?'suikomi_gulp_l':'suikomi_gulp_s',{gap:.04,rate:1+Math.min(combo,8)*.03});if(combo%5===0)Book.sfx('suikomi_grow',{vol:.6})}}
   objs=objs.filter(o=>!o.gone);
   clearT=Math.max(0,clearT-dt);
   // reaching the goal is celebrated, but play goes on to the last second (or the last thing on the desk)
-  if(!cleared&&eaten/total>=goal-1e-9){cleared=1;clearT=1.8;tone(523,.15,'triangle',.08);tone(659,.15,'triangle',.08,.12);tone(784,.35,'triangle',.08,.24)}
-  if(!objs.length){mode='win';endT=0;tone(784,.2,'triangle',.08);tone(1046,.4,'triangle',.08,.15)}
-  else if(timeLeft<=0){timeLeft=0;mode=cleared?'win':'lose';endT=0;if(cleared){tone(659,.2,'triangle',.07);tone(880,.3,'triangle',.07,.15)}else tone(260,.5,'sine',.08,0,.5)}}
+  if(!cleared&&eaten/total>=goal-1e-9){cleared=1;clearT=1.8;Book.sfx('common_clear')}
+  if(!objs.length){mode='win';endT=0;Book.sfx('common_best')}
+  else if(timeLeft<=0){timeLeft=0;mode=cleared?'win':'lose';endT=0;Book.sfx(cleared?'common_clear':'common_fail')}}
 // ---- drawing
 function shadowed(fn,o){cx.save();cx.translate(o.x+2,o.y+3);cx.rotate(o.a);cx.globalAlpha*=.25;cx.fillStyle='#3a2a1a';fn(true);cx.restore();cx.save();cx.translate(o.x,o.y);cx.rotate(o.a);fn(false);cx.restore()}
 function drawObj(o){const s=o.s,k=o.k;

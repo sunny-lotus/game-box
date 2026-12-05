@@ -75,6 +75,7 @@
 (()=>{
 const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
 const MUTE=/[?&]mute=1/.test(location.search);
+Book.loadSnd(['hotaru_go','hotaru_bump','hotaru_dock','hotaru_depart','hotaru_board_1','hotaru_board_2','hotaru_board_3']);
 const COL=['#d65f50','#e8973e','#ecc84c','#6fa35e','#5a8fc2','#9572b8'];
 const COLD=['#a2433a','#b0702a','#b39532','#4c7a40','#3c6a96','#6c4e8c'];
 const COLS=8,ROWS=10,SLOTS=5;
@@ -147,9 +148,9 @@ function tap(x,y){
     if(d<bd){bd=d;b=o}}
   if(!b)return;const g=occ();
   const blocker=pathOf(b).find(([px,py])=>g[py][px]);
-  if(blocker){b.shake=.35;const o=g[blocker[1]][blocker[0]];o.shake=.2;tone(180,.12,'square',.04);return}
-  const s=freeSlot();if(s<0){b.shake=.35;toast('のりばがいっぱい');tone(180,.12,'square',.04);return}
-  b.slot=s;b.state='go';
+  if(blocker){b.shake=.35;const o=g[blocker[1]][blocker[0]];o.shake=.2;Book.sfx('hotaru_bump');return}
+  const s=freeSlot();if(s<0){b.shake=.35;toast('のりばがいっぱい');Book.sfx('hotaru_bump');return}
+  b.slot=s;b.state='go';Book.sfx('hotaru_go');
   // path: slide out of board, then sail to slot
   const ex=b.px+DX[b.dir]*(cs*(COLS+ROWS)),ey=b.py+DY[b.dir]*(cs*(COLS+ROWS));
   let ox=b.px,oy=b.py;
@@ -157,7 +158,6 @@ function tap(x,y){
   b.wp=[{x:b.px,y:b.py,a:b.ang},{x:ox,y:oy,a:b.ang},{x:slotPos(s).x,y:slotPos(s).y,a:-Math.PI/2}];
   b.seg=0;b.st=0;b.L0=b.L;b.W0=b.Wd;
   ripples.push({x:b.px,y:b.py,t:0});
-  tone(440+b.len*80,.18,'triangle',.07,0,1.5);
 }
 cv.addEventListener('pointerdown',e=>{const r=cv.getBoundingClientRect();tap(e.clientX-r.left,e.clientY-r.top)});
 
@@ -165,7 +165,7 @@ cv.addEventListener('pointerdown',e=>{const r=cv.getBoundingClientRect();tap(e.c
 let unlocked=level;
 $('start').textContent=unlocked>1?`つづきから（${unlocked}面）`:'はじめる';
 function saveUnlocked(){try{localStorage.setItem('hotarubune-level',unlocked)}catch(e){}}
-function startLevel(){gen(level);flyers=[];stuckT=0;state='play';$('panel').classList.add('hide');$('select').classList.add('hide');tone(660,.15);tone(990,.2,'sine',.06,.08)}
+function startLevel(){gen(level);flyers=[];stuckT=0;state='play';$('panel').classList.add('hide');$('select').classList.add('hide');Book.sfx('common_start')}
 $('start').onclick=()=>{if(state==='win'){level++;}startLevel()};
 // ---------- stage select ----------
 const KN='〇一二三四五六七八九';
@@ -178,13 +178,13 @@ function drawGrid(){
     const done=n<unlocked,now=n===unlocked,lock=n>unlocked;
     if(now)b.classList.add('now');if(lock)b.classList.add('lock');
     b.innerHTML=`<span class="k">${kanji(n)}</span><span class="m">${n}面</span>`+(done?'<span class="seal">済</span>':'')+(now?'<span class="lamp"></span>':'')+(lock?'<span class="tie"></span>':'');
-    if(!lock)b.onclick=()=>{level=n;tone(880,.08);startLevel()};
+    if(!lock)b.onclick=()=>{level=n;startLevel()};
     g.appendChild(b)}
   $('pno').textContent=`其の${kanji(selPage+1)}　${from}〜${from+PER-1}面`;
   $('prev').disabled=selPage===0;$('next').disabled=selPage>=lastPage();
 }
 // flip the little page of tiles like a leaf
-function flipTo(p){if(p<0||p>lastPage()||p===selPage)return;const g=$('grid'),dir=p>selPage?1:-1;const t0=performance.now();let swapped=false;tone(500,.12,'sine',.05,0,1.6);
+function flipTo(p){if(p<0||p>lastPage()||p===selPage)return;const g=$('grid'),dir=p>selPage?1:-1;const t0=performance.now();let swapped=false;Book.sfx('common_tap',{vol:.6});
   (function step(now){const k=Math.min(1,(now-t0)/420);const a=k<.5?k*2*90:(1-k)*2*90;
     if(k>=.5&&!swapped){swapped=true;selPage=p;drawGrid()}
     g.style.transform=`rotateY(${(k<.5?-dir:dir)*a}deg)`;g.style.filter=`brightness(${1-a/250})`;
@@ -198,7 +198,7 @@ function finish(win){state=win?'win':'lose';if(win&&level>=unlocked){unlocked=le
   $('result').innerHTML=win?`${level}面 クリア！<br><span style="font-size:16px">${totalP}人 みんな舟に乗れた</span>`:`のりばがつまってしまった…<br><span style="font-size:16px">${level}面　のこり ${queue.length}人</span>`;
   document.querySelectorAll(".rule").forEach(e=>e.classList.add("hide"));$("result").classList.remove("hide");$("start").textContent=win?'つぎの面へ':'もう一度';$('again').classList.toggle('hide',!win);
   setTimeout(()=>$('panel').classList.remove('hide'),win?700:500);
-  if(win)[523,659,784,1047].forEach((f,i)=>tone(f,.3,'triangle',.08,i*.1));else tone(300,.5,'sine',.08,0,.5);}
+  if(win)Book.sfx('common_clear');else Book.sfx('common_fail');}
 
 // ---------- drawing ----------
 function rr(x,y,w,h,r){cx.beginPath();cx.moveTo(x+r,y);cx.arcTo(x+w,y,x+w,y+h,r);cx.arcTo(x+w,y+h,x,y+h,r);cx.arcTo(x,y+h,x,y,r);cx.arcTo(x,y,x+w,y,r);cx.closePath()}
@@ -257,15 +257,15 @@ function update(dt){
       b.px=a.x+(z.x-a.x)*e;b.py=a.y+(z.y-a.y)*e;
       let da=z.a-a.a;while(da>Math.PI)da-=2*Math.PI;while(da<-Math.PI)da+=2*Math.PI;b.ang=a.a+da*e;
       if(b.seg===1){b.L=b.L0+((slotW*.0+qDockL())-b.L0)*e;b.Wd=b.W0+(slotW*.62-b.W0)*e}
-      if(k>=1){b.seg++;b.st=0;if(b.seg>=b.wp.length-1){b.state='dock';ripples.push({x:b.px,y:b.py,t:0});tone(330,.1,'sine',.05)}}
+      if(k>=1){b.seg++;b.st=0;if(b.seg>=b.wp.length-1){b.state='dock';ripples.push({x:b.px,y:b.py,t:0});Book.sfx('hotaru_dock')}}
     }else if(b.state==='depart'){b.st+=dt;b.py-=dt*(200+b.st*600);b.L*=1-dt*.6;if(b.py<-80)b.state='gone'}
-    else if(b.state==='dock'&&b.seats>=b.cap&&b.res>=b.cap){b.state='depart';b.st=0;tone(784,.15,'triangle',.07);tone(1046,.25,'triangle',.06,.1)}
+    else if(b.state==='dock'&&b.seats>=b.cap&&b.res>=b.cap){b.state='depart';b.st=0;Book.sfx('hotaru_depart')}
   }
   // boarding
   board.t=(board.t||0)-dt;
   if(state==='play'&&queue.length&&board.t<=0){
     const c=queue[0].c;const tgt=boats.find(b=>b.state==='dock'&&b.color===c&&b.res<b.cap);
-    if(tgt){const p0=qPos(0);queue.shift();tgt.res++;flyers.push({c,x:p0.x,y:p0.y,s:p0.s,b:tgt,t:0});board.t=.07;tone(880+tgt.res*40,.05,'sine',.04)}
+    if(tgt){const p0=qPos(0);queue.shift();tgt.res++;flyers.push({c,x:p0.x,y:p0.y,s:p0.s,b:tgt,t:0});board.t=.07;Book.sfx('hotaru_board_'+(1+tgt.res%3),{vol:.6,gap:.05})}
   }
   for(const f of flyers){f.t+=dt;if(f.t>=.28&&!f.done){f.done=1;f.b.seats++}}
   flyers=flyers.filter(f=>!f.done);

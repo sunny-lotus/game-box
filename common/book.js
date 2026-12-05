@@ -538,7 +538,7 @@
   const ease=k=>k<.5?4*k*k*k:1-((-2*k+2)**3)/2;
   let busy=false;
   // leave this page: a title page sweeps in from the right, curling, and covers the screen
-  B.turnTo=(url,key)=>{if(busy)return;busy=true;
+  B.turnTo=(url,key)=>{if(busy)return;busy=true;B.sfx&&B.sfx((key||'toc')==='toc'?'common_page_close':'common_page_open');
     const L=Leaf('right',B.titlePage(key,innerWidth,innerHeight));L.set(178,0);document.documentElement.appendChild(L.wrap);
     run(680,k=>{const e=ease(k);L.set(178*(1-e),-90*Math.sin(Math.PI*e))},()=>{try{sessionStorage.setItem('bk-turn',key||'toc')}catch(e){}location.href=url})};
   // arrive: the title page lies on top; after a moment it lifts from the right edge and turns away
@@ -556,5 +556,19 @@
   // small ornament svg (for cards)
   B.ornament='<svg class="orn" viewBox="0 0 120 10"><path d="M0 5H48M72 5H120" stroke="#c9a24a" stroke-width="1"/><path d="M60 0l4 5-4 5-4-5z" fill="#c9a24a"/><circle cx="52" cy="5" r="1.6" fill="#c9a24a"/><circle cx="68" cy="5" r="1.6" fill="#c9a24a"/></svg>';
   document.addEventListener('DOMContentLoaded',()=>document.querySelectorAll('.orn-slot').forEach(el=>el.outerHTML=B.ornament));
+  // ---- 音（音楽室の音 v01, CC0）: Book.sfx('name') plays common/snd/name.mp3 or the page's snd/name.mp3 ----
+  B.MUTE=/[?&]mute=1/.test(location.search);
+  const SROOT=((document.currentScript&&document.currentScript.src)||'').replace(/book\.js[^/]*$/,'')+'snd/';
+  let AC=null;const SB={},SL={},LAST={};
+  B.ac=()=>{if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}return AC};
+  const load=(n,url)=>{if(SL[n]||B.MUTE)return;const ac=B.ac();if(!ac)return;SL[n]=fetch(url).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>new Promise((res,rej)=>ac.decodeAudioData(b,res,rej))).then(buf=>{SB[n]=buf}).catch(()=>{})};
+  B.loadSnd=(names,common)=>names.forEach(n=>load(n,(common?SROOT:'snd/')+n+'.mp3'));
+  // o: {vol, rate, gap(seconds between repeats of the same sound)}
+  B.sfx=(n,o={})=>{if(B.MUTE)return;const ac=B.ac(),buf=SB[n];if(!ac||!buf)return;const now=ac.currentTime;if(LAST[n]!=null&&now-LAST[n]<(o.gap??.03))return;LAST[n]=now;
+    if(ac.state==='suspended')ac.resume().catch(()=>{});
+    const src=ac.createBufferSource(),g=ac.createGain();src.buffer=buf;src.playbackRate.value=o.rate||1;g.gain.value=(o.vol??1)*.8;src.connect(g).connect(ac.destination);src.start(now+(o.delay||0))};
+  B.loadSnd(['common_tap','common_start','common_clear','common_best','common_fail','common_tick','common_point','common_combo_1','common_combo_2','common_combo_3','common_combo_4','common_combo_5','common_page_open','common_page_close'],true);
+  const wake=()=>{const ac=B.ac();if(ac&&ac.state==='suspended')ac.resume().catch(()=>{})};addEventListener('pointerdown',wake,true);addEventListener('keydown',wake,true);
+  document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('.bk-btn,.bk-foot button'))B.sfx('common_tap',{vol:.7})},true);
   window.Book=B;
 })();

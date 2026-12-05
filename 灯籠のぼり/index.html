@@ -29,6 +29,7 @@
 (()=>{
 const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
 const MUTE=/[?&]mute=1/.test(location.search);
+Book.loadSnd(['tourou_hit','tourou_hit_ink','tourou_warn','tourou_ouch']);
 const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
 const RS=26,RL=20,STEP=1/120,GRAV=520;
 let W,H,DPR,L,win,LX,LY,LX0,lt=0;
@@ -64,7 +65,7 @@ function physics(dt){cam+=speed*dt;
   lt+=dt;{const A=Math.min(win.w*.5-RL-24,win.w*(.14+Math.min(level,8)*.025));LX=LX0+A*(.7*Math.sin(lt*.5)+.3*Math.sin(lt*1.27+1))}
   // sweepers cross at the lantern's height after a warning mark on the side
   sweepT-=dt;if(!warn&&sweepT<1.1){warn={side:Math.random()<.5?-1:1,y:LY+R(-60,8)}}
-  if(warn&&sweepT<=0){const x=warn.side<0?win.x-14:win.x+win.w+14;add(x,warn.y-cam,13);const o=objs[objs.length-1];o.float=true;o.vx=-warn.side*Math.min(240,150+level*8);warn=null;sweepT=Math.max(3.2,8-level*.5)+R(0,2);tone(880,.06,'triangle',.03)}
+  if(warn&&sweepT<=0){const x=warn.side<0?win.x-14:win.x+win.w+14;add(x,warn.y-cam,13);const o=objs[objs.length-1];o.float=true;o.vx=-warn.side*Math.min(240,150+level*8);warn=null;sweepT=Math.max(3.2,8-level*.5)+R(0,2);Book.sfx('tourou_warn')}
   // the hand mirror follows the finger target
   S.px=S.x;S.py=S.y;{const dx=tx-S.x,dy=ty-S.y,d=Math.hypot(dx,dy),mx=2400*dt,k=d>mx?mx/d:1;S.x+=dx*k;S.y+=dy*k}{const dx=S.x-LX,dy=S.y-LY,d=Math.hypot(dx,dy),m=RS+RL+6;if(d<m){const nx=d>0?dx/d:0,ny=d>0?dy/d:-1;S.x=LX+nx*m;S.y=LY+ny*m}}// the mirror cannot sit on the lantern
   S.vx=(S.x-S.px)/dt;S.vy=(S.y-S.py)/dt;
@@ -74,15 +75,15 @@ function physics(dt){cam+=speed*dt;
   // mirror vs objects
   for(const o of objs){const sy=o.wy+cam,dx=o.x-S.x,dy=sy-S.y,d=Math.hypot(dx,dy),m=RS+o.r;if(d<m&&d>0){const nx=dx/d,ny=dy/d;wake(o);o.x+=nx*(m-d);o.wy+=ny*(m-d);
       const rv=(o.vx-S.vx)*nx+(o.vy-S.vy)*ny;if(rv<0){o.vx-=1.4*rv*nx;o.vy-=1.4*rv*ny}const sp=Math.hypot(o.vx,o.vy);if(sp>900){o.vx*=900/sp;o.vy*=900/sp}
-      if(-rv>200&&Math.random()<.3)tone(300+Math.random()*200,.05,'triangle',.03)}}
+      if(-rv>160)Book.sfx(o.kind==='ink'?'tourou_hit_ink':'tourou_hit',{gap:.09,vol:.7})}}
   // objects vs objects
   for(let i=0;i<objs.length;i++)for(let j=i+1;j<objs.length;j++){const a=objs[i],b=objs[j],dx=b.x-a.x,dy=b.wy-a.wy,m=a.r+b.r;if(Math.abs(dx)>m||Math.abs(dy)>m)continue;const d=Math.hypot(dx,dy);if(d>=m-.5||d===0)continue;
     if(!a.dyn&&!b.dyn)continue;wake(a);wake(b);const nx=dx/d,ny=dy/d,ma=a.r*a.r*(a.kind==='ink'?3:1),mb=b.r*b.r*(b.kind==='ink'?3:1),ov=m-d,ta=mb/(ma+mb),tb=ma/(ma+mb);
     a.x-=nx*ov*ta;a.wy-=ny*ov*ta;b.x+=nx*ov*tb;b.wy+=ny*ov*tb;const rv=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny;if(rv<0){const jj=-1.5*rv/(1/ma+1/mb);a.vx-=jj/ma*nx;a.vy-=jj/ma*ny;b.vx+=jj/mb*nx;b.vy+=jj/mb*ny}}
   // the lantern
-  for(const o of objs){const sy=o.wy+cam;if(Math.hypot((o.x-LX)*1,(sy-LY)*.9)<RL+o.r-2){hitObj=o;mode='lose';endT=0;tone(180,.4,'sawtooth',.06,0,.4);for(let k=0;k<24;k++)sparks.push({x:LX,y:LY,vx:R(-160,160),vy:R(-200,60),l:1});return}}
+  for(const o of objs){const sy=o.wy+cam;if(Math.hypot((o.x-LX)*1,(sy-LY)*.9)<RL+o.r-2){hitObj=o;mode='lose';endT=0;Book.sfx('tourou_ouch');Book.sfx('common_fail',{delay:.35});for(let k=0;k<24;k++)sparks.push({x:LX,y:LY,vx:R(-160,160),vy:R(-200,60),l:1});return}}
   objs=objs.filter(o=>o.wy+cam<H+80&&(!o.float||(o.x>win.x-40&&o.x<win.x+win.w+40)));while(nextY+cam>-200)spawn();
-  if(cam>=goal){mode='win';endT=0;tone(523,.15,'triangle',.08);tone(659,.15,'triangle',.08,.12);tone(784,.35,'triangle',.08,.24);for(let k=0;k<30;k++)sparks.push({x:LX,y:LY-20,vx:R(-180,180),vy:R(-260,-40),l:1,gold:1})}}
+  if(cam>=goal){mode='win';endT=0;Book.sfx('common_clear');for(let k=0;k<30;k++)sparks.push({x:LX,y:LY-20,vx:R(-180,180),vy:R(-260,-40),l:1,gold:1})}}
 function update(dt){for(const s of sparks){s.x+=s.vx*dt;s.y+=s.vy*dt;s.vy+=300*dt;s.l-=dt*.9}sparks=sparks.filter(s=>s.l>0);
   if(mode==='run'){acc+=dt;while(acc>=STEP&&mode==='run'){acc-=STEP;physics(STEP)}}
   else if(mode==='win'||mode==='lose'){endT+=dt;if(mode==='win')cam+=speed*dt*2;if(endT>2)showEnd(mode==='win')}}
@@ -92,7 +93,7 @@ cv.addEventListener('pointerdown',e=>{if(mode!=='run')return;pd={x:e.clientX,y:e
 cv.addEventListener('pointermove',e=>{if(!pd||mode!=='run')return;setMirror(tx+(e.clientX-pd.x)*1.2,ty+(e.clientY-pd.y)*1.2);pd={x:e.clientX,y:e.clientY}});
 addEventListener('pointerup',()=>pd=null);
 function setMirror(x,y){tx=Math.max(win.x+RS,Math.min(win.x+win.w-RS,x));ty=Math.max(win.y+RS+8,Math.min(win.y+win.h-RS,y))}
-function begin(){setup();mode='run';acc=0;$('panel').classList.add('hide');tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
+function begin(){setup();mode='run';acc=0;$('panel').classList.add('hide');Book.sfx('common_start')}
 $('start').onclick=begin;
 function showEnd(won){$('rules').classList.add('hide');$('result').classList.remove('hide');
   if(won){try{localStorage.setItem('tourou-level',level+1)}catch(e){}$('result').innerHTML=`星の高さにとどいた！<br><span style="font-size:15px">灯籠は ${Math.round(goal/100)} 段のぼった</span>`;level++;$('start').textContent=`つぎの夜へ（${level}夜目）`}
