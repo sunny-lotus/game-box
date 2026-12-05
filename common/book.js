@@ -48,6 +48,81 @@
     if(opt.edge!==false){pathFn(ctx);ctx.lineWidth=opt.edgeW||1.2;ctx.strokeStyle=opt.edge||'rgba(255,255,255,.55)';ctx.stroke()}
   };
 
+  // ---- 見た目の約束 v01 (2026-12-05): one cream sheet, a header (title plate + two info pills), one play window, an optional footer ----
+  B.C={paper:'#f4eddd',shade:'#c5b9a7',ink:'#302c36',ink2:'#6a6070',brass:'#b59555',ribbon:'#ad5040',
+    night:'#25243d',night2:'#4d4969',water:'#214f57',water2:'#376870',dusk:'#ba8f96',dusk2:'#e5c7aa',
+    red:'#b2483e',gold:'#c9a24a',teal:'#3d7d7c',blue:'#3f5f9a',green:'#5c8a50',purple:'#7a5a92'};
+  B.GOTH='"Yu Gothic UI","Yu Gothic","Hiragino Sans","Meiryo",sans-serif';
+  B.MIN='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
+  // layout in CSS px. o.foot: reserve a footer row; o.top: window top
+  B.sheet=(W,H,o={})=>{const col=Math.min(W,520),ox=Math.round((W-col)/2),pw=Math.min(150,(col-100)/2),footH=o.foot?64:10,top=o.top??116;
+    return{W,H,ox,col,title:{x:ox+48,y:8,w:col-56,h:48,r:10},
+      main:{x:ox+col/2-6-pw,y:66,w:pw,h:38,r:19},sub:{x:ox+col/2+6,y:66,w:pw,h:38,r:19},
+      win:{x:ox+8,y:top,w:col-16,h:H-top-footH,r:14},foot:o.foot?{y:H-footH+10,h:footH-18}:null}};
+  const plateShadow=(g,r)=>{g.save();g.shadowColor='rgba(70,50,30,.28)';g.shadowBlur=5;g.shadowOffsetY=2;B.rr(g,r.x,r.y,r.w,r.h,r.r);g.fillStyle='#f6efdf';g.fill();g.restore()};
+  B.plate=(g,r,o={})=>{plateShadow(g,r);
+    g.save();B.rr(g,r.x,r.y,r.w,r.h,r.r);g.clip();g.globalAlpha=.55;g.globalCompositeOperation='multiply';g.fillStyle=B.paperPattern(g);g.fillRect(r.x,r.y,r.w,r.h);g.restore();
+    const hi=g.createLinearGradient(0,r.y,0,r.y+r.h);hi.addColorStop(0,'rgba(255,255,255,.45)');hi.addColorStop(.5,'rgba(255,255,255,0)');hi.addColorStop(1,'rgba(120,90,50,.10)');
+    B.rr(g,r.x,r.y,r.w,r.h,r.r);g.fillStyle=hi;g.fill();
+    g.lineWidth=1;g.strokeStyle='rgba(150,120,80,.55)';B.rr(g,r.x+.5,r.y+.5,r.w-1,r.h-1,r.r);g.stroke();
+    if(o.line!==false){g.strokeStyle='rgba(181,149,85,.55)';B.rr(g,r.x+4,r.y+4,r.w-8,r.h-8,Math.max(2,r.r-4));g.stroke()}};
+  // the cream sheet behind everything
+  B.sheetPaper=(g,L)=>{B.paper(g,0,0,L.W,L.H,'rgba(252,248,238,.42)');
+    const v=g.createRadialGradient(L.W/2,L.H*.45,Math.min(L.W,L.H)*.35,L.W/2,L.H/2,Math.max(L.W,L.H)*.8);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(120,95,60,.16)');
+    g.fillStyle=v;g.fillRect(0,0,L.W,L.H)};
+  // fills for the four window kinds
+  B.winFill=(g,w,kind,t=0)=>{const x=w.x,y=w.y,W=w.w,H=w.h;
+    if(kind==='night'){const bg=g.createLinearGradient(0,y,0,y+H);bg.addColorStop(0,'#1f1e36');bg.addColorStop(.6,B.C.night);bg.addColorStop(1,'#33304f');g.fillStyle=bg;g.fillRect(x,y,W,H)}
+    else if(kind==='water'){const bg=g.createLinearGradient(0,y,0,y+H);bg.addColorStop(0,'#26585f');bg.addColorStop(1,'#1a434b');g.fillStyle=bg;g.fillRect(x,y,W,H)}
+    else if(kind==='dusk'){const bg=g.createLinearGradient(0,y,0,y+H);bg.addColorStop(0,B.C.dusk);bg.addColorStop(1,B.C.dusk2);g.fillStyle=bg;g.fillRect(x,y,W,H)}
+    else{g.fillStyle='#f1e9d8';g.fillRect(x,y,W,H)}
+    g.save();g.globalCompositeOperation=kind==='paper'?'multiply':'overlay';g.globalAlpha=kind==='paper'?.5:.35;g.fillStyle=B.paperPattern(g);g.fillRect(x,y,W,H);g.restore();
+    if(kind==='night'){// sparse small stars, fixed places, slow twinkle
+      let s=11;const r=()=>((s=(s*16807)%2147483647)/2147483647);
+      for(let i=0;i<Math.round(W*H/5200);i++){const sx=x+r()*W,sy=y+r()*H,a=.25+.35*(.5+.5*Math.sin(t*1.3+i*2.1)),rad=r()<.12?1.4:.8;g.fillStyle=`rgba(255,246,220,${a})`;g.beginPath();g.arc(sx,sy,rad,0,6.28);g.fill()}}
+  };
+  // night hills at the bottom of a window (cut paper, two layers)
+  B.nightHills=(g,w,off=0)=>{[['#3b3760',.16,1.0],['#2c2948',.10,1.7]].forEach(([c,hk,f])=>{const base=w.y+w.h,hh=w.h*hk;g.beginPath();g.moveTo(w.x,base);
+      for(let i=0;i<=24;i++){const xx=w.x+w.w*i/24,ph=(i*.9+off*f*.01);g.lineTo(xx,base-hh*(.55+.25*Math.sin(ph*1.3)+.2*Math.sin(ph*2.7+1)))}
+      g.lineTo(w.x+w.w,base);g.closePath();g.fillStyle=c;g.fill()})};
+  // a soft cut-paper cloud (opaque, mid tone)
+  B.cloud=(g,x,y,s,col='#46426b',edge='rgba(160,150,200,.45)')=>{const p=()=>{g.beginPath();g.moveTo(x-s*1.25,y+s*.32);
+      g.bezierCurveTo(x-s*1.45,y+s*.05,x-s*1.05,y-s*.3,x-s*.7,y-s*.12);g.bezierCurveTo(x-s*.6,y-s*.62,x-s*.02,y-s*.72,x+s*.18,y-s*.32);
+      g.bezierCurveTo(x+s*.45,y-s*.6,x+s*1.05,y-s*.42,x+s*.95,y-s*.02);g.bezierCurveTo(x+s*1.35,y+s*.02,x+s*1.4,y+s*.34,x+s*1.1,y+s*.34);g.closePath()};
+    g.save();g.translate(1.5,2.5);p();g.fillStyle='rgba(10,8,25,.35)';g.fill();g.restore();
+    p();g.fillStyle=col;g.fill();g.save();p();g.clip();g.globalAlpha=.4;g.globalCompositeOperation='overlay';g.fillStyle=B.paperPattern(g);g.fill();g.restore();
+    g.save();p();g.clip();g.lineWidth=2;g.strokeStyle=edge;g.translate(0,1.5);p();g.stroke();g.restore()};
+  // begin: sheet, header plates, stacked page edges, window lip; then clip to the window and fill it
+  B.sheetBegin=(g,L,kind='paper',t=0,o={})=>{B.sheetPaper(g,L);
+    if(o.hud!==false){B.plate(g,L.title);if(o.main!==false)B.plate(g,L.main);if(o.sub!==false)B.plate(g,L.sub)}
+    const w=L.win;
+    // two thin page edges peeking above the window: "a sheet in a book"
+    [[10,8],[5,4]].forEach(([d,ins])=>{const r={x:w.x+ins,y:w.y-d,w:w.w-ins*2,h:w.h,r:w.r};g.save();g.shadowColor='rgba(70,50,30,.18)';g.shadowBlur=3;g.shadowOffsetY=1;B.rr(g,r.x,r.y,r.w,r.h,r.r);g.fillStyle='#f3ebda';g.fill();g.restore();
+      g.lineWidth=1;g.strokeStyle='rgba(160,130,90,.4)';B.rr(g,r.x+.5,r.y+.5,r.w-1,r.h-1,r.r);g.stroke()});
+    // the window's paper lip (raised ~3px)
+    g.save();g.shadowColor='rgba(60,40,20,.32)';g.shadowBlur=6;g.shadowOffsetY=2;B.rr(g,w.x-1,w.y-1,w.w+2,w.h+2,w.r+1);g.fillStyle='#f5eedf';g.fill();g.restore();
+    g.save();B.rr(g,w.x+7,w.y+7,w.w-14,w.h-14,Math.max(4,w.r-6));g.clip();
+    B.winFill(g,{x:w.x+7,y:w.y+7,w:w.w-14,h:w.h-14},kind,t)};
+  B.sheetEnd=(g,L,kind='paper')=>{const w=L.win,ix=w.x+7,iy=w.y+7,iw=w.w-14,ih=w.h-14,ir=Math.max(4,w.r-6);
+    // inner shadow of the cut, light from top-left
+    g.lineWidth=8;g.strokeStyle=kind==='paper'?'rgba(90,70,40,.16)':'rgba(0,0,0,.35)';g.shadowColor=kind==='paper'?'rgba(90,70,40,.3)':'rgba(0,0,0,.6)';g.shadowBlur=8;g.shadowOffsetX=2;g.shadowOffsetY=3;
+    B.rr(g,ix-4,iy-4,iw+8,ih+8,ir+4);g.stroke();g.restore();
+    g.save();g.lineWidth=1.25;g.strokeStyle='#b59555';B.rr(g,ix-.5,iy-.5,iw+1,ih+1,ir+.5);g.stroke();
+    g.lineWidth=1;g.strokeStyle='rgba(160,130,90,.5)';B.rr(g,w.x-.5,w.y-.5,w.w+1,w.h+1,w.r+.5);g.stroke();g.restore()};
+  B.inner=L=>({x:L.win.x+7,y:L.win.y+7,w:L.win.w-14,h:L.win.h-14,r:Math.max(4,L.win.r-6)});
+  // text on the plates. h:{title, main:[label,value,unit], sub:[label,value,unit], prog:0..1}
+  const pillText=(g,r,it)=>{if(!it)return;const[lab,val,unit]=it;g.save();g.textBaseline='alphabetic';
+    const fl=`600 13px ${B.GOTH}`,fv=`700 22px ${B.GOTH}`;g.font=fl;const wl=lab?g.measureText(lab).width+6:0,wu=unit?g.measureText(unit).width+3:0;g.font=fv;const wv=g.measureText(String(val)).width;
+    let x=r.x+r.w/2-(wl+wv+wu)/2;const by=r.y+r.h/2+7.5;
+    if(lab){g.font=fl;g.fillStyle=B.C.ink2;g.textAlign='left';g.fillText(lab,x,by-1);x+=wl}
+    g.font=fv;g.fillStyle=B.C.ink;g.fillText(String(val),x,by);x+=wv+3;
+    if(unit){g.font=fl;g.fillStyle=B.C.ink2;g.fillText(unit,x,by-1)}g.restore()};
+  B.hud=(g,L,h)=>{const r=L.title;g.save();g.textAlign='center';g.textBaseline='middle';g.fillStyle=B.C.ink;g.font=`800 21px ${B.MIN}`;
+    g.fillText(h.title||'',r.x+r.w/2,r.y+(h.prog!=null?r.h/2-5:r.h/2+1));
+    if(h.prog!=null){const bw=Math.min(200,r.w-80),bx=r.x+r.w/2-bw/2,by=r.y+r.h-14;B.rr(g,bx,by,bw,5,2.5);g.fillStyle='rgba(120,100,70,.22)';g.fill();
+      const k=Math.max(0,Math.min(1,h.prog));if(k>0){B.rr(g,bx,by,Math.max(5,bw*k),5,2.5);g.fillStyle=B.C.brass;g.fill()}}
+    g.restore();pillText(g,L.main,h.main);pillText(g,L.sub,h.sub)};
+
   // ---- chapters (used for the title page printed on the turning leaf) ----
   B.chapters={
     toc:{no:'シュテルネンリングの本棚から',title:'頁あそび',sub:'ひらいた頁のなかで遊ぶ、ちいさな遊びの本',art:'book'},

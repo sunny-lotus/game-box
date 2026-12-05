@@ -10,11 +10,11 @@
 <link rel="stylesheet" href="../common/book.css">
 <script src="../common/book.js"></script>
 <style>
-  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  html,body{margin:0;height:100%;overflow:hidden;background:#f4eddd;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
   canvas{display:block;position:fixed;left:0;top:0}
 </style>
 </head>
-<body>
+<body class="v2">
 <canvas id="c"></canvas>
 <a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
 <div id="panel" class="bk-panel"><div class="bk-card">
@@ -37,12 +37,14 @@ const SHAPES=[[[0,0]],[[0,0],[0,1]],[[0,0],[1,0]],[[0,0],[0,1],[0,2]],[[0,0],[1,
   [[0,0],[1,0],[2,0],[2,1]],[[0,1],[1,1],[2,1],[2,0]],[[0,0],[0,1],[0,2],[1,0]],[[0,0],[0,1],[0,2],[1,2]],
   [[0,0],[0,1],[0,2],[1,1]],[[0,1],[1,0],[1,1],[1,2]],[[0,0],[0,1],[1,1],[1,2]],[[0,1],[0,2],[1,0],[1,1]],
   [[0,0],[1,0],[2,0],[2,1],[2,2]],[[0,2],[1,2],[2,0],[2,1],[2,2]]];
-const WOODS=['#b8834a','#a9744a','#c49560','#9a6a40'];
-const INKS=['#2f5d9a','#a8322c','#4c7a48','#6b3f7a','#d8a93a','#2f7a7a'];
+const WOODS=['#c49a52','#b2483e','#3d7d7c','#4f6a9a','#7a5a92','#6f8a4c'];
+const INKS=WOODS;
 const GLYPHS='星月灯頁本紙詩夢風雲花鳥光森海空音道'.split('');
-let W,H,DPR,win,cs,gx,gy,trayY;
+let W,H,DPR,L,win,cs,gx,gy,trayY,trayBox;
 function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
-  win={x:16,y:16,w:W-32,h:H-32,r:16};cs=Math.floor(Math.min((win.w-36)/N,(win.h*.52)/N,58));gx=Math.round(W/2-cs*N/2);gy=Math.round(win.y+92);trayY=gy+cs*N+Math.max(30,(win.y+win.h-(gy+cs*N))*.45)}
+  L=Book.sheet(W,H);win=Book.inner(L);cs=Math.floor(Math.min((win.w-44)/N,(win.h*.58)/N,56));gx=Math.round(W/2-cs*N/2);
+  const free=win.h-cs*N;gy=Math.round(win.y+Math.max(24,free*.1));
+  const below=win.y+win.h-(gy+cs*N+12),th=Math.min(below-24,cs*3.6);trayBox={x:win.x+14,y:gy+cs*N+12+(below-th)/2,w:win.w-28,h:th};trayY=trayBox.y+trayBox.h/2}
 addEventListener('resize',resize);resize();
 let ac=null;
 function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
@@ -63,7 +65,7 @@ function place(i,r,c){const p=tray[i];if(!p||!fits(p.sh,r,c))return false;
   const lines=rows.length+cols.length;
   if(lines){combo++;const gain=lines*10*lines+(combo>1?combo*5:0);score+=gain;pops.push({x:gx+(c+1)*cs,y:gy+r*cs,txt:'+'+gain,t:0});
     const kill=new Set();rows.forEach(R=>{for(let C=0;C<N;C++)kill.add(R*N+C)});cols.forEach(C=>{for(let R=0;R<N;R++)kill.add(R*N+C)});
-    kill.forEach(k=>{const R=Math.floor(k/N),C=k%N,cell=grid[R][C];for(let j=0;j<2;j++)bits.push({x:gx+C*cs+cs/2,y:gy+R*cs+cs/2,vx:(Math.random()-.5)*240,vy:-Math.random()*260-60,t:0,c:j?cell.ink:'#f3e7cc',rot:Math.random()*6,vr:(Math.random()-.5)*10});grid[R][C]=null});
+    kill.forEach(k=>{const R=Math.floor(k/N),C=k%N,cell=grid[R][C];for(let j=0;j<2;j++)bits.push({x:gx+C*cs+cs/2,y:gy+R*cs+cs/2,vx:(Math.random()-.5)*240,vy:-Math.random()*260-60,t:0,c:j?cell.ink:'#e8dcc4',rot:Math.random()*6,vr:(Math.random()-.5)*10});grid[R][C]=null});
     rows.forEach(R=>flashes.push({r:R,c:-1,t:0}));cols.forEach(C=>flashes.push({r:-1,c:C,t:0}));
     for(let k=0;k<lines;k++)tone(523*Math.pow(1.122,k+combo-1),.2,'triangle',.08,k*.07)}
   else combo=0;
@@ -90,38 +92,40 @@ function update(dt){for(const f of flashes)f.t+=dt;flashes=flashes.filter(f=>f.t
   for(const row of grid)for(const c of row)if(c)c.t+=dt;
   if(mode==='lose'){endT+=dt;if(endT>1.4)showEnd()}}
 // ---------- drawing ----------
-function typeBlock(x,y,s,cell,alpha=1){cx.save();cx.globalAlpha=alpha;
-  cx.fillStyle='rgba(30,15,5,.35)';cx.fillRect(x+2,y+3,s-2,s-2);
-  cx.fillStyle=cell.wood;cx.fillRect(x+1,y+1,s-2,s-2);
-  cx.fillStyle='rgba(255,240,210,.35)';cx.fillRect(x+1,y+1,s-2,2);cx.fillRect(x+1,y+1,2,s-2);cx.fillStyle='rgba(60,30,10,.35)';cx.fillRect(x+1,y+s-3,s-2,2);cx.fillRect(x+s-3,y+1,2,s-2);
-  // inked face with a glyph
-  cx.fillStyle=cell.ink;Book.rr(cx,x+s*.14,y+s*.14,s*.72,s*.72,s*.08);cx.fill();
-  cx.save();cx.translate(x+s/2,y+s/2+1);cx.fillStyle='rgba(255,248,230,.85)';cx.font=`800 ${Math.round(s*.46)}px ${MINCHO}`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText(GLYPHS[cell.g],0,0);cx.restore();
+function typeBlock(x,y,s,cell,alpha=1){cx.save();cx.globalAlpha=alpha;const m=Math.max(1.5,s*.05),q=s-m*2;
+  cx.fillStyle='rgba(60,40,25,.28)';Book.rr(cx,x+m+1,y+m+2,q,q,s*.1);cx.fill();
+  cx.fillStyle=cell.wood;Book.rr(cx,x+m,y+m,q,q,s*.1);cx.fill();
+  cx.save();Book.rr(cx,x+m,y+m,q,q,s*.1);cx.clip();cx.globalAlpha=alpha*.45;cx.globalCompositeOperation='multiply';cx.fillStyle=Book.paperPattern(cx);cx.fillRect(x,y,s,s);cx.restore();
+  const hl=cx.createLinearGradient(x,y,x+s,y+s);hl.addColorStop(0,'rgba(255,250,235,.32)');hl.addColorStop(.45,'rgba(255,250,235,0)');hl.addColorStop(1,'rgba(40,20,10,.18)');
+  cx.fillStyle=hl;Book.rr(cx,x+m,y+m,q,q,s*.1);cx.fill();
+  cx.lineWidth=1;cx.strokeStyle='rgba(48,44,54,.45)';Book.rr(cx,x+m+.5,y+m+.5,q-1,q-1,s*.1);cx.stroke();
+  cx.save();cx.translate(x+s/2,y+s/2+1);cx.fillStyle='rgba(255,248,232,.5)';cx.font=`800 ${Math.round(s*.42)}px ${MINCHO}`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText(GLYPHS[cell.g],0,0);cx.restore();
   cx.restore()}
 function drawPiece(p,ox,oy,s,alpha){p.sh.forEach(([r,c],k)=>typeBlock(ox+c*s,oy+r*s,s,{ink:p.ink,wood:p.wood,g:(p.g+k)%GLYPHS.length},alpha))}
-function draw(){Book.windowBegin(cx,W,H,win);
-  const bg=cx.createLinearGradient(0,win.y,0,win.y+win.h);bg.addColorStop(0,'#3a2418');bg.addColorStop(1,'#5a3a26');cx.fillStyle=bg;cx.fillRect(win.x,win.y,win.w,win.h);
-  cx.save();cx.globalAlpha=.4;cx.globalCompositeOperation='multiply';cx.fillStyle=Book.paperPattern(cx);cx.fillRect(win.x,win.y,win.w,win.h);cx.restore();
-  // the type case (組み版)
-  Book.cutout(cx,p=>Book.rr(p,gx-12,gy-12,cs*N+24,cs*N+24,8),'#7a4a2a',{shadow:6,grain:.5,edge:'rgba(255,220,170,.4)'});
-  cx.fillStyle='#2a1810';cx.fillRect(gx,gy,cs*N,cs*N);
-  for(let r=0;r<N;r++)for(let c=0;c<N;c++){cx.fillStyle=(r+c)%2?'#33201a':'#2e1c16';cx.fillRect(gx+c*cs+1,gy+r*cs+1,cs-2,cs-2)}
+function card(x,y,w,h,ruled){cx.save();cx.shadowColor='rgba(70,50,30,.22)';cx.shadowBlur=5;cx.shadowOffsetY=2;Book.rr(cx,x,y,w,h,8);cx.fillStyle='#f7f1e3';cx.fill();cx.restore();
+  cx.save();Book.rr(cx,x,y,w,h,8);cx.clip();cx.globalAlpha=.4;cx.globalCompositeOperation='multiply';cx.fillStyle=Book.paperPattern(cx);cx.fillRect(x,y,w,h);cx.globalAlpha=1;cx.globalCompositeOperation='source-over';
+  if(ruled){cx.strokeStyle='rgba(150,130,110,.18)';cx.lineWidth=1;for(let yy=y+14;yy<y+h;yy+=14){cx.beginPath();cx.moveTo(x,yy+.5);cx.lineTo(x+w,yy+.5);cx.stroke()}}cx.restore();
+  cx.lineWidth=1;cx.strokeStyle='rgba(150,120,80,.45)';Book.rr(cx,x+.5,y+.5,w-1,h-1,8);cx.stroke()}
+function draw(){Book.sheetBegin(cx,L,'paper',t);
+  // the type case (組み版): a light card with even cells
+  card(gx-12,gy-12,cs*N+24,cs*N+24,false);
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++){cx.fillStyle=(r+c)%2?'#ece3d0':'#f2eadb';cx.fillRect(gx+c*cs,gy+r*cs,cs,cs)}
+  cx.strokeStyle='rgba(120,100,80,.38)';cx.lineWidth=1;cx.beginPath();for(let k=0;k<=N;k++){cx.moveTo(gx+k*cs+.5,gy);cx.lineTo(gx+k*cs+.5,gy+cs*N);cx.moveTo(gx,gy+k*cs+.5);cx.lineTo(gx+cs*N,gy+k*cs+.5)}cx.stroke();
   // preview where the dragged piece would land
-  if(drag){const p=tray[drag.i];if(p){const[r,c]=snapFor(p,drag.x,drag.y);if(fits(p.sh,r,c)){p.sh.forEach(([dr,dc])=>{cx.fillStyle='rgba(255,229,138,.28)';cx.fillRect(gx+(c+dc)*cs+1,gy+(r+dr)*cs+1,cs-2,cs-2)});
-      // show lines that would be printed
+  if(drag){const p=tray[drag.i];if(p){const[r,c]=snapFor(p,drag.x,drag.y);if(fits(p.sh,r,c)){p.sh.forEach(([dr,dc])=>{cx.fillStyle='rgba(181,149,85,.32)';cx.fillRect(gx+(c+dc)*cs+1,gy+(r+dr)*cs+1,cs-2,cs-2)});
       const tmp=new Set(p.sh.map(([dr,dc])=>(r+dr)*N+(c+dc)));for(let k=0;k<N;k++){let rowFull=true,colFull=true;for(let j=0;j<N;j++){if(!grid[k][j]&&!tmp.has(k*N+j))rowFull=false;if(!grid[j][k]&&!tmp.has(j*N+k))colFull=false}
-        cx.strokeStyle='rgba(255,229,138,.8)';cx.lineWidth=2;if(rowFull)cx.strokeRect(gx+1,gy+k*cs+1,cs*N-2,cs-2);if(colFull)cx.strokeRect(gx+k*cs+1,gy+1,cs-2,cs*N-2)}}}}
+        cx.strokeStyle='rgba(160,120,50,.9)';cx.lineWidth=2;if(rowFull)cx.strokeRect(gx+1,gy+k*cs+1,cs*N-2,cs-2);if(colFull)cx.strokeRect(gx+k*cs+1,gy+1,cs-2,cs*N-2)}}}}
   for(let r=0;r<N;r++)for(let c=0;c<N;c++){const cell=grid[r][c];if(cell)typeBlock(gx+c*cs,gy+r*cs,cs,cell)}
-  for(const f of flashes){const a=1-f.t/.5;cx.fillStyle=`rgba(255,240,190,${a*.8})`;if(f.r>=0)cx.fillRect(gx,gy+f.r*cs,cs*N,cs);else cx.fillRect(gx+f.c*cs,gy,cs,cs*N)}
-  // tray
-  const tsFor=(h,w)=>Math.min(cs*.72,(win.w/3-12)/Math.max(h,w));
+  for(const f of flashes){const a=1-f.t/.5;cx.fillStyle=`rgba(255,250,230,${a*.85})`;if(f.r>=0)cx.fillRect(gx,gy+f.r*cs,cs*N,cs);else cx.fillRect(gx+f.c*cs,gy,cs,cs*N)}
+  // tray: a ruled card
+  card(trayBox.x,trayBox.y,trayBox.w,trayBox.h,true);
+  const tsFor=(h,w)=>Math.min(cs*.86,(win.w/3-16)/Math.max(h,w),(trayBox.h-20)/Math.max(h,w));
   tray.forEach((p,i)=>{if(!p||(drag&&drag.i===i))return;const q=trayPos(i),[h,w]=pieceSize(p.sh),ts=tsFor(h,w);const can=fitsAnywhere(p.sh);drawPiece(p,q.x-w*ts/2,q.y-h*ts/2,ts,can?1:.35)});
+  Book.sheetEnd(cx,L,'paper');
   if(drag){const p=tray[drag.i];if(p){const[h,w]=pieceSize(p.sh);drawPiece(p,drag.x-w*cs/2,drag.y-LIFT()-h*cs/2,cs,.95)}}
   for(const b of bits){cx.save();cx.globalAlpha=1-b.t/1.2;cx.translate(b.x,b.y);cx.rotate(b.rot);cx.fillStyle=b.c;cx.fillRect(-5,-4,10,8);cx.restore()}
-  for(const p of pops){cx.globalAlpha=1-p.t;cx.fillStyle='#ffe58a';cx.font=`800 22px ${MINCHO}`;cx.textAlign='center';cx.fillText(p.txt,p.x,p.y-p.t*40);cx.globalAlpha=1}
-  Book.windowEnd(cx,win);
-  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 30px ${MINCHO}`;cx.fillStyle='#fff3d0';cx.fillText(score,W/2,win.y+40);
-  cx.font=`600 13px ${MINCHO}`;cx.fillStyle='rgba(255,240,200,.8)';cx.fillText(combo>1?`${combo} れんぞくで刷った`:`さいこう ${best}`,W/2,win.y+66)}
+  for(const p of pops){cx.globalAlpha=1-p.t;cx.fillStyle='#8a6a24';cx.font=`800 24px ${MINCHO}`;cx.textAlign='center';cx.fillText(p.txt,p.x,p.y-p.t*40);cx.globalAlpha=1}
+  Book.hud(cx,L,{title:combo>1?`${combo} れんぞくで刷った`:'活字はめ',main:['',score,'点'],sub:['さいこう',best,'点']})}
 function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
 reset();requestAnimationFrame(frame);
 window.__game={start,place,fits,step:update,get grid(){return grid},get tray(){return tray},get mode(){return mode},get score(){return score},N};

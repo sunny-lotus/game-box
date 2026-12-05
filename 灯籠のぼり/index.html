@@ -10,11 +10,11 @@
 <link rel="stylesheet" href="../common/book.css">
 <script src="../common/book.js"></script>
 <style>
-  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  html,body{margin:0;height:100%;overflow:hidden;background:#f4eddd;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
   canvas{display:block;position:fixed;left:0;top:0}
 </style>
 </head>
-<body>
+<body class="v2">
 <canvas id="c"></canvas>
 <a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
 <div id="panel" class="bk-panel"><div class="bk-card">
@@ -31,11 +31,11 @@ const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getE
 const MUTE=/[?&]mute=1/.test(location.search);
 const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
 const RS=26,RL=20,STEP=1/120,GRAV=520;
-let W,H,DPR,win,LX,LY;
+let W,H,DPR,L,win,LX,LY;
 let level=1;try{level=Math.max(1,+localStorage.getItem('tourou-level')||1)}catch(e){}
 let sweepT=0,warn=null;let mode='title',cam=0,speed=70,goal=2400,objs=[],nextY=0,S={x:0,y:0,vx:0,vy:0,px:0,py:0},tx=0,ty=0,acc=0,t=0,last=0,endT=0,hitObj=null,sparks=[],clouds=[];
 function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
-  win={x:16,y:16,w:W-32,h:H-32,r:16};LX=W/2;LY=win.y+win.h*.74}
+  L=Book.sheet(W,H);win=Book.inner(L);LX=W/2;LY=win.y+win.h*.72}
 addEventListener('resize',resize);resize();
 let ac=null;
 function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
@@ -88,21 +88,26 @@ let pd=null;
 cv.addEventListener('pointerdown',e=>{if(mode!=='run')return;pd={x:e.clientX,y:e.clientY};try{cv.setPointerCapture(e.pointerId)}catch(_){}});
 cv.addEventListener('pointermove',e=>{if(!pd||mode!=='run')return;setMirror(tx+(e.clientX-pd.x)*1.2,ty+(e.clientY-pd.y)*1.2);pd={x:e.clientX,y:e.clientY}});
 addEventListener('pointerup',()=>pd=null);
-function setMirror(x,y){tx=Math.max(win.x+RS,Math.min(win.x+win.w-RS,x));ty=Math.max(win.y+80,Math.min(win.y+win.h-RS,y))}
+function setMirror(x,y){tx=Math.max(win.x+RS,Math.min(win.x+win.w-RS,x));ty=Math.max(win.y+RS+8,Math.min(win.y+win.h-RS,y))}
 function begin(){setup();mode='run';acc=0;$('panel').classList.add('hide');tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
 $('start').onclick=begin;
 function showEnd(won){$('rules').classList.add('hide');$('result').classList.remove('hide');
   if(won){try{localStorage.setItem('tourou-level',level+1)}catch(e){}$('result').innerHTML=`星の高さにとどいた！<br><span style="font-size:15px">灯籠は ${Math.round(goal/100)} 段のぼった</span>`;level++;$('start').textContent=`つぎの夜へ（${level}夜目）`}
   else{$('result').innerHTML=`灯籠にあたってしまった…<br><span style="font-size:15px">${Math.round(cam/goal*100)}% までのぼった。手鏡は灯籠の少し上で待とう</span>`;$('start').textContent='もう一度'}
   $('panel').classList.remove('hide');mode='title'}
-function paperBall(o,x,y){if(o.kind==='ink'){cx.fillStyle='#262034';cx.beginPath();for(let k=0;k<=14;k++){const a=k/14*6.283,rr=o.r*(1+.1*Math.sin(a*4+o.rot));k?cx.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr):cx.moveTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr)}cx.fill();
-    cx.strokeStyle='rgba(200,180,240,.6)';cx.lineWidth=1.5;cx.stroke();cx.fillStyle='rgba(220,200,255,.25)';cx.beginPath();cx.arc(x-o.r*.3,y-o.r*.35,o.r*.22,0,6.28);cx.fill();return}
-  const g=cx.createRadialGradient(x-o.r*.35,y-o.r*.35,o.r*.1,x,y,o.r);g.addColorStop(0,'#fbf3dc');g.addColorStop(1,o.mover?'#e0c090':'#d6c49a');cx.fillStyle=g;cx.beginPath();cx.arc(x,y,o.r,0,6.28);cx.fill();if(o.comet){cx.strokeStyle='rgba(255,220,160,.35)';cx.lineWidth=o.r*.8;cx.beginPath();cx.moveTo(x,y);cx.lineTo(x-o.vx*.06,y-(o.vy+speed)*.06);cx.stroke()}
-  cx.strokeStyle='rgba(120,90,50,.45)';cx.lineWidth=1;cx.beginPath();for(let k=0;k<3;k++){const a=o.rot+k*2.1;cx.moveTo(x+Math.cos(a)*o.r*.2,y+Math.sin(a)*o.r*.2);cx.lineTo(x+Math.cos(a+.5)*o.r*.85,y+Math.sin(a+.5)*o.r*.85)}cx.stroke();
-  cx.strokeStyle='rgba(110,80,40,.6)';cx.beginPath();cx.arc(x,y,o.r,0,6.28);cx.stroke()}
+function paperBall(o,x,y){const r=o.r;
+  const shape=()=>{cx.beginPath();for(let k=0;k<=12;k++){const a=k/12*6.283+o.rot,rr=r*(1+.08*Math.sin(k*2.3+o.rot*3));k?cx.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr):cx.moveTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr)}cx.closePath()};
+  if(o.comet){cx.strokeStyle='rgba(255,215,160,.28)';cx.lineWidth=r*.9;cx.lineCap='round';cx.beginPath();cx.moveTo(x,y);cx.lineTo(x-o.vx*.06,y-(o.vy+speed)*.06);cx.stroke();cx.lineCap='butt'}
+  cx.save();cx.translate(1.5,2.5);shape();cx.fillStyle='rgba(8,6,20,.45)';cx.fill();cx.restore();
+  if(o.kind==='ink'){shape();cx.fillStyle='#1c1828';cx.fill();cx.strokeStyle='rgba(150,140,200,.55)';cx.lineWidth=1.5;cx.stroke();
+    cx.fillStyle='rgba(200,190,240,.22)';cx.beginPath();cx.arc(x-r*.3,y-r*.35,r*.22,0,6.28);cx.fill();return}
+  shape();const g=cx.createLinearGradient(x-r,y-r,x+r,y+r);g.addColorStop(0,o.mover?'#f1dcc8':'#ece6f2');g.addColorStop(1,o.mover?'#c49a86':'#a9a2c6');cx.fillStyle=g;cx.fill();
+  cx.save();shape();cx.clip();cx.globalAlpha=.45;cx.globalCompositeOperation='multiply';cx.fillStyle=Book.paperPattern(cx);cx.fillRect(x-r,y-r,r*2,r*2);cx.restore();
+  cx.strokeStyle='rgba(40,34,70,.45)';cx.lineWidth=1;cx.beginPath();for(let k=0;k<3;k++){const a=o.rot+k*2.1;cx.moveTo(x+Math.cos(a)*r*.15,y+Math.sin(a)*r*.15);cx.lineTo(x+Math.cos(a+.5)*r*.8,y+Math.sin(a+.5)*r*.8)}cx.stroke();
+  shape();cx.strokeStyle='rgba(230,225,250,.5)';cx.lineWidth=1.2;cx.stroke()}
 function lantern(x,y){const fl=.85+.15*Math.sin(t*9)+.05*Math.sin(t*23);
   const gl=cx.createRadialGradient(x,y,4,x,y,RL*3.2);gl.addColorStop(0,`rgba(255,190,100,${.45*fl})`);gl.addColorStop(1,'rgba(255,190,100,0)');cx.fillStyle=gl;cx.beginPath();cx.arc(x,y,RL*3.2,0,6.28);cx.fill();
-  cx.fillStyle='#f2a45a';cx.beginPath();cx.moveTo(x-RL*.8,y-RL*1.05);cx.lineTo(x+RL*.8,y-RL*1.05);cx.quadraticCurveTo(x+RL*1.15,y,x+RL*.7,y+RL*.95);cx.lineTo(x-RL*.7,y+RL*.95);cx.quadraticCurveTo(x-RL*1.15,y,x-RL*.8,y-RL*1.05);cx.fill();
+  cx.fillStyle='#f0a052';cx.beginPath();cx.moveTo(x-RL*.8,y-RL*1.05);cx.lineTo(x+RL*.8,y-RL*1.05);cx.quadraticCurveTo(x+RL*1.15,y,x+RL*.7,y+RL*.95);cx.lineTo(x-RL*.7,y+RL*.95);cx.quadraticCurveTo(x-RL*1.15,y,x-RL*.8,y-RL*1.05);cx.fill();
   const ig=cx.createRadialGradient(x,y+RL*.4,1,x,y+RL*.3,RL);ig.addColorStop(0,`rgba(255,250,200,${fl})`);ig.addColorStop(1,'rgba(255,200,120,0)');cx.fillStyle=ig;cx.fill();
   cx.strokeStyle='rgba(150,70,30,.5)';cx.lineWidth=1;for(const k of[-.4,0,.4]){cx.beginPath();cx.moveTo(x+RL*k*1.6,y-RL*1.05);cx.lineTo(x+RL*k*1.4,y+RL*.95);cx.stroke()}
   cx.fillStyle='#7a4a2a';cx.fillRect(x-RL*.75,y+RL*.92,RL*1.5,3);cx.fillStyle='#fff3c0';cx.beginPath();cx.ellipse(x,y+RL*.62,2.5,4.5*fl,0,0,6.28);cx.fill()}
@@ -110,24 +115,20 @@ function mirror(x,y){cx.fillStyle='rgba(255,230,150,.18)';cx.beginPath();cx.arc(
   const g=cx.createRadialGradient(x-RS*.3,y-RS*.3,2,x,y,RS);g.addColorStop(0,'#fff8dc');g.addColorStop(.6,'#e8c46a');g.addColorStop(1,'#a87a28');cx.fillStyle=g;cx.beginPath();cx.arc(x,y,RS,0,6.28);cx.fill();
   cx.strokeStyle='#6a4a18';cx.lineWidth=2;cx.stroke();cx.strokeStyle='rgba(255,250,230,.8)';cx.lineWidth=1.3;cx.beginPath();cx.arc(x,y,RS*.68,0,6.28);cx.stroke();
   cx.beginPath();for(let k=0;k<5;k++){const a=-Math.PI/2+k*Math.PI*4/5,rr=RS*.38;k?cx.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr):cx.moveTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr)}cx.closePath();cx.stroke()}
-function draw(){Book.windowBegin(cx,W,H,win);
-  const k=Math.min(1,cam/Math.max(1,goal)),bg=cx.createLinearGradient(0,win.y,0,win.y+win.h);bg.addColorStop(0,`hsl(${235+k*20},45%,${14+k*4}%)`);bg.addColorStop(1,`hsl(${265-k*30},35%,${30-k*8}%)`);cx.fillStyle=bg;cx.fillRect(win.x,win.y,win.w,win.h);
-  cx.fillStyle='rgba(255,245,210,.7)';for(let i=0;i<46;i++){const x=win.x+((i*137.5)%win.w),y=win.y+(((i*91.3)+cam*.12)%win.h);cx.fillRect(x,y,1.6,1.6)}
-  for(const c of clouds){const x=win.x+c.x*win.w,y=win.y+((c.y*win.h*1.6+cam*c.d)%(win.h*1.6))-win.h*.3;cx.fillStyle=`rgba(230,215,240,${.10+c.d*.25})`;
-    for(let j=0;j<4;j++){cx.beginPath();cx.arc(x+j*22*c.s,y+(j%2)*6,20*c.s,0,6.28);cx.fill()}}
+function draw(){Book.sheetBegin(cx,L,'night',t);
+  // slow-scrolling cut-paper clouds (behind play)
+  for(const c of clouds){const x=win.x+c.x*win.w,y=win.y+((c.y*win.h*1.6+cam*c.d)%(win.h*1.6))-win.h*.3;Book.cloud(cx,x,y,34*c.s,c.d>.3?'#34315a':'#2d2a4f','rgba(130,120,180,.28)')}
+  {const hy=Math.min(cam*.25,win.h*.5);cx.save();cx.translate(0,hy);Book.nightHills(cx,win,0);cx.restore()}
   // the goal: a ribbon of stars
-  const gy=LY-(goal-cam);if(gy>win.y-20){cx.strokeStyle='rgba(255,220,120,.8)';cx.setLineDash([6,6]);cx.lineWidth=2;cx.beginPath();cx.moveTo(win.x,gy);cx.lineTo(win.x+win.w,gy);cx.stroke();cx.setLineDash([]);
+  const gy=LY-(goal-cam);if(gy>win.y-20){cx.strokeStyle='rgba(240,210,130,.7)';cx.setLineDash([6,6]);cx.lineWidth=2;cx.beginPath();cx.moveTo(win.x,gy);cx.lineTo(win.x+win.w,gy);cx.stroke();cx.setLineDash([]);
     for(let i=0;i<6;i++){const x=win.x+win.w*(i+.5)/6;cx.fillStyle='#f3d27a';cx.beginPath();for(let q=0;q<10;q++){const a=-Math.PI/2+q*Math.PI/5,rr=q%2?4:9;q?cx.lineTo(x+Math.cos(a)*rr,gy+Math.sin(a)*rr):cx.moveTo(x+Math.cos(a)*rr,gy+Math.sin(a)*rr)}cx.fill()}}
   for(const o of objs){const y=o.wy+cam;if(y<win.y-40)continue;paperBall(o,o.x,y)}
   if(warn&&mode==='run'){const x=warn.side<0?win.x+10:win.x+win.w-10,a=.5+.5*Math.sin(t*20);cx.fillStyle=`rgba(255,200,120,${a})`;cx.beginPath();cx.moveTo(x,warn.y-10);cx.lineTo(x-warn.side*14,warn.y);cx.lineTo(x,warn.y+10);cx.fill()}
   if(mode!=='lose'||Math.floor(endT*8)%2===0)lantern(LX,LY-(mode==='win'?endT*endT*60:0));
   if(mode==='run'||mode==='win')mirror(S.x,S.y);
-  {const hb=cx.createLinearGradient(0,win.y,0,win.y+96);hb.addColorStop(0,'rgba(18,14,36,.9)');hb.addColorStop(.7,'rgba(18,14,36,.55)');hb.addColorStop(1,'rgba(18,14,36,0)');cx.fillStyle=hb;cx.fillRect(win.x,win.y,win.w,96)}
   for(const s of sparks){cx.globalAlpha=Math.max(0,s.l);cx.fillStyle=s.gold?'#f3d27a':'#f2a45a';cx.fillRect(s.x-2,s.y-2,4,4);cx.globalAlpha=1}
-  Book.windowEnd(cx,win);
-  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 22px ${MINCHO}`;cx.fillStyle='#fff3d0';cx.fillText(`${level} 夜目`,W/2,win.y+28);
-  const bw=Math.min(220,win.w-90),bx=W/2-bw/2,by=win.y+52;cx.fillStyle='rgba(0,0,0,.35)';cx.fillRect(bx,by,bw,6);cx.fillStyle='#f3d27a';cx.fillRect(bx,by,bw*Math.min(1,cam/goal),6);
-  cx.font=`600 12px ${MINCHO}`;cx.fillStyle='rgba(255,240,200,.85)';cx.fillText(`星の高さまで ${Math.max(0,Math.ceil((goal-cam)/100))} 段`,W/2,win.y+70)}
+  Book.sheetEnd(cx,L,'night');
+  Book.hud(cx,L,{title:`灯籠のぼり　${level}夜目`,prog:Math.min(1,cam/goal),main:['星まで',Math.max(0,Math.ceil((goal-cam)/100)),'段'],sub:['のぼった',Math.min(100,Math.round(cam/goal*100)),'%']})}
 function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
 setup();$('start').textContent=`はじめる（${level}夜目）`;requestAnimationFrame(frame);
 window.__game={begin,step:update,setMirror,get objs(){return objs},get mirror(){return{x:S.x,y:S.y}},get target(){return{x:tx,y:ty}},get cam(){return cam},get goal(){return goal},get mode(){return mode},get lantern(){return{x:LX,y:LY}},set level(v){level=v}};

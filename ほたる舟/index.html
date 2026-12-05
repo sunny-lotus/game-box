@@ -10,10 +10,8 @@
 <link rel="stylesheet" href="../common/book.css">
 <script src="../common/book.js"></script>
 <style>
-  html,body{margin:0;height:100%;overflow:hidden;background:#e8d9b8;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none;color:var(--ink)}
+  html,body{margin:0;height:100%;overflow:hidden;background:#f4eddd;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none;color:var(--ink)}
   canvas{display:block;position:fixed;left:0;top:0}
-  .bk-ribbon{left:auto;right:12px;height:70px}
-  #retry{position:fixed;right:12px;bottom:8px;margin:0}
   /* stage select: small paper pages laid out on a book page */
   .sel{max-width:460px;padding:22px 16px 18px}
   .selh{font-size:30px!important;margin:2px 0 4px!important}
@@ -41,11 +39,11 @@
   .pbtn{width:40px;height:40px;border-radius:50%;border:1.5px solid var(--gold);background:rgba(255,255,255,.4);color:var(--ink2);font-size:14px;cursor:pointer}
   .pbtn:disabled{opacity:.3;cursor:default}
   .pno{font-family:var(--mincho);font-weight:700;color:var(--ink2);min-width:130px}
-  #toast{position:fixed;left:50%;top:44%;transform:translate(-50%,-50%);background:rgba(40,25,15,.75);color:#fff3d0;padding:8px 18px;border-radius:999px;font-size:16px;
+  #toast{position:fixed;left:50%;top:44%;transform:translate(-50%,-50%);background:rgba(48,44,54,.82);color:#f6efdf;font-family:var(--mincho);font-weight:700;padding:8px 18px;border-radius:999px;font-size:16px;
     pointer-events:none;opacity:0;transition:opacity .2s}
 </style>
 </head>
-<body>
+<body class="v2">
 <canvas id="c"></canvas>
 <div id="toast"></div>
 <a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
@@ -72,19 +70,20 @@
   </div>
   <button id="selBack" class="bk-btn sub">もどる</button>
 </div></div>
-<button id="retry" class="bk-btn sub">やりなおす</button>
+<div class="bk-foot"><button id="retry">やりなおす</button></div>
 <script>
 (()=>{
 const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
 const MUTE=/[?&]mute=1/.test(location.search);
-const COL=['#e8574f','#f2a33a','#f2d43f','#58c46a','#3fa7e8','#a16be0'];
-const COLD=['#a83a35','#b8761f','#b89a1c','#3a8c49','#2876ad','#6e44a8'];
+const COL=['#d65f50','#e8973e','#ecc84c','#6fa35e','#5a8fc2','#9572b8'];
+const COLD=['#a2433a','#b0702a','#b39532','#4c7a40','#3c6a96','#6c4e8c'];
 const COLS=8,ROWS=10,SLOTS=5;
-let W,H,DPR,cs,bx,by,qTop,qH,dockY,slotW;
+let W,H,DPR,L,IN,cs,bx,by,qTop,qH,dockY,slotW;
 function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+"px";cv.style.height=H+"px";cx.setTransform(DPR,0,0,DPR,0,0);
-  const topH=H*.33;qTop=10;qH=topH*.5;dockY=qTop+qH+topH*.25;
-  cs=Math.floor(Math.min((W-20)/COLS,(H-topH-56)/ROWS));bx=(W-cs*COLS)/2;by=topH+12+((H-topH-56)-cs*ROWS)/2;
-  slotW=Math.min(W/(SLOTS+1),90);
+  L=Book.sheet(W,H,{foot:true});IN=Book.inner(L);
+  slotW=Math.min((IN.w-24)/SLOTS,84);qTop=IN.y+8;qH=Math.min(96,IN.h*.13);dockY=qTop+qH+qDockL()/2+20;
+  const bTop=dockY+qDockL()/2+26,bH=IN.y+IN.h-10-bTop;
+  cs=Math.floor(Math.min((IN.w-16)/COLS,bH/ROWS));bx=W/2-cs*COLS/2;by=bTop+(bH-cs*ROWS)/2;
   for(const b of boats||[])if(b.state==='board')place(b);}
 let boats=[];
 addEventListener('resize',resize);resize();
@@ -206,23 +205,21 @@ function boatShape(L,Wd){const h=Wd/2,bow=Math.min(Wd*.55,L*.35);cx.beginPath();
 function drawBoat(b,sx=0){
   const L=b.L,Wd=b.Wd;
   cx.save();cx.translate(b.px+sx,b.py);cx.rotate(b.ang);
-  cx.fillStyle='rgba(0,10,20,.35)';cx.save();cx.translate(3,5);boatShape(L,Wd);cx.fill();cx.restore();
-  cx.fillStyle=COLD[b.color];cx.save();cx.translate(0,3);boatShape(L,Wd);cx.fill();cx.restore();
+  cx.fillStyle='rgba(5,25,30,.38)';cx.save();cx.translate(2,3);boatShape(L,Wd);cx.fill();cx.restore();
+  // folded paper: lighter top half, darker bottom half along the keel
   cx.fillStyle=COL[b.color];boatShape(L,Wd);cx.fill();
-  // paper fold lines
-  cx.strokeStyle='rgba(255,255,255,.35)';cx.lineWidth=1.5;cx.beginPath();cx.moveTo(-L/2+Wd*.3,0);cx.lineTo(L/2-Wd*.5,0);cx.stroke();
-  cx.fillStyle='rgba(255,255,255,.18)';cx.beginPath();cx.moveTo(-L/2+4,-Wd/2+3);cx.lineTo(L/2-Wd*.6,-Wd/2+3);cx.lineTo(L/2-Wd*.8,-2);cx.lineTo(-L/2+6,-2);cx.fill();
-  // seats when docked
+  cx.save();boatShape(L,Wd);cx.clip();cx.fillStyle=COLD[b.color];cx.globalAlpha=.75;cx.fillRect(-L,0,L*2,Wd);cx.globalAlpha=.4;cx.globalCompositeOperation='multiply';cx.fillStyle=Book.paperPattern(cx);cx.fillRect(-L,-Wd,L*2,Wd*2);cx.restore();
+  cx.strokeStyle='rgba(255,248,230,.55)';cx.lineWidth=1;cx.beginPath();cx.moveTo(-L/2+Wd*.25,-.5);cx.lineTo(L/2-Wd*.3,-.5);cx.stroke();
+  cx.strokeStyle='rgba(48,44,54,.6)';cx.lineWidth=1;boatShape(L,Wd);cx.stroke();
   if(b.state==='dock'||b.state==='depart'||b.state==='go'&&b.seg>0){
     const n=b.cap,per=Math.ceil(n/2),sp=(L-Wd*.8)/per;
     for(let i=0;i<n;i++){const col=i%per,row=Math.floor(i/per);const x=-L/2+Wd*.4+sp*(col+.5),y=(row?1:-1)*Wd*.2;
-      cx.fillStyle=i<b.seats?'#fff7d0':'rgba(0,0,0,.25)';cx.beginPath();cx.arc(x,y,Math.min(sp,Wd)*.22,0,6.28);cx.fill();
-      if(i<b.seats){cx.fillStyle='rgba(255,230,140,.35)';cx.beginPath();cx.arc(x,y,Math.min(sp,Wd)*.4,0,6.28);cx.fill()}}
+      if(i<b.seats){cx.fillStyle='rgba(255,230,140,.4)';cx.beginPath();cx.arc(x,y,Math.min(sp,Wd)*.42,0,6.28);cx.fill()}
+      cx.fillStyle=i<b.seats?'#fff4cc':'rgba(30,20,25,.28)';cx.beginPath();cx.arc(x,y,Math.min(sp,Wd)*.22,0,6.28);cx.fill()}
   }else{
-    // arrow
-    const a=Math.min(Wd*.32,L*.3);cx.fillStyle='#fff';cx.strokeStyle='rgba(0,0,0,.2)';cx.lineWidth=1;
-    const ax=b.len===1?0:L*.08;
-    cx.beginPath();cx.moveTo(ax+a*1.1,0);cx.lineTo(ax,-a*.9);cx.lineTo(ax,-a*.35);cx.lineTo(ax-a*1.1,-a*.35);cx.lineTo(ax-a*1.1,a*.35);cx.lineTo(ax,a*.35);cx.lineTo(ax,a*.9);cx.closePath();cx.fill();cx.stroke();
+    const a=Math.min(Wd*.34,L*.3);const ax=b.len===1?0:L*.08;
+    cx.beginPath();cx.moveTo(ax+a*1.1,0);cx.lineTo(ax,-a*.9);cx.lineTo(ax,-a*.35);cx.lineTo(ax-a*1.1,-a*.35);cx.lineTo(ax-a*1.1,a*.35);cx.lineTo(ax,a*.35);cx.lineTo(ax,a*.9);cx.closePath();
+    cx.fillStyle='#fbf6ea';cx.fill();cx.strokeStyle='rgba(48,44,54,.75)';cx.lineWidth=1.2;cx.stroke();
   }
   cx.restore();
 }
@@ -232,10 +229,11 @@ function drawPerson(x,y,c,s,glow){
   cx.fillStyle=COL[c];cx.beginPath();cx.ellipse(x,y+s*.3,s*.55,s*.45,0,0,6.28);cx.fill();
   cx.beginPath();cx.arc(x,y-s*.35,s*.4,0,6.28);cx.fill();
   cx.fillStyle='rgba(255,255,255,.35)';cx.beginPath();cx.arc(x-s*.12,y-s*.48,s*.14,0,6.28);cx.fill();
+  cx.strokeStyle='rgba(48,44,54,.45)';cx.lineWidth=.8;cx.beginPath();cx.arc(x,y-s*.35,s*.4,0,6.28);cx.stroke();
   cx.fillStyle='#ffe58a';cx.beginPath();cx.arc(x+s*.55,y+s*.15,s*.18,0,6.28);cx.fill();
 }
 function qPos(i){
-  const s=Math.max(9,Math.min(16,W/34)),per=Math.floor((W-120)/(s*1.5)),row=Math.floor(i/per),col=i%per;
+  const s=Math.max(9,Math.min(14,IN.w/30)),per=Math.floor((IN.w-40)/(s*1.5)),row=Math.floor(i/per),col=i%per;
   const rowsMax=Math.max(1,Math.floor(qH/(s*1.9)));if(row>=rowsMax)return null;
   const off=(col-(per-1)/2)*s*1.5;
   return{x:W/2+(row%2===0?off:-off),y:qTop+qH-row*s*1.9,s};
@@ -277,39 +275,42 @@ function update(dt){
   for(const r of ripples)r.t+=dt;ripples=ripples.filter(r=>r.t<1);
 }
 function board(){}
-function qDockL(){return Math.min(slotW*1.1,H*.13)}
+function qDockL(){return Math.min(slotW*1.1,(IN?IN.h:H)*.11)}
 
 function frame(now){
   const dt=Math.min(.04,(now-(last||now))/1000);last=now;t+=dt;
   update(dt);
-  // the page, with a window cut into it that looks down onto the night pond
-  const win={x:10,y:dockY-qDockL()/2-24,w:W-20,h:0,r:16};win.h=H-50-win.y;
-  Book.windowBegin(cx,W,H,win);
-  const g=cx.createLinearGradient(0,win.y,0,H);g.addColorStop(0,'#1b4a58');g.addColorStop(1,'#0a2730');
-  cx.fillStyle=g;cx.fillRect(0,0,W,H);
-  cx.save();cx.globalCompositeOperation='overlay';cx.globalAlpha=.25;cx.fillStyle=Book.paperPattern(cx);cx.fillRect(0,0,W,H);cx.restore();
-  for(let i=0;i<18;i++){const x=(Math.sin(i*12.9+t*.2)*.5+.5)*W,y=win.y+(Math.cos(i*7.3+t*.15)*.5+.5)*win.h;const a=.3+.3*Math.sin(t*2+i);
-    cx.fillStyle=`rgba(255,235,140,${a})`;cx.beginPath();cx.arc(x,y,1.8,0,6.28);cx.fill()}
-  // dock
-  cx.fillStyle='#6b4a32';rr(W/2-slotW*SLOTS/2-8,dockY-qDockL()/2-14,slotW*SLOTS+16,qDockL()+28,10);cx.fill();
-  cx.fillStyle='#0f3540';
-  for(let i=0;i<SLOTS;i++){const p=slotPos(i);rr(p.x-slotW*.38,p.y-qDockL()/2-6,slotW*.76,qDockL()+12,10);cx.fill()}
-  cx.fillStyle='#8a6444';for(let i=0;i<=SLOTS;i++){const x=W/2+(i-SLOTS/2)*slotW;cx.fillRect(x-3,dockY-qDockL()/2-14,6,qDockL()+28)}
-  // board water
-  cx.fillStyle='rgba(0,0,0,.18)';rr(bx-6,by-6,cs*COLS+12,cs*ROWS+12,14);cx.fill();
-  cx.strokeStyle='rgba(255,255,255,.05)';cx.lineWidth=1;
-  for(let x=0;x<=COLS;x++){cx.beginPath();cx.moveTo(bx+x*cs,by);cx.lineTo(bx+x*cs,by+ROWS*cs);cx.stroke()}
-  for(let y=0;y<=ROWS;y++){cx.beginPath();cx.moveTo(bx,by+y*cs);cx.lineTo(bx+COLS*cs,by+y*cs);cx.stroke()}
-  for(const r of ripples){cx.strokeStyle=`rgba(200,240,255,${.5*(1-r.t)})`;cx.lineWidth=2;cx.beginPath();cx.ellipse(r.x,r.y,10+r.t*50,6+r.t*30,0,0,6.28);cx.stroke()}
-  // boats
+  Book.sheetBegin(cx,L,'water',t);
+  // the near shore: a strip of paper where people wait
+  const shoreB=dockY-qDockL()/2-10;
+  cx.save();cx.fillStyle='#efe6d3';cx.beginPath();cx.moveTo(IN.x,IN.y);cx.lineTo(IN.x+IN.w,IN.y);cx.lineTo(IN.x+IN.w,shoreB);
+  for(let k=0;k<=12;k++){const xx=IN.x+IN.w-IN.w*k/12;cx.lineTo(xx,shoreB+Math.sin(k*1.7)*3)}cx.closePath();cx.fill();
+  cx.globalAlpha=.45;cx.globalCompositeOperation='multiply';cx.fillStyle=Book.paperPattern(cx);cx.fill();cx.restore();
+  cx.strokeStyle='rgba(20,50,55,.35)';cx.lineWidth=2;cx.beginPath();for(let k=0;k<=12;k++){const xx=IN.x+IN.w-IN.w*k/12;cx[k?'lineTo':'moveTo'](xx,shoreB+Math.sin(k*1.7)*3+1)}cx.stroke();
+  for(let i=0;i<14;i++){const x=IN.x+(Math.sin(i*12.9+t*.2)*.5+.5)*IN.w,y=shoreB+20+(Math.cos(i*7.3+t*.15)*.5+.5)*(IN.y+IN.h-shoreB-30);const a=.25+.3*Math.sin(t*2+i);
+    cx.fillStyle=`rgba(255,235,150,${a})`;cx.beginPath();cx.arc(x,y,1.6,0,6.28);cx.fill()}
+  // dock: a wooden frame with five berths
+  const dx0=W/2-slotW*SLOTS/2-8,dy0=dockY-qDockL()/2-12,dw=slotW*SLOTS+16,dh=qDockL()+24;
+  cx.save();cx.shadowColor='rgba(0,0,0,.35)';cx.shadowBlur=6;cx.shadowOffsetY=3;rr(dx0,dy0,dw,dh,8);cx.fillStyle='#7a5a3e';cx.fill();cx.restore();
+  cx.save();rr(dx0,dy0,dw,dh,8);cx.clip();cx.globalAlpha=.5;cx.globalCompositeOperation='multiply';cx.fillStyle=Book.paperPattern(cx);cx.fillRect(dx0,dy0,dw,dh);cx.restore();
+  cx.strokeStyle='rgba(255,230,190,.25)';cx.lineWidth=1;rr(dx0+.5,dy0+.5,dw-1,dh-1,8);cx.stroke();
+  for(let i=0;i<SLOTS;i++){const p=slotPos(i);rr(p.x-slotW*.4,p.y-qDockL()/2-4,slotW*.8,qDockL()+8,7);cx.fillStyle='#173f47';cx.fill();
+    cx.strokeStyle='rgba(0,0,0,.35)';cx.lineWidth=2;rr(p.x-slotW*.4+1,p.y-qDockL()/2-3,slotW*.8-2,qDockL()+6,6);cx.stroke()}
+  // board water: faint even grid
+  cx.fillStyle='rgba(10,35,40,.22)';rr(bx-6,by-6,cs*COLS+12,cs*ROWS+12,10);cx.fill();
+  cx.strokeStyle='rgba(200,235,235,.08)';cx.lineWidth=1;
+  for(let x=0;x<=COLS;x++){cx.beginPath();cx.moveTo(bx+x*cs+.5,by);cx.lineTo(bx+x*cs+.5,by+ROWS*cs);cx.stroke()}
+  for(let y=0;y<=ROWS;y++){cx.beginPath();cx.moveTo(bx,by+y*cs+.5);cx.lineTo(bx+COLS*cs,by+y*cs+.5);cx.stroke()}
+  for(const r of ripples){cx.strokeStyle=`rgba(200,240,240,${.5*(1-r.t)})`;cx.lineWidth=2;cx.beginPath();cx.ellipse(r.x,r.y,10+r.t*50,6+r.t*30,0,0,6.28);cx.stroke()}
   for(const b of boats)if(b.state==='board')drawBoat(b,b.shake>0?Math.sin(b.shake*60)*4:0);
-  Book.windowEnd(cx,win);
   for(const b of boats)if(b.state!=="board"&&b.state!=="gone")drawBoat(b);
-  for(const b of boats)if(b.state==='dock'){cx.fillStyle='rgba(0,0,0,.5)';rr(b.px-20,b.py+qDockL()/2+2,40,18,9);cx.fill();cx.fillStyle='#fff';cx.font='bold 12px sans-serif';cx.textAlign='center';cx.fillText(`${b.seats}/${b.cap}`,b.px,b.py+qDockL()/2+15)}
-  // queue
+  Book.sheetEnd(cx,L,'water');
+  for(const b of boats)if(b.state==='dock'){rr(b.px-20,b.py+qDockL()/2-8,40,18,9);cx.fillStyle='rgba(246,239,223,.95)';cx.fill();cx.strokeStyle='rgba(150,120,80,.6)';cx.lineWidth=1;cx.stroke();
+    cx.fillStyle='#302c36';cx.font=`700 12px ${Book.GOTH}`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText(`${b.seats}/${b.cap}`,b.px,b.py+qDockL()/2+1.5);cx.textBaseline='alphabetic'}
   for(let i=Math.min(queue.length,400)-1;i>=0;i--){const p=qPos(i);if(!p)continue;const hop=i<3?Math.abs(Math.sin(t*6+queue[i].hop))*3:0;drawPerson(p.x,p.y-hop,queue[i].c,p.s,i===0)}
   for(const f of flyers){const k=Math.min(1,f.t/.28),x=f.x+(f.b.px-f.x)*k,y=f.y+(f.b.py-f.y)*k-Math.sin(k*Math.PI)*40;drawPerson(x,y,f.c,f.s*(1-k*.3),true)}
-  if(state!=='title'){cx.fillStyle='#3a2a1c';cx.font='bold 15px "Shippori Mincho",serif';cx.textAlign='left';cx.fillText(`${level}面　のこり${queue.length}人`,16,H-18)}
+  const gone=boats.filter(b=>b.state==='gone').length;
+  Book.hud(cx,L,{title:`ほたる舟　${level}面`,main:['のこり',queue.length,'人'],sub:['出た舟',gone,'/'+boats.length]});
   requestAnimationFrame(frame);
 }
 gen(level);
