@@ -33,6 +33,8 @@ const MUTE=/[?&]mute=1/.test(location.search);
 const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
 const PAPERS=['#e8a0a8','#f0c070','#a8d08a','#8cc0e0','#b8a0e0','#f0a878'];
 const COLS=8;
+const PN=['pink','orange','green','blue','purple','peach'];
+Book.preload(['kirigami_ball','kirigami_paddle','kirigami_brick_hard',...PN.map(n=>'kirigami_brick_'+n)]);
 let W,H,DPR,K,F,win;
 function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
   SH=Book.sheet(W,H,{});win=Book.gameWin(SH,70);const fw=Math.min(win.w-20,480);F={x:W/2-fw/2,w:fw,y:win.y+80,h:win.y+win.h-(win.y+80)};K=fw/360;layoutBricks()}
@@ -54,20 +56,20 @@ function layoutBricks(){if(!F)return;const gap=4*K,bw=(F.w-gap*(COLS+1))/COLS,bh
 addEventListener('resize',resize);resize();
 function speed(){return Math.min(620,360+level*22)*K}
 function newBall(){held=true;balls=[{x:pad.x,y:padY()-BR()-2,vx:0,vy:0}]}
-function launch(){if(mode!=='run'||!held)return;held=false;const a=-Math.PI/2+(Math.random()-.5)*.6;for(const b of balls){b.vx=Math.cos(a)*speed();b.vy=Math.sin(a)*speed()}tone(660,.08,'triangle',.05)}
+function launch(){if(mode!=='run'||!held)return;held=false;const a=-Math.PI/2+(Math.random()-.5)*.6;for(const b of balls){b.vx=Math.cos(a)*speed();b.vy=Math.sin(a)*speed()}Book.sfx('common_tap')}
 function reset(){level=1;lives=3;score=0;pad={x:W/2,w:86,wideT:0};makeLevel();newBall();drops=[];bits=[];endT=0}
 let dragging=false;
 cv.addEventListener('pointerdown',e=>{if(mode!=='run')return;dragging=true;pad.x=e.clientX;if(held)setTimeout(launch,0)});
 addEventListener('pointermove',e=>{if(dragging||e.pointerType==='mouse')pad.x=e.clientX});
 addEventListener('pointerup',()=>dragging=false);
 const keys={};addEventListener('keydown',e=>{keys[e.code]=1;if(e.code==='Space'){e.preventDefault();launch()}});addEventListener('keyup',e=>keys[e.code]=0);
-function start(){reset();mode='run';$('panel').classList.add('hide');tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
+function start(){reset();mode='run';$('panel').classList.add('hide');Book.sfx('common_start')}
 $('start').onclick=start;
 function showEnd(){const nb=score>best;if(nb){best=score;try{localStorage.setItem('kirigami-best',best)}catch(e){}}
   $('rules').classList.add('hide');$('result').innerHTML=`${score} 点<br><span style="font-size:15px">${level} 枚目の切り紙まで　${nb?'新記録！':'さいこう '+best+' 点'}</span>`;$('result').classList.remove('hide');
   $('start').textContent='もう一度';$('panel').classList.remove('hide');mode='title'}
-function breakBrick(b){b.hp--;if(b.hp>0){tone(520,.06,'square',.03);return}
-  b.dead=true;score+=10;tone(700+Math.random()*300,.08,'triangle',.06);
+function breakBrick(b){b.hp--;if(b.hp>0){Book.sfx('common_tap',{rate:.8});return}
+  b.dead=true;score+=10;Book.sfx('common_point',{rate:.9+Math.random()*.3,gap:.04});
   for(let i=0;i<6;i++)bits.push({x:b.x+Math.random()*b.w,y:b.y+Math.random()*b.h,vx:(Math.random()-.5)*120,vy:-Math.random()*80,rot:Math.random()*6,vr:(Math.random()-.5)*8,t:0,c:b.col,s:(4+Math.random()*6)*K});
   if(b.pw)drops.push({x:b.x+b.w/2,y:b.y+b.h/2,k:b.pw})}
 function update(dt){
@@ -80,16 +82,16 @@ function update(dt){
       for(let s=0;s<sub;s++)for(const b of balls){if(b.out)continue;b.x+=b.vx*h;b.y+=b.vy*h;
         if(b.x<F.x+r){b.x=F.x+r;b.vx=Math.abs(b.vx)}if(b.x>F.x+F.w-r){b.x=F.x+F.w-r;b.vx=-Math.abs(b.vx)}if(b.y<F.y+r){b.y=F.y+r;b.vy=Math.abs(b.vy)}
         // ruler
-        const py=padY();if(b.vy>0&&b.y+r>=py&&b.y+r<=py+14*K&&Math.abs(b.x-pad.x)<=pw/2+r){const k=Math.max(-1,Math.min(1,(b.x-pad.x)/(pw/2))),a=-Math.PI/2+k*1.05,sp=speed();b.vx=Math.cos(a)*sp;b.vy=Math.sin(a)*sp;b.y=py-r;tone(392,.05,'triangle',.05)}
+        const py=padY();if(b.vy>0&&b.y+r>=py&&b.y+r<=py+14*K&&Math.abs(b.x-pad.x)<=pw/2+r){const k=Math.max(-1,Math.min(1,(b.x-pad.x)/(pw/2))),a=-Math.PI/2+k*1.05,sp=speed();b.vx=Math.cos(a)*sp;b.vy=Math.sin(a)*sp;b.y=py-r;Book.sfx('common_tap',{vol:.7,rate:1.2})}
         // paper bricks
         for(const br of bricks){if(br.dead)continue;const nx=Math.max(br.x,Math.min(b.x,br.x+br.w)),ny=Math.max(br.y,Math.min(b.y,br.y+br.h)),dx=b.x-nx,dy=b.y-ny;if(dx*dx+dy*dy>r*r)continue;
           const ox=Math.min(b.x+r-br.x,br.x+br.w-(b.x-r)),oy=Math.min(b.y+r-br.y,br.y+br.h-(b.y-r));
           if(ox<oy){b.vx=b.x<br.x+br.w/2?-Math.abs(b.vx):Math.abs(b.vx)}else{b.vy=b.y<br.y+br.h/2?-Math.abs(b.vy):Math.abs(b.vy)}breakBrick(br);break}
         if(b.y>F.y+F.h+20)b.out=true}
       balls=balls.filter(b=>!b.out);bricks=bricks.filter(b=>!b.dead);
-      if(!balls.length){lives--;tone(300,.4,'sine',.08,0,.6);if(lives<=0){mode='lose';endT=0}else newBall()}
-      if(!bricks.length&&mode==='run'){mode='clear';clearT=0;score+=50*level;tone(523,.15,'triangle',.08);tone(659,.15,'triangle',.08,.1);tone(784,.15,'triangle',.08,.2);tone(1046,.3,'triangle',.08,.3)}}
-    for(const d of drops){d.y+=150*K*dt;const py=padY();if(!d.got&&d.y>=py-6&&d.y<=py+16*K&&Math.abs(d.x-pad.x)<pw/2+8){d.got=true;tone(880,.12,'triangle',.07);tone(1320,.15,'triangle',.05,.06);
+      if(!balls.length){lives--;Book.sfx('common_fail',{vol:lives>1?.6:1});if(lives<=0){mode='lose';endT=0}else newBall()}
+      if(!bricks.length&&mode==='run'){mode='clear';clearT=0;score+=50*level;Book.sfx('common_clear')}}
+    for(const d of drops){d.y+=150*K*dt;const py=padY();if(!d.got&&d.y>=py-6&&d.y<=py+16*K&&Math.abs(d.x-pad.x)<pw/2+8){d.got=true;Book.sfx('common_combo_5');
         if(d.k==='wide')pad.wideT=12;else{const src=balls[0];if(src&&!held){const sp=speed();for(const a of[-.5,.5]){const an=Math.atan2(src.vy,src.vx)+a;balls.push({x:src.x,y:src.y,vx:Math.cos(an)*sp,vy:Math.sin(an)*sp})}}}}}
     drops=drops.filter(d=>!d.got&&d.y<F.y+F.h+20)}
   for(const p of bits){p.t+=dt;p.vy+=500*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.rot+=p.vr*dt}bits=bits.filter(p=>p.t<1.4);
@@ -106,7 +108,10 @@ function draw(){Book.sheetBegin(cx,SH,SHK,performance.now()/1000);
   Book.cutout(cx,p=>{p.beginPath();p.arc(F.x+F.w*.75,F.y+F.h*.5,mr,0,6.28)},'#f3e2b0',{shadow:3,grain:.4,edge:false});
   Book.cutout(cx,p=>{p.beginPath();p.moveTo(F.x,F.y+F.h);for(let x=0;x<=F.w;x+=10)p.lineTo(F.x+x,F.y+F.h*(.8-.06*Math.sin(x/F.w*5+1)));p.lineTo(F.x+F.w,F.y+F.h);p.closePath()},'#3a3a62',{shadow:4,grain:.4,edge:'rgba(200,190,255,.3)'});
   Book.cutout(cx,p=>{p.beginPath();p.moveTo(F.x,F.y+F.h);for(let x=0;x<=F.w;x+=10)p.lineTo(F.x+x,F.y+F.h*(.9-.04*Math.sin(x/F.w*7+3)));p.lineTo(F.x+F.w,F.y+F.h);p.closePath()},'#2c2c4e',{shadow:4,grain:.4,edge:'rgba(200,190,255,.25)'});
-  for(const b of bricks){const pin=b.hp>1;Book.cutout(cx,p=>{p.beginPath();const j=2*K;p.moveTo(b.x,b.y+j*b.seed);p.lineTo(b.x+b.w*.5,b.y);p.lineTo(b.x+b.w,b.y+j*(1-b.seed));p.lineTo(b.x+b.w-j*b.seed,b.y+b.h);p.lineTo(b.x+j,b.y+b.h-j*b.seed);p.closePath()},
+  for(const b of bricks){const pin=b.hp>1;const bim=Book.pi(pin?'kirigami_brick_hard':'kirigami_brick_'+PN[Math.max(0,PAPERS.indexOf(b.col))]);
+    if(bim){Book.drawSh(cx,bim,b.x-1,b.y-1,b.w+2,b.h+2,{c:'10,5,25',a:.45,b:3,x:1.5,y:2.5});
+      if(b.pw){cx.fillStyle='#fff6c8';cx.strokeStyle='rgba(60,30,10,.55)';cx.lineWidth=3;cx.font=`800 ${Math.round(b.h*.7)}px ${MINCHO}`;cx.textAlign='center';cx.textBaseline='middle';cx.strokeText(b.pw==='wide'?'長':'分',b.x+b.w/2,b.y+b.h/2+1);cx.fillText(b.pw==='wide'?'長':'分',b.x+b.w/2,b.y+b.h/2+1)}continue}
+    Book.cutout(cx,p=>{p.beginPath();const j=2*K;p.moveTo(b.x,b.y+j*b.seed);p.lineTo(b.x+b.w*.5,b.y);p.lineTo(b.x+b.w,b.y+j*(1-b.seed));p.lineTo(b.x+b.w-j*b.seed,b.y+b.h);p.lineTo(b.x+j,b.y+b.h-j*b.seed);p.closePath()},
       b.col,{shadow:3*K,grain:.45,edge:pin?'#c9a24a':'rgba(255,255,255,.6)',edgeW:pin?2.5:1.2});
     // little cut pattern on each paper
     cx.fillStyle='rgba(255,255,255,.35)';cx.beginPath();cx.arc(b.x+b.w/2,b.y+b.h/2,b.h*.18,0,6.28);cx.fill();
@@ -115,9 +120,13 @@ function draw(){Book.sheetBegin(cx,SH,SHK,performance.now()/1000);
   for(const d of drops){Book.cutout(cx,p=>{p.beginPath();p.arc(d.x,d.y,9*K,0,6.28)},d.k==='wide'?'#c9a24a':'#8cc0e0',{shadow:2,edge:'rgba(255,255,255,.8)'});
     cx.fillStyle='#3a2a1c';cx.font=`800 ${Math.round(11*K)}px ${MINCHO}`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText(d.k==='wide'?'長':'分',d.x,d.y+1)}
   // ruler paddle
-  const pw=(pad.wideT>0?1.5:1)*pad.w*K,py=padY(),ph=12*K;Book.cutout(cx,p=>Book.rr(p,pad.x-pw/2,py,pw,ph,3*K),'#c49560',{shadow:3,grain:.5,edge:'rgba(255,240,200,.6)'});
-  cx.strokeStyle='rgba(60,30,10,.6)';cx.lineWidth=1;for(let x=pad.x-pw/2+4*K,i=0;x<pad.x+pw/2-2;x+=6*K,i++){cx.beginPath();cx.moveTo(x,py+1);cx.lineTo(x,py+(i%5?ph*.35:ph*.6));cx.stroke()}
+  const pw=(pad.wideT>0?1.5:1)*pad.w*K,py=padY(),ph=12*K;const rim=Book.pi('kirigami_paddle');
+  if(rim)Book.drawSh(cx,rim,pad.x-pw/2-2*K,py-2*K,pw+4*K,ph+4*K,{c:'10,5,25',a:.4,b:3,x:1,y:2.5});
+  else{Book.cutout(cx,p=>Book.rr(p,pad.x-pw/2,py,pw,ph,3*K),'#c49560',{shadow:3,grain:.5,edge:'rgba(255,240,200,.6)'});
+  cx.strokeStyle='rgba(60,30,10,.6)';cx.lineWidth=1;for(let x=pad.x-pw/2+4*K,i=0;x<pad.x+pw/2-2;x+=6*K,i++){cx.beginPath();cx.moveTo(x,py+1);cx.lineTo(x,py+(i%5?ph*.35:ph*.6));cx.stroke()}}
+  const bim2=Book.pi('kirigami_ball');
   for(const b of balls){const r=BR();const g=cx.createRadialGradient(b.x,b.y,0,b.x,b.y,r*3);g.addColorStop(0,'rgba(255,230,150,.6)');g.addColorStop(1,'rgba(255,230,150,0)');cx.fillStyle=g;cx.beginPath();cx.arc(b.x,b.y,r*3,0,6.28);cx.fill();
+    if(bim2){cx.drawImage(bim2,b.x-r*1.15,b.y-r*1.15,r*2.3,r*2.3);continue}
     cx.fillStyle='#fff3c0';cx.beginPath();cx.arc(b.x,b.y,r,0,6.28);cx.fill();cx.fillStyle='#ffd76a';cx.beginPath();cx.arc(b.x+r*.2,b.y+r*.2,r*.55,0,6.28);cx.fill()}
   for(const p of bits){cx.save();cx.globalAlpha=1-p.t/1.4;cx.translate(p.x,p.y);cx.rotate(p.rot);cx.fillStyle=p.c;cx.fillRect(-p.s/2,-p.s/3,p.s,p.s*.66);cx.restore()}
   if(mode==='run'&&held){cx.fillStyle='rgba(255,240,200,.8)';cx.font=`600 14px ${MINCHO}`;cx.textAlign='center';cx.fillText('タップで玉をはなつ',W/2,py+34*K)}

@@ -40,6 +40,7 @@ function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac
   const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
 
+Book.preload(['hontsumi_shelf_bg','hontsumi_desk',...[1,2,3,4,5,6,7,8].map(n=>'hontsumi_book_'+n)]);
 const COLS=['#8e2f2a','#2f5d9a','#4c6b4a','#b0843a','#6b3f7a','#b0643a','#2f6b6b','#7a4a2a'];
 let best=0;try{best=+localStorage.getItem('honzumi-best')||0}catch(e){}
 let mode='title',stack=[],cur=null,falls=[],rings=[],combo=0,camY=0,t=0,last=0,endT=0,score=0,perfects=0;
@@ -51,17 +52,17 @@ function reset(){stack=[{x:W/2-START_W/2,w:START_W,col:COLS[0],seed:0}];falls=[]
 function speed(){return Math.min(430,170+stack.length*7)*S}
 function drop(){if(mode!=='run')return;const top=stack[stack.length-1],y=levelY(stack.length);
   let l=Math.max(cur.x,top.x),r=Math.min(cur.x+cur.w,top.x+top.w);
-  if(r-l<=0){falls.push({x:cur.x,w:cur.w,y,vy:0,rot:0,vr:(cur.x<top.x?-1:1)*2.4,col:cur.col,seed:cur.seed});cur=null;mode='lose';endT=0;tone(260,.5,'sine',.1,0,.5);return}
+  if(r-l<=0){falls.push({x:cur.x,w:cur.w,y,vy:0,rot:0,vr:(cur.x<top.x?-1:1)*2.4,col:cur.col,seed:cur.seed});cur=null;mode='lose';endT=0;Book.sfx('common_fail');return}
   if(Math.abs(cur.x-top.x)<5*S){cur.x=top.x;l=top.x;r=top.x+top.w;combo++;perfects++;
     let w=r-l;if(combo>=3&&w<START_W){const g=Math.min(START_W-w,10*S);l-=g/2;r+=g/2}
-    rings.push({x:l,w:r-l,y,t:0});tone(523*Math.pow(1.0595,Math.min(12,combo*2)),.18,'triangle',.09);tone(1046*Math.pow(1.0595,Math.min(12,combo*2)),.25,'sine',.04,.05)}
+    rings.push({x:l,w:r-l,y,t:0});Book.sfx('common_combo_'+Math.min(5,combo))}
   else{combo=0;if(cur.x<top.x)falls.push({x:cur.x,w:top.x-cur.x,y,vy:0,rot:0,vr:-1.8,col:cur.col,seed:cur.seed});
     else falls.push({x:top.x+top.w,w:cur.x+cur.w-(top.x+top.w),y,vy:0,rot:0,vr:1.8,col:cur.col,seed:cur.seed});
-    tone(330,.08,'square',.04);tone(200,.12,'triangle',.06,.03)}
+    Book.sfx('common_point')}
   stack.push({x:l,w:r-l,col:cur.col,seed:cur.seed});score=stack.length-1;newCur()}
 cv.addEventListener('pointerdown',()=>drop());
 addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();if(mode==='run')drop()}});
-function start(){reset();mode='run';$('panel').classList.add('hide');tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
+function start(){reset();mode='run';$('panel').classList.add('hide');Book.sfx('common_start')}
 $('start').onclick=start;
 function showEnd(){const nb=score>best;if(nb){best=score;try{localStorage.setItem('honzumi-best',best)}catch(e){}}
   $('rules').classList.add('hide');$('result').innerHTML=`${score} さつ<br><span style="font-size:15px">ぴったり ${perfects} 回　${nb?'新記録！':'さいこう '+best+' さつ'}</span>`;$('result').classList.remove('hide');
@@ -80,6 +81,9 @@ function update(dt){
 function rnd(seed,k){const v=Math.sin(seed*91.7+k*12.3)*43758.5;return v-Math.floor(v)}
 function drawBook(x,y,w,col,seed,glow){const h=BH;
   cx.fillStyle='rgba(30,15,5,.3)';cx.fillRect(x+3*S,y+4*S,w,h);
+  const bim=Book.pi('hontsumi_book_'+(Math.max(0,COLS.indexOf(col))+1));
+  if(bim){const ph=h*1.18;Book.slice3(cx,bim,x,y+h-ph,w,ph);
+    if(glow){cx.save();cx.globalAlpha=glow;cx.strokeStyle='#ffe58a';cx.lineWidth=3*S;Book.rr(cx,x-2,y-2,w+4,h+4,4*S);cx.stroke();cx.restore()}return}
   cx.fillStyle=col;Book.rr(cx,x,y,w,h,3*S);cx.fill();
   // cloth grain
   cx.save();Book.rr(cx,x,y,w,h,3*S);cx.clip();cx.globalAlpha=.35;cx.globalCompositeOperation='multiply';cx.fillStyle=Book.paperPattern(cx);cx.fillRect(x,y,w,h);cx.restore();
@@ -95,8 +99,12 @@ function drawScene(){
   // a warm library seen through the window
   const bg=cx.createLinearGradient(0,win.y,0,win.y+win.h);bg.addColorStop(0,'#1f1e36');bg.addColorStop(.6,'#2f2d4c');bg.addColorStop(1,'#4a4260');cx.fillStyle=bg;cx.fillRect(win.x,win.y,win.w,win.h);
   // far shelves (parallax)
+  const shim=Book.pi('hontsumi_shelf_bg');
+  if(shim){const tw=win.w,th=tw*shim.height/shim.width,off=((-camY*.35)%th+th)%th;cx.save();cx.beginPath();cx.rect(win.x,win.y,win.w,win.h);cx.clip();
+    for(let y=win.y+win.h-th+off;y>win.y-th;y-=th)cx.drawImage(shim,win.x,y,tw,th);
+    cx.fillStyle='rgba(18,14,34,.58)';cx.fillRect(win.x,win.y,win.w,win.h);cx.restore()}
   const sh=120*S,off=((-camY*.35)%sh+sh)%sh;
-  for(let y=win.y-sh+off;y<win.y+win.h;y+=sh){cx.fillStyle='rgba(20,10,10,.35)';cx.fillRect(win.x,y+sh-10*S,win.w,8*S);
+  if(!shim)for(let y=win.y-sh+off;y<win.y+win.h;y+=sh){cx.fillStyle='rgba(20,10,10,.35)';cx.fillRect(win.x,y+sh-10*S,win.w,8*S);
     const row=Math.floor((y-off+camY*.35)/sh);let x=win.x+4;let k=0;while(x<win.x+win.w){const bw=(10+rnd(row,k)*14)*S,bh=(sh-30*S)*(.6+rnd(row,k+50)*.35);
       cx.fillStyle=`rgba(${30+rnd(row,k+9)*40|0},${16+rnd(row,k+7)*20|0},${20+rnd(row,k+3)*30|0},.55)`;cx.fillRect(x,y+sh-10*S-bh,bw,bh);x+=bw+2*S;k++;if(rnd(row,k+90)<.08)x+=30*S}}
   // lamp light from above
@@ -104,7 +112,9 @@ function drawScene(){
   // dust in the light
   for(let i=0;i<26;i++){const px=win.x+((i*97.3+t*8*(i%3+1))%win.w),py=win.y+((i*53.1+t*5*(1+i%2))%win.h);cx.fillStyle=`rgba(255,235,180,${.15+.25*Math.abs(Math.sin(t+i))})`;cx.fillRect(px,py,2,2)}
   // the reading desk
-  if(gy<win.y+win.h+20){Book.cutout(cx,p=>{p.beginPath();p.rect(win.x-10,gy,win.w+20,win.y+win.h-gy+20)},'#6a3e22',{shadow:0,grain:.5,edge:'rgba(255,220,170,.35)'});
+  const dim=Book.pi('hontsumi_desk');
+  if(dim&&gy<win.y+win.h+20){const dh=Math.max(win.y+win.h-gy+6,win.w*dim.height/dim.width);cx.save();cx.beginPath();cx.rect(win.x,win.y,win.w,win.h);cx.clip();cx.drawImage(dim,win.x-6,gy-4*S,win.w+12,dh);cx.fillStyle='rgba(0,0,0,.18)';cx.fillRect(win.x,gy,win.w,3*S);cx.restore()}
+  else if(gy<win.y+win.h+20){Book.cutout(cx,p=>{p.beginPath();p.rect(win.x-10,gy,win.w+20,win.y+win.h-gy+20)},'#6a3e22',{shadow:0,grain:.5,edge:'rgba(255,220,170,.35)'});
     cx.fillStyle='rgba(0,0,0,.25)';cx.fillRect(win.x,gy,win.w,4*S)}
   cx.save();cx.translate(0,-camY);
   stack.forEach((b,i)=>{const y=levelY(i);if(y-camY>win.y+win.h||y-camY<win.y-BH)return;drawBook(b.x,y,b.w,b.col,b.seed,0)});

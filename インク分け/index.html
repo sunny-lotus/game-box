@@ -76,19 +76,19 @@ addEventListener('resize',resize);resize();
 
 function load(){tubes=gen(level);start0=tubes.map(x=>x.slice());hist=[];sel=-1;anim=null;moves=0;doneT={};layout()}
 function pourMove(a,b){tubes2=tubes;if(!canPour(a,b))return false;hist.push(tubes.map(x=>x.slice()));const c=top(tubes[a]);const n=pourOn(tubes,a,b);moves++;
-  anim={a,b,c,n,t:0};tone(420+60*tubes[b].length,.12,'triangle',.06);tone(300,.18,'sine',.04,.05,1.3);
-  const B=tubes[b];if(B.length===CAP&&B.every(x=>x===B[0])){doneT[b]=0;tone(784,.15,'triangle',.07,.15);tone(1046,.2,'triangle',.06,.25);const L=lay[b];for(let i=0;i<14;i++){const an=Math.random()*6.28;sparks.push({x:L.x+L.w/2,y:L.y,vx:Math.cos(an)*120,vy:Math.sin(an)*120-60,t:0,c:INKS[B[0]]})}}
+  anim={a,b,c,n,t:0};Book.sfx('common_point',{rate:.9+.06*tubes[b].length});
+  const B=tubes[b];if(B.length===CAP&&B.every(x=>x===B[0])){doneT[b]=0;Book.sfx('common_combo_3',{delay:.15});const L=lay[b];for(let i=0;i<14;i++){const an=Math.random()*6.28;sparks.push({x:L.x+L.w/2,y:L.y,vx:Math.cos(an)*120,vy:Math.sin(an)*120-60,t:0,c:INKS[B[0]]})}}
   if(solvedState(tubes)){mode='win';endT=0}else if(!anyMove()){mode='stuck';endT=0}
   return true}
 function anyMove(){tubes2=tubes;for(let a=0;a<tubes.length;a++)for(let b=0;b<tubes.length;b++)if(canPour(a,b))return true;return false}
 function hit(x,y){return lay.findIndex(L=>x>L.x-10&&x<L.x+L.w+10&&y>L.y-30&&y<L.y+L.h+10)}
 cv.addEventListener('pointerdown',e=>{if(mode!=='run')return;const i=hit(e.clientX,e.clientY);if(i<0){sel=-1;return}
-  if(sel<0){if(tubes[i].length){sel=i;tone(600,.05,'triangle',.04)}return}
+  if(sel<0){if(tubes[i].length){sel=i;Book.sfx('common_tap',{vol:.6})}return}
   if(i===sel){sel=-1;return}
-  if(pourMove(sel,i))sel=-1;else{tone(200,.1,'square',.03);sel=tubes[i].length?i:-1}});
+  if(pourMove(sel,i))sel=-1;else{Book.sfx('common_tap',{vol:.4,rate:.7});sel=tubes[i].length?i:-1}});
 $('undo').onclick=()=>{if(mode!=='run'||!hist.length)return;tubes=hist.pop();sel=-1;anim=null;moves++;doneT={}};
 $('redo').onclick=()=>{if(mode!=='run'&&mode!=='stuck')return;tubes=start0.map(x=>x.slice());hist=[];sel=-1;anim=null;moves=0;doneT={};mode='run';$('panel').classList.add('hide')};
-function begin(){if(mode==='title'||mode==='over')load();mode='run';$('panel').classList.add('hide');tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
+function begin(){if(mode==='title'||mode==='over')load();mode='run';$('panel').classList.add('hide');Book.sfx('common_start')}
 $('start').onclick=begin;
 function showStart(){$('start').textContent=`はじめる（${level}頁目）`}
 function showEnd(win){$('rules').classList.add('hide');$('result').classList.remove('hide');
@@ -100,10 +100,11 @@ $('start').addEventListener('click',()=>{if(mode==='stuckpanel'){tubes=start0.ma
 function update(dt){if(anim){anim.t+=dt;if(anim.t>.45)anim=null}
   for(const k in doneT)doneT[k]+=dt;
   for(const s of sparks){s.t+=dt;s.x+=s.vx*dt;s.y+=s.vy*dt;s.vy+=200*dt}sparks=sparks.filter(s=>s.t<.8);
-  if(mode==='win'){endT+=dt;if(endT>1.1)showEnd(true)}
-  if(mode==='stuck'){endT+=dt;if(endT>.9){showEnd(false)}}}
+  if(mode==='win'){if(endT===0)Book.sfx('common_clear');endT+=dt;if(endT>1.1)showEnd(true)}
+  if(mode==='stuck'){if(endT===0)Book.sfx('common_fail');endT+=dt;if(endT>.9){showEnd(false)}}}
 
 // ---------- drawing ----------
+Book.preload(['ink_bottle','ink_bottle_cork','ink_shelf']);
 function bottlePath(p,x,y,w,h){const nw=w*.5,nh=h*.12,r=w*.28;p.beginPath();p.moveTo(x+w/2-nw/2,y);p.lineTo(x+w/2+nw/2,y);p.lineTo(x+w/2+nw/2,y+nh);p.quadraticCurveTo(x+w,y+nh,x+w,y+nh+r);
   p.lineTo(x+w,y+h-r);p.quadraticCurveTo(x+w,y+h,x+w-r,y+h);p.lineTo(x+r,y+h);p.quadraticCurveTo(x,y+h,x,y+h-r);p.lineTo(x,y+nh+r);p.quadraticCurveTo(x,y+nh,x+w/2-nw/2,y+nh);p.closePath()}
 function drawBottle(i){const L=lay[i];if(!L)return;const tb=tubes[i];let x=L.x,y=L.y;if(i===sel)y-=18;
@@ -123,10 +124,14 @@ function drawBottle(i){const L=lay[i];if(!L)return;const tb=tubes[i];let x=L.x,y
   for(let k=1;k<tb.length;k++){cx.fillStyle='rgba(255,255,255,.12)';cx.fillRect(x,by-k*lh-1,L.w,1.5)}
   cx.restore();
   // glass front
-  bottlePath(cx,x,y,L.w,L.h);cx.lineWidth=2.5;cx.strokeStyle=i===sel?'#ffe58a':'rgba(230,240,255,.75)';cx.stroke();
-  cx.fillStyle='rgba(255,255,255,.22)';cx.fillRect(x+L.w*.16,y+L.h*.25,L.w*.08,L.h*.55);
+  const gim=Book.pi('ink_bottle');
+  if(gim){const kx=L.w/103;cx.drawImage(gim,x-12*kx,y,128*kx,L.h);
+    if(i===sel){cx.save();bottlePath(cx,x-1,y-1,L.w+2,L.h+2);cx.lineWidth=3;cx.strokeStyle='rgba(255,229,138,.9)';cx.stroke();cx.restore()}}
+  else{bottlePath(cx,x,y,L.w,L.h);cx.lineWidth=2.5;cx.strokeStyle=i===sel?'#ffe58a':'rgba(230,240,255,.75)';cx.stroke();
+  cx.fillStyle='rgba(255,255,255,.22)';cx.fillRect(x+L.w*.16,y+L.h*.25,L.w*.08,L.h*.55)}
   // cork appears when the bottle is finished
-  if(full){const k=Math.min(1,(doneT[i]??1)/.3);const cw=L.w*.56,ch=L.h*.1;Book.cutout(cx,p=>Book.rr(p,x+L.w/2-cw/2,y-ch*.6-(1-k)*30,cw,ch,3),'#b08a5a',{shadow:2,grain:.5});
+  if(full){const k=Math.min(1,(doneT[i]??1)/.3);const cw=L.w*.56,ch=L.h*.1;const kim=Book.pi('ink_bottle_cork');
+    if(kim){const kw=L.w*.62,kh=kw*.75;Book.drawSh(cx,kim,x+L.w/2-kw/2,y-kh*.55-(1-k)*30,kw,kh,{a:.3,b:2,x:1,y:1.5})}else Book.cutout(cx,p=>Book.rr(p,x+L.w/2-cw/2,y-ch*.6-(1-k)*30,cw,ch,3),'#b08a5a',{shadow:2,grain:.5});
     // paper label
     Book.cutout(cx,p=>Book.rr(p,x+L.w*.12,y+L.h*.42,L.w*.76,L.h*.18,3),'#f3e7cc',{shadow:1,grain:.4,edge:false});cx.fillStyle=INKS[tb[0]];cx.beginPath();cx.arc(x+L.w/2,y+L.h*.51,L.w*.12,0,6.28);cx.fill()}
 }
@@ -134,7 +139,7 @@ function draw(){Book.sheetBegin(cx,SH,SHK,performance.now()/1000);
   const bg=cx.createLinearGradient(0,win.y,0,win.y+win.h);bg.addColorStop(0,'#24233c');bg.addColorStop(1,'#3a3656');cx.fillStyle=bg;cx.fillRect(win.x,win.y,win.w,win.h);
   const lg=cx.createRadialGradient(W*.7,win.y+40,0,W*.7,win.y+40,win.h*.8);lg.addColorStop(0,'rgba(255,214,140,.3)');lg.addColorStop(1,'rgba(255,214,140,0)');cx.fillStyle=lg;cx.fillRect(win.x,win.y,win.w,win.h);
   // shelves under each row
-  const rowsY=[...new Set(lay.map(L=>L.y+L.h))];for(const y of rowsY)Book.cutout(cx,p=>{p.beginPath();p.rect(win.x-10,y+4,win.w+20,14)},'#6a3e22',{shadow:4,grain:.5,edge:'rgba(255,220,170,.35)'});
+  const rowsY=[...new Set(lay.map(L=>L.y+L.h))];const sim=Book.pi('ink_shelf');for(const y of rowsY)if(sim){cx.save();cx.beginPath();cx.rect(win.x,win.y,win.w,win.h);cx.clip();cx.drawImage(sim,win.x-8,y-2,win.w+16,Math.max(18,(win.w+16)*sim.height/sim.width*.6));cx.restore()}else Book.cutout(cx,p=>{p.beginPath();p.rect(win.x-10,y+4,win.w+20,14)},'#6a3e22',{shadow:4,grain:.5,edge:'rgba(255,220,170,.35)'});
   // pouring stream
   if(anim&&anim.t<.35){const A=lay[anim.a],B=lay[anim.b];cx.strokeStyle=INKS[anim.c];cx.lineWidth=5;cx.lineCap='round';cx.beginPath();const sx=A.x+A.w/2,sy=A.y-18,ex=B.x+B.w/2,ey=B.y+B.h*.2;
     cx.moveTo(sx,sy);cx.quadraticCurveTo((sx+ex)/2,Math.min(sy,ey)-60,ex,ey);cx.globalAlpha=1-anim.t/.35;cx.stroke();cx.globalAlpha=1}

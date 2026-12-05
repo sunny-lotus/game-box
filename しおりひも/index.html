@@ -54,7 +54,7 @@ cv.addEventListener('pointerdown',e=>{sw={x:e.clientX,y:e.clientY}});
 addEventListener('pointermove',e=>{if(!sw)return;const dx=e.clientX-sw.x,dy=e.clientY-sw.y;if(Math.hypot(dx,dy)<22)return;turn(Math.abs(dx)>Math.abs(dy)?[Math.sign(dx),0]:[0,Math.sign(dy)]);sw={x:e.clientX,y:e.clientY}});
 addEventListener('pointerup',()=>sw=null);
 addEventListener('keydown',e=>{const m={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.code];if(m){e.preventDefault();turn(m)}});
-function start(){reset();mode='run';$('panel').classList.add('hide');tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
+function start(){reset();mode='run';$('panel').classList.add('hide');Book.sfx('common_start')}
 $('start').onclick=start;
 function showEnd(){const nb=eaten>best;if(nb){best=eaten;try{localStorage.setItem('shiorihimo-best',best)}catch(e){}}
   $('rules').classList.add('hide');$('result').innerHTML=`${eaten} 字あつめた<br><span style="font-size:15px">「${written.join('')||'…'}」<br>${nb?'新記録！':'さいこう '+best+' 字'}</span>`;$('result').classList.remove('hide');
@@ -63,16 +63,17 @@ function stepOnce(){if(queue.length)dir=queue.shift();const h=body[0],nx=h[0]+di
   prev=body.map(s=>s.slice());
   const tailFree=grow===0; // the tail moves away this step
   const hitSelf=body.some((s,i)=>s[0]===nx&&s[1]===ny&&!(tailFree&&i===body.length-1));
-  if(nx<0||ny<0||nx>=COLS||ny>=ROWS||hitSelf||blots.some(b=>b[0]===nx&&b[1]===ny)){mode='lose';endT=0;tone(220,.3,'square',.05);tone(150,.6,'sine',.08,.05,.6);return}
+  if(nx<0||ny<0||nx>=COLS||ny>=ROWS||hitSelf||blots.some(b=>b[0]===nx&&b[1]===ny)){mode='lose';endT=0;Book.sfx('common_fail');return}
   body.unshift([nx,ny]);if(grow>0)grow--;else body.pop();
   if(food&&food.x===nx&&food.y===ny){eaten++;grow+=1;written.push(food.ch);if(written.length>14)written.shift();pops.push({x:nx,y:ny,ch:food.ch,t:0});
-    tone(660+(eaten%8)*40,.1,'triangle',.08);tone(990+(eaten%8)*40,.15,'triangle',.05,.05);
+    Book.sfx('common_combo_'+(1+(eaten-1)%5));
     if(eaten%5===0&&eaten>=5){const c=freeCell();if(c)blots.push(c)}
     placeFood()}}
 function update(dt){if(food)food.t+=dt;for(const p of pops)p.t+=dt;pops=pops.filter(p=>p.t<.9);
   if(mode==='run'){acc+=dt;const iv=interval();while(acc>=iv&&mode==='run'){acc-=iv;stepOnce()}}
   if(mode==='lose'){endT+=dt;if(endT>1)showEnd()}}
 // ---------- drawing ----------
+Book.preload(['shiori_head','shiori_body','shiori_tail','shiori_food_bg']);
 function cellC(x,y){return[gx+x*cs+cs/2,gy+y*cs+cs/2]}
 function draw(){Book.sheetBegin(cx,SH,SHK,performance.now()/1000);
   // the manuscript page (原稿用紙)
@@ -84,11 +85,22 @@ function draw(){Book.sheetBegin(cx,SH,SHK,performance.now()/1000);
     cx.fillStyle='rgba(120,100,180,.35)';cx.beginPath();cx.arc(x-cs*.12,y-cs*.12,cs*.08,0,6.28);cx.fill()}
   // the glowing character to collect
   if(food){const[x,y]=cellC(food.x,food.y),pul=1+.08*Math.sin(food.t*6);const g=cx.createRadialGradient(x,y,0,x,y,cs*.9);g.addColorStop(0,'rgba(255,210,110,.55)');g.addColorStop(1,'rgba(255,210,110,0)');cx.fillStyle=g;cx.beginPath();cx.arc(x,y,cs*.9,0,6.28);cx.fill();
+    const fim=Book.pi('shiori_food_bg');if(fim){const d=cs*.98*pul;Book.drawSh(cx,fim,x-d/2,y-d/2,d,d,{a:.25,b:2,x:1,y:1.5})}
     cx.fillStyle='#8a4a10';cx.font=`800 ${Math.round(cs*.68*pul)}px ${MINCHO}`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText(food.ch,x,y+1)}
   // ribbon: smooth between last and current step
   const k=mode==='run'?Math.min(1,acc/interval()):1;const pts=body.map((s,i)=>{const p=prev[i]||prev[prev.length-1]||s;const a=cellC(p[0],p[1]),b=cellC(s[0],s[1]);return[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k]});
   if(prev.length&&body.length>prev.length){}
   cx.lineCap='round';cx.lineJoin='round';
+  const bim=Book.pi('shiori_body'),him=Book.pi('shiori_head'),tim=Book.pi('shiori_tail');
+  if(bim&&him&&tim&&pts.length>1){
+    const ln=(o,w,c)=>{cx.strokeStyle=c;cx.lineWidth=w;cx.beginPath();pts.forEach(([x,y],i)=>i?cx.lineTo(x+o,y+o*1.4):cx.moveTo(x+o,y+o*1.4));cx.stroke()};
+    ln(2,cs*.44,'rgba(60,10,10,.22)');ln(0,cs*.36,'#8e2a22');
+    const sc=cs*.4/10;// cord is 10px wide in the 64px tile
+    for(let i=0;i<pts.length-1;i++){const[ax,ay]=pts[i],[bx,by]=pts[i+1],L=Math.hypot(bx-ax,by-ay);if(L<.5)continue;
+      cx.save();cx.translate(ax,ay);cx.rotate(Math.atan2(by-ay,bx-ax)-Math.PI/2);const sh=Math.min(64,L/sc);cx.drawImage(bim,0,(i*23)%(64-sh+.01),64,sh,-32*sc,0,64*sc,L+.5);cx.restore()}
+    {const n=pts.length,[tx,ty]=pts[n-1],[px,py]=pts[n-2];cx.save();cx.translate(tx,ty);cx.rotate(Math.atan2(ty-py,tx-px)-Math.PI/2);cx.drawImage(tim,0,34,64,30,-32*sc,-cs*.05,64*sc,30*sc);cx.restore()}
+    {const[hx,hy]=pts[0],[nx,ny]=pts[1];const d=cs*1.25;cx.save();cx.translate(hx,hy);cx.rotate(Math.atan2(hy-ny,hx-nx)+Math.PI/2);Book.drawSh(cx,him,-d/2,-d*.62,d,d,{a:0,b:0,x:0,y:0});cx.restore()}
+  }else{
   cx.strokeStyle='rgba(60,10,10,.25)';cx.lineWidth=cs*.62;cx.beginPath();pts.forEach(([x,y],i)=>i?cx.lineTo(x+2,y+3):cx.moveTo(x+2,y+3));cx.stroke();
   cx.strokeStyle='#a8322c';cx.lineWidth=cs*.58;cx.beginPath();pts.forEach(([x,y],i)=>i?cx.lineTo(x,y):cx.moveTo(x,y));cx.stroke();
   cx.strokeStyle='rgba(255,200,190,.35)';cx.lineWidth=cs*.14;cx.beginPath();pts.forEach(([x,y],i)=>i?cx.lineTo(x-cs*.1,y-cs*.1):cx.moveTo(x-cs*.1,y-cs*.1));cx.stroke();
@@ -96,7 +108,7 @@ function draw(){Book.sheetBegin(cx,SH,SHK,performance.now()/1000);
   if(pts.length>1){const[tx,ty]=pts[pts.length-1],[px,py]=pts[pts.length-2];const a=Math.atan2(ty-py,tx-px);cx.save();cx.translate(tx,ty);cx.rotate(a);cx.fillStyle='#a8322c';
     cx.beginPath();cx.moveTo(-2,-cs*.29);cx.lineTo(cs*.42,-cs*.29);cx.lineTo(cs*.2,0);cx.lineTo(cs*.42,cs*.29);cx.lineTo(-2,cs*.29);cx.closePath();cx.fill();cx.restore()}
   // head: a gold tassel bead
-  if(pts.length){const[hx,hy]=pts[0];cx.fillStyle='#c9a24a';cx.beginPath();cx.arc(hx,hy,cs*.3,0,6.28);cx.fill();cx.fillStyle='#f6d98a';cx.beginPath();cx.arc(hx-cs*.08,hy-cs*.08,cs*.12,0,6.28);cx.fill()}
+  if(pts.length){const[hx,hy]=pts[0];cx.fillStyle='#c9a24a';cx.beginPath();cx.arc(hx,hy,cs*.3,0,6.28);cx.fill();cx.fillStyle='#f6d98a';cx.beginPath();cx.arc(hx-cs*.08,hy-cs*.08,cs*.12,0,6.28);cx.fill()}}
   for(const p of pops){const[x,y]=cellC(p.x,p.y);cx.globalAlpha=1-p.t/.9;cx.fillStyle='#8a4a10';cx.font=`800 ${Math.round(cs*.7)}px ${MINCHO}`;cx.textAlign='center';cx.fillText(p.ch,x,y-p.t*cs*1.5);cx.globalAlpha=1}
   Book.sheetEnd(cx,SH,SHK);
   Book.hud(cx,SH,{title:written.slice(-10).join('')||'しおりひも',main:['',eaten,'字'],sub:['さいこう',best,'字']})}
