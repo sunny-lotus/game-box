@@ -54,7 +54,7 @@
 .v2 .bk-card{background:none;border:22px solid transparent;border-image:url(img/common_panel.webp) 44 fill / 22px stretch;padding:12px 6px 8px;box-shadow:none;filter:drop-shadow(0 12px 18px rgba(30,20,30,.38))}
 .v2 .bk-card::before{display:none}
 .v2 .bk-card h1{color:#302c36}
-.v2 .bk-btn{background:none;border:0 solid transparent;border-width:0 24px;border-image:url(img/common_button_on.webp) 0 44 fill / 0 24px stretch;box-shadow:none;filter:drop-shadow(0 2px 3px rgba(70,40,30,.35))}
+.v2 .bk-btn{white-space:nowrap;padding-left:10px;padding-right:10px;background:none;border:0 solid transparent;border-width:0 24px;border-image:url(img/common_button_on.webp) 0 44 fill / 0 24px stretch;box-shadow:none;filter:drop-shadow(0 2px 3px rgba(70,40,30,.35))}
 .v2 .bk-btn.sub{border-image-source:url(img/common_button.webp);color:#5a5060}
 .bk-foot{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:12px;padding:0 16px 10px;z-index:12;pointer-events:none}
 .bk-foot button{pointer-events:auto;flex:0 1 170px;height:44px;font-family:var(--mincho);font-weight:700;font-size:16px;letter-spacing:.12em;color:#302c36;

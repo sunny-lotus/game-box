@@ -21,7 +21,7 @@
   <p class="chap">第 五 十 八 頁</p>
   <h1>星窓すいこみ</h1>
   <span class="orn-slot"></span>
-  <p id="rules">机の頁にあいた<b>星空の窓</b>を、指でうごかす。<br>窓より小さいものは、星空へすいこまれていく。のみこむほど窓は大きくなり、大きなものものみこめるようになる。<br>時間内に、<b>めあての量</b>まで机をかたづけよう。</p>
+  <p id="rules">机の頁にあいた<b>星空の窓</b>を、指でうごかす。<br>窓より小さいものは、星空へすいこまれていく。のみこむほど窓は大きくなり、大きなものものみこめるようになる。<br>時間内に、<b>めあての量</b>まで机をかたづけよう。めあてをこえても、時間いっぱいまでつづけられる。</p>
   <p id="result" class="big hide"></p>
   <button id="start" class="bk-btn">はじめる</button>
 </div></div>
@@ -55,8 +55,9 @@ function setup(){objs=[];falling=[];pops=[];const sc=Math.max(.8,Math.min(1.2,AR
   for(const[k,s]of list){const S=s*U;let best=null,bd=-1;for(let tr=0;tr<40;tr++){const x=rnd(AR.x+S+4,AR.x+AR.w-S-4),y=rnd(AR.y+S+4,AR.y+AR.h-S-4);let d=Math.hypot(x-hole.x,y-hole.y)-S-60*U;for(const o of objs)d=Math.min(d,Math.hypot(x-o.x,y-o.y)-S-o.s);if(d>bd){bd=d;best={x,y}}if(d>4)break}
     objs.push({k,s:S,x:best.x,y:best.y,a:rnd(0,6.28),c:COLORS[Math.floor(Math.random()*COLORS.length)]})}
   total=objs.reduce((a,o)=>a+o.s*o.s,0);eaten=0;tgt=null;combo=0;comboT=0;
-  timeMax=timeLeft=Math.max(24,36-level);goal=Math.min(.9,.7+level*.02);
+  cleared=0;clearT=0;timeMax=timeLeft=Math.max(24,36-level);goal=Math.min(.9,.7+level*.02);
   stars=[];for(let i=0;i<40;i++)stars.push({a:rnd(0,6.28),d:Math.sqrt(Math.random()),z:rnd(.4,1),p:rnd(0,6.28)})}
+let cleared=0,clearT=0;
 function fits(o){return o.s<=hole.r*.92}
 function place(e){const r=cv.getBoundingClientRect();tgt={x:e.clientX-r.left,y:e.clientY-r.top}}
 cv.addEventListener('pointerdown',e=>{if(mode!=='run')return;place(e);try{cv.setPointerCapture(e.pointerId)}catch(_){}});
@@ -65,7 +66,7 @@ const up=()=>{tgt=null};cv.addEventListener('pointerup',up);cv.addEventListener(
 function begin(){setup();mode='run';endT=0;$('panel').classList.add('hide');tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
 $('start').onclick=begin;
 function showEnd(){$('rules').classList.add('hide');$('result').classList.remove('hide');const pc=Math.round(eaten/total*100);
-  if(mode==='win'){try{localStorage.setItem('suikomi-level',level+1)}catch(e){}$('result').innerHTML=`机が ${pc}% かたづいた！<br><span style="font-size:15px">のこり ${Math.ceil(timeLeft)} びょう</span>`;level++;$('start').textContent=`つぎの机へ（${level}つ目）`}
+  if(mode==='win'){try{localStorage.setItem('suikomi-level',level+1)}catch(e){}$('result').innerHTML=objs.length?`机が ${pc}% かたづいた！<br><span style="font-size:15px">めあて ${Math.round(goal*100)}% をこえた</span>`:`ぜんぶかたづいた！<br><span style="font-size:15px">のこり ${Math.ceil(timeLeft)} びょう</span>`;level++;$('start').textContent=`つぎの机へ（${level}つ目）`}
   else{$('result').innerHTML=`時間ぎれ… ${pc}%（めあて ${Math.round(goal*100)}%）<br><span style="font-size:15px">小さいものから先にのみこんで、窓を育てよう</span>`;$('start').textContent='もう一度'}
   $('panel').classList.remove('hide');mode='title'}
 function update(dt){t+=dt;for(const p of pops)p.t+=dt;pops=pops.filter(p=>p.t<.9);
@@ -80,8 +81,11 @@ function update(dt){t+=dt;for(const p of pops)p.t+=dt;pops=pops.filter(p=>p.t<.9
     if(d<hole.r-o.s*.45){o.gone=1;falling.push({o,f:0,x0:o.x,y0:o.y});eaten+=o.s*o.s;
       hole.r=Math.sqrt(hole.r*hole.r+o.s*o.s*.36);combo++;comboT=.8;pops.push({x:hole.x,y:hole.y-hole.r-8,t:0,big:o.s>18*U});tone(400+o.s/U*12+Math.min(combo,8)*40,.12,'triangle',.05,0,1.5)}}
   objs=objs.filter(o=>!o.gone);
-  if(eaten/total>=goal-1e-9){mode='win';endT=0;tone(523,.15,'triangle',.08);tone(659,.15,'triangle',.08,.12);tone(784,.35,'triangle',.08,.24)}
-  else if(timeLeft<=0){timeLeft=0;mode='lose';endT=0;tone(260,.5,'sine',.08,0,.5)}}
+  clearT=Math.max(0,clearT-dt);
+  // reaching the goal is celebrated, but play goes on to the last second (or the last thing on the desk)
+  if(!cleared&&eaten/total>=goal-1e-9){cleared=1;clearT=1.8;tone(523,.15,'triangle',.08);tone(659,.15,'triangle',.08,.12);tone(784,.35,'triangle',.08,.24)}
+  if(!objs.length){mode='win';endT=0;tone(784,.2,'triangle',.08);tone(1046,.4,'triangle',.08,.15)}
+  else if(timeLeft<=0){timeLeft=0;mode=cleared?'win':'lose';endT=0;if(cleared){tone(659,.2,'triangle',.07);tone(880,.3,'triangle',.07,.15)}else tone(260,.5,'sine',.08,0,.5)}}
 // ---- drawing
 function shadowed(fn,o){cx.save();cx.translate(o.x+2,o.y+3);cx.rotate(o.a);cx.globalAlpha*=.25;cx.fillStyle='#3a2a1a';fn(true);cx.restore();cx.save();cx.translate(o.x,o.y);cx.rotate(o.a);fn(false);cx.restore()}
 function drawObj(o){const s=o.s,k=o.k;
@@ -121,11 +125,12 @@ function draw(){Book.sheetBegin(cx,L,'paper',t);
   for(const p of pops){cx.globalAlpha=1-p.t/.9;cx.fillStyle='#b59555';const y=p.y-p.t*30;cx.beginPath();for(let q=0;q<10;q++){const a=-Math.PI/2+q*Math.PI/5,r=q%2?3:(p.big?9:6);cx.lineTo(p.x+Math.cos(a)*r,y+Math.sin(a)*r)}cx.fill();cx.globalAlpha=1}
   cx.textAlign='center';cx.textBaseline='middle';
   if(mode==='run'&&t<4&&eaten===0){cx.font=`700 14px ${Book.GOTH}`;const tw=cx.measureText('指でなぞって窓をうごかそう').width+28;Book.rr(cx,W/2-tw/2,win.y+12,tw,28,14);cx.fillStyle='rgba(246,239,223,.92)';cx.fill();cx.strokeStyle='rgba(150,120,80,.5)';cx.lineWidth=1;cx.stroke();cx.fillStyle='#302c36';cx.fillText('指でなぞって窓をうごかそう',W/2,win.y+26.5)}
-  if(mode==='win'){cx.font=`800 30px ${MINCHO}`;cx.fillStyle='#302c36';cx.fillText('かたづいた！',W/2,AR.y+AR.h/2)}
+  if(mode==='run'&&clearT>0){const a=Math.min(1,clearT/.4,(1.8-clearT)/.2);cx.globalAlpha=a;cx.font=`800 26px ${MINCHO}`;const tw=cx.measureText('めあてクリア！').width+40;Book.rr(cx,W/2-tw/2,win.y+50,tw,44,22);cx.fillStyle='rgba(246,239,223,.95)';cx.fill();cx.strokeStyle='#b59555';cx.lineWidth=1.5;cx.stroke();cx.fillStyle='#8a5a20';cx.fillText('めあてクリア！',W/2,win.y+73);cx.font=`700 13px ${Book.GOTH}`;cx.fillStyle='#302c36';cx.fillText('時間いっぱいまで、のみこもう',W/2,win.y+108);cx.globalAlpha=1}
+  if(mode==='win'){cx.font=`800 30px ${MINCHO}`;cx.fillStyle='#302c36';cx.fillText(objs.length?'時間いっぱい！':'ぜんぶかたづいた！',W/2,AR.y+AR.h/2)}
   if(mode==='lose'){cx.font=`800 30px ${MINCHO}`;cx.fillStyle='#8a3a30';cx.fillText('時間ぎれ',W/2,AR.y+AR.h/2)}
   Book.sheetEnd(cx,L,'paper');
   const pc=eaten/total;
-  Book.hud(cx,L,{title:`星窓すいこみ　${level}つ目の机`,prog:Math.min(1,pc/goal),main:['かたづけ',Math.round(pc*100),`/${Math.round(goal*100)}%`],sub:['のこり',Math.ceil(timeLeft),'びょう']})}
+  Book.hud(cx,L,{title:`星窓すいこみ　${level}つ目の机`,prog:Math.min(1,cleared?pc:pc/goal),main:["かたづけ",Math.round(pc*100),cleared?"%":`/${Math.round(goal*100)}%`],sub:['のこり',Math.ceil(timeLeft),'びょう']})}
 function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;update(dt);draw();requestAnimationFrame(frame)}
 setup();$('start').textContent=`はじめる（${level}つ目）`;requestAnimationFrame(frame);
 window.__game={begin,step:update,setTarget:(x,y)=>{tgt=x==null?null:{x,y}},get hole(){return hole},get objs(){return objs},fits,get mode(){return mode},get pct(){return eaten/total},get goal(){return goal},get time(){return timeLeft},set level(v){level=v},AR:()=>AR};
