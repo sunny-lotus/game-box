@@ -146,28 +146,46 @@
     const v=g.createRadialGradient(L.W/2,L.H*.45,Math.min(L.W,L.H)*.35,L.W/2,L.H/2,Math.max(L.W,L.H)*.8);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(120,95,60,.14)');
     g.fillStyle=v;g.fillRect(0,0,L.W,L.H)};
   const BG={night:'bg_night',water:'bg_water',dusk:'bg_dusk',paper:'bg_desk'};
-  B.winFill=(g,w,kind,t=0)=>{const im=B.ci(BG[kind]||'bg_desk');if(!im)return codeFill(g,w,kind,t);
-    const k=Math.max(w.w/im.width,w.h/im.height),dw=im.width*k,dh=im.height*k;
-    g.drawImage(im,w.x+(w.w-dw)/2,w.y+(w.h-dh)/2,dw,dh);
-    if(kind==='night'){let s=11;const r=()=>((s=(s*16807)%2147483647)/2147483647);
-      for(let i=0;i<Math.round(w.w*w.h/9000);i++){const sx=w.x+r()*w.w,sy=w.y+r()*w.h,a=.2+.3*(.5+.5*Math.sin(t*1.3+i*2.1)),rad=r()<.12?1.3:.7;g.fillStyle=`rgba(255,246,220,${a})`;g.beginPath();g.arc(sx,sy,rad,0,6.28);g.fill()}}};
+  const nightStars=(g,w,t)=>{let s=11;const r=()=>((s=(s*16807)%2147483647)/2147483647);
+    for(let i=0;i<Math.round(w.w*w.h/9000);i++){const sx=w.x+r()*w.w,sy=w.y+r()*w.h,a=.2+.3*(.5+.5*Math.sin(t*1.3+i*2.1)),rad=r()<.12?1.3:.7;g.fillStyle=`rgba(255,246,220,${a})`;g.fillRect(sx-rad,sy-rad,rad*2,rad*2)}};
+  const bgFill=(g,w,im)=>{const k=Math.max(w.w/im.width,w.h/im.height),dw=im.width*k,dh=im.height*k;g.drawImage(im,w.x+(w.w-dw)/2,w.y+(w.h-dh)/2,dw,dh)};
+  B.winFill=(g,w,kind,t=0)=>{const im=B.ci(BG[kind]||'bg_desk');if(!im)return codeFill(g,w,kind,t);bgFill(g,w,im);if(kind==='night')nightStars(g,w,t)};
   B.nightHills=(g,w,off=0)=>{const im=B.ci('bg_hills_night');if(!im)return codeHills(g,w,off);
     const h=Math.min(w.h*.2,150),tw=im.width*h/im.height;let x0=w.x-((off*.6)%tw+tw)%tw;
     for(let x=x0;x<w.x+w.w;x+=tw)g.drawImage(im,x,w.y+w.h-h,tw+.5,h)};
-  B.sheetBegin=(g,L,kind='paper',t=0,o={})=>{const fr=B.ci('common_window_frame'),ed=B.ci('common_page_edges');if(!fr||!ed)return codeBegin(g,L,kind,t,o);
-    B.sheetPaper(g,L);
-    if(o.hud!==false){B.plate(g,L.title);if(o.main!==false)B.plate(g,L.main);if(o.sub!==false&&L.sub)B.plate(g,L.sub)}
-    const w=L.win;
-    drop(g,()=>g.drawImage(ed,w.x+6,w.y-12,w.w-12,16),.16,3,1);
-    drop(g,()=>{B.rr(g,w.x,w.y,w.w,w.h,w.r);g.fillStyle='#efe6d3';g.fill()},.32,7,3);
+  // ---- speed: the sheet does not move, so it is painted once into two cached layers (under the play, over the play) ----
+  B.DPR=()=>Math.min(2,devicePixelRatio||1);
+  const layer=(W,H,d,f)=>{const c=document.createElement('canvas');c.width=Math.ceil(W*d);c.height=Math.ceil(H*d);const x=c.getContext('2d');x.setTransform(d,0,0,d,0,0);f(x);return c};
+  const blit=(g,c)=>{g.save();g.setTransform(1,0,0,1,0,0);g.drawImage(c,0,0);g.restore()};
+  let UNDER=null,OVER=null;
+  B.sheetBegin=(g,L,kind='paper',t=0,o={})=>{const fr=B.ci('common_window_frame'),ed=B.ci('common_page_edges'),bg=B.ci(BG[kind]||'bg_desk');
+    if(!fr||!ed||!bg||!B.ci('common_paper')||!B.ci('common_title_plate')||!B.ci('common_pill'))return codeBegin(g,L,kind,t,o);
+    const w=L.win,d=B.DPR(),key=[L.W,L.H,d,kind,o.hud,o.main,o.sub,JSON.stringify(L.title),JSON.stringify(L.main),JSON.stringify(L.sub),JSON.stringify(w)].join('|');
+    if(!UNDER||UNDER.key!==key){UNDER={key,c:layer(L.W,L.H,d,x=>{B.sheetPaper(x,L);
+      if(o.hud!==false){B.plate(x,L.title);if(o.main!==false)B.plate(x,L.main);if(o.sub!==false&&L.sub)B.plate(x,L.sub)}
+      drop(x,()=>x.drawImage(ed,w.x+6,w.y-12,w.w-12,16),.16,3,1);
+      drop(x,()=>{B.rr(x,w.x,w.y,w.w,w.h,w.r);x.fillStyle='#efe6d3';x.fill()},.32,7,3);
+      x.save();B.rr(x,w.x+7,w.y+7,w.w-14,w.h-14,Math.max(4,w.r-6));x.clip();bgFill(x,{x:w.x+7,y:w.y+7,w:w.w-14,h:w.h-14},bg);x.restore()})}}
+    blit(g,UNDER.c);
     g.save();B.rr(g,w.x+7,w.y+7,w.w-14,w.h-14,Math.max(4,w.r-6));g.clip();
-    B.winFill(g,{x:w.x+7,y:w.y+7,w:w.w-14,h:w.h-14},kind,t)};
-  B.sheetEnd=(g,L,kind='paper')=>{const fr=B.ci('common_window_frame');if(!fr||!B.ci('common_page_edges'))return codeEnd(g,L,kind);
-    const w=L.win,ix=w.x+7,iy=w.y+7,iw=w.w-14,ih=w.h-14,ir=Math.max(4,w.r-6);
-    g.lineWidth=8;g.strokeStyle=kind==='paper'?'rgba(90,70,40,.14)':'rgba(0,0,0,.32)';g.shadowColor=kind==='paper'?'rgba(90,70,40,.28)':'rgba(0,0,0,.55)';g.shadowBlur=8;g.shadowOffsetX=2;g.shadowOffsetY=3;
-    B.rr(g,ix-4,iy-4,iw+8,ih+8,ir+4);g.stroke();g.restore();
-    B.slice9(g,fr,w.x-3,w.y-3,w.w+6,w.h+6,36,20)};
-  ['common_paper','common_title_plate','common_pill','common_window_frame','common_page_edges','bg_night','bg_water','bg_dusk','bg_desk','bg_hills_night'].forEach(B.ci);
+    if(kind==='night')nightStars(g,{x:w.x+7,y:w.y+7,w:w.w-14,h:w.h-14},t)};
+  B.sheetEnd=(g,L,kind='paper')=>{const fr=B.ci('common_window_frame');if(!fr||!UNDER)return codeEnd(g,L,kind);
+    g.restore();
+    const w=L.win,d=B.DPR(),key=[L.W,L.H,d,kind,JSON.stringify(w)].join('|');
+    if(!OVER||OVER.key!==key){OVER={key,c:layer(L.W,L.H,d,x=>{const ix=w.x+7,iy=w.y+7,iw=w.w-14,ih=w.h-14,ir=Math.max(4,w.r-6);
+      x.save();B.rr(x,ix,iy,iw,ih,ir);x.clip();
+      x.lineWidth=8;x.strokeStyle=kind==='paper'?'rgba(90,70,40,.14)':'rgba(0,0,0,.32)';x.shadowColor=kind==='paper'?'rgba(90,70,40,.28)':'rgba(0,0,0,.55)';x.shadowBlur=8;x.shadowOffsetX=2;x.shadowOffsetY=3;
+      B.rr(x,ix-4,iy-4,iw+8,ih+8,ir+4);x.stroke();x.restore();
+      B.slice9(x,fr,w.x-3,w.y-3,w.w+6,w.h+6,36,20)})}}
+    blit(g,OVER.c)};
+  // a painted part with its drop shadow baked in once (canvas shadows are slow when drawn every frame)
+  const SPR=new Map();
+  B.drawSh=(g,im,x,y,w,h,sh={})=>{if(!im)return;const d=B.DPR(),q=v=>Math.max(1,Math.round(v*d/2)*2),pw=q(w),ph=q(h),b=sh.b??4,ox=sh.x??1.5,oy=sh.y??2.5,a=sh.a??.32,col=sh.c||'60,42,26';
+    const k=im.src+'|'+pw+'|'+ph+'|'+b+'|'+ox+'|'+oy+'|'+a+'|'+col;let e=SPR.get(k);
+    if(!e){const pad=Math.ceil((b*2+Math.max(Math.abs(ox),Math.abs(oy)))*d)+2,c=document.createElement('canvas');c.width=pw+pad*2;c.height=ph+pad*2;const x2=c.getContext('2d');
+      x2.shadowColor=`rgba(${col},${a})`;x2.shadowBlur=b*d;x2.shadowOffsetX=ox*d;x2.shadowOffsetY=oy*d;x2.drawImage(im,pad,pad,pw,ph);e={c,pad};if(SPR.size>600)SPR.clear();SPR.set(k,e)}
+    const s=w/pw;g.drawImage(e.c,x-e.pad*s,y-e.pad*s,e.c.width*s,e.c.height*s)};
+  ['common_paper','common_title_plate','common_pill','common_window_frame','common_page_edges'].forEach(B.ci);
 
   // ---- chapters (used for the title page printed on the turning leaf) ----
   B.chapters={

@@ -85,7 +85,7 @@ function update(dt){t+=dt;for(const p of pops)p.t+=dt;pops=pops.filter(p=>p.t<.9
 // ---- drawing
 function shadowed(fn,o){cx.save();cx.translate(o.x+2,o.y+3);cx.rotate(o.a);cx.globalAlpha*=.25;cx.fillStyle='#3a2a1a';fn(true);cx.restore();cx.save();cx.translate(o.x,o.y);cx.rotate(o.a);fn(false);cx.restore()}
 function drawObj(o){const s=o.s,k=o.k;
-  {const[n,fw,fh]=ART[k](o),im=Book.pi(n);if(im){const w=s*fw,h=s*fh;cx.save();cx.translate(o.x,o.y);cx.rotate(o.a);cx.shadowColor='rgba(58,42,26,.32)';cx.shadowBlur=Math.max(2,s*.18);cx.shadowOffsetX=1.5;cx.shadowOffsetY=2.5;cx.drawImage(im,-w/2,-h/2,w,h);cx.restore();return}}
+  {const[n,fw,fh]=ART[k](o),im=Book.pi(n);if(im){const w=s*fw,h=s*fh;const ca=Math.cos(-o.a),sa=Math.sin(-o.a),hx=Math.round((1.5*ca-2.5*sa)*2)/2,hy=Math.round((1.5*sa+2.5*ca)*2)/2;cx.save();cx.translate(o.x,o.y);cx.rotate(o.a);Book.drawSh(cx,im,-w/2,-h/2,w,h,{c:'58,42,26',a:.32,b:Math.round(Math.max(2,s*.18)),x:hx,y:hy});cx.restore();return}}
   shadowed(sh=>{const F=(c)=>{cx.fillStyle=sh?'#3a2a1a':c};
     if(k==='kuzu'){F('#f6f1e4');cx.beginPath();cx.moveTo(-s*1.1,-s*.1);cx.lineTo(s*1.1,-s*.1);cx.lineTo(s*.65,s*.55);cx.lineTo(-s*.65,s*.55);cx.closePath();cx.moveTo(-s*.45,-s*.1);cx.lineTo(0,-s*.95);cx.lineTo(s*.45,-s*.1);cx.fill();
       if(!sh){cx.fillStyle='rgba(160,140,110,.35)';cx.beginPath();cx.moveTo(0,-s*.95);cx.lineTo(s*.45,-s*.1);cx.lineTo(0,-s*.1);cx.fill();cx.strokeStyle='rgba(48,44,54,.45)';cx.lineWidth=.8;cx.beginPath();cx.moveTo(-s*1.1,-s*.1);cx.lineTo(s*1.1,-s*.1);cx.lineTo(s*.65,s*.55);cx.lineTo(-s*.65,s*.55);cx.closePath();cx.stroke()}}
@@ -109,7 +109,7 @@ function drawHole(){const r=hole.r;cx.save();
   // inner shadow of the cut (light from top-left)
   cx.lineWidth=r*.25;cx.strokeStyle='rgba(0,0,0,.35)';cx.beginPath();cx.arc(hole.x+r*.06,hole.y+r*.08,r+r*.1,0,6.28);cx.stroke();
   cx.restore();
-  if(sky&&rim){cx.save();cx.shadowColor='rgba(60,40,20,.3)';cx.shadowBlur=4;cx.shadowOffsetX=1;cx.shadowOffsetY=2;cx.drawImage(rim,hole.x-Z/2,hole.y-Z/2,Z,Z);cx.restore();return}
+  if(sky&&rim){Book.drawSh(cx,rim,hole.x-Z/2,hole.y-Z/2,Z,Z,{c:'60,40,20',a:.3,b:4,x:1,y:2});return}
   // the paper edge of the window: torn edge with gold thread
   cx.strokeStyle='#efe3c4';cx.lineWidth=3;cx.beginPath();for(let i=0;i<=40;i++){const a=i/40*6.28,rr=r+1.5+Math.sin(i*7.3)*1.2;i?cx.lineTo(hole.x+Math.cos(a)*rr,hole.y+Math.sin(a)*rr):cx.moveTo(hole.x+Math.cos(a)*rr,hole.y+Math.sin(a)*rr)}cx.closePath();cx.stroke();
   cx.strokeStyle='rgba(120,100,70,.45)';cx.lineWidth=1;cx.beginPath();for(let i=0;i<=40;i++){const a=i/40*6.28,rr=r+3+Math.sin(i*7.3)*1.2;i?cx.lineTo(hole.x+Math.cos(a)*rr,hole.y+Math.sin(a)*rr):cx.moveTo(hole.x+Math.cos(a)*rr,hole.y+Math.sin(a)*rr)}cx.closePath();cx.stroke()}

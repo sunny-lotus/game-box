@@ -97,7 +97,7 @@ function shade(hex,k){const n=parseInt(hex.slice(1),16);let r=n>>16,g=n>>8&255,b
 function blob(r,k){cx.beginPath();for(let i=0;i<=20;i++){const a=i/20*6.28,q=r*(1+.06*Math.sin(i*2.7+k*1.3)+.03*Math.sin(i*5.1+k));i?cx.lineTo(Math.cos(a)*q,Math.sin(a)*q):cx.moveTo(Math.cos(a)*q,Math.sin(a)*q)}cx.closePath()}
 function seal(x,y,k,sc=1){const s=SEALS[k],r=cs*.45*sc;cx.save();cx.translate(x,y);
   const im=Book.pi(SIMG[k]);
-  if(im){const z=r*2.25;cx.save();cx.shadowColor='rgba(60,40,30,.38)';cx.shadowBlur=r*.18;cx.shadowOffsetX=1;cx.shadowOffsetY=r*.12;cx.drawImage(im,-z/2,-z/2,z,z);cx.restore();cx.restore();return}
+  if(im){const z=r*2.25;Book.drawSh(cx,im,-z/2,-z/2,z,z,{c:'60,40,30',a:.38,b:r*.18,x:1,y:r*.12});cx.restore();return}
   cx.save();cx.translate(1.2,2);blob(r,k);cx.fillStyle='rgba(60,40,30,.3)';cx.fill();cx.restore();
   blob(r,k);const g=cx.createRadialGradient(-r*.35,-r*.4,r*.1,0,0,r*1.1);g.addColorStop(0,shade(s.c,.22));g.addColorStop(.6,s.c);g.addColorStop(1,shade(s.c,-.25));cx.fillStyle=g;cx.fill();
   cx.save();blob(r,k);cx.clip();cx.globalAlpha=.3;cx.globalCompositeOperation='multiply';cx.fillStyle=Book.paperPattern(cx);cx.fillRect(-r,-r,r*2,r*2);cx.restore();
@@ -110,7 +110,7 @@ function draw(){Book.sheetBegin(cx,L,'paper',t);
   // a letter sheet under the seals
   const px=gx-12,py=gy-12,pw=cs*COLS+24,ph=cs*ROWS+24;
   const lim=Book.pi('furou_letter');
-  if(lim){cx.save();cx.shadowColor='rgba(70,50,30,.28)';cx.shadowBlur=7;cx.shadowOffsetY=3;cx.drawImage(lim,px-6,py-8,pw+12,ph+16);cx.restore()}
+  if(lim){Book.drawSh(cx,lim,px-6,py-8,pw+12,ph+16,{c:'70,50,30',a:.28,b:7,x:0,y:3})}
   else{
   cx.save();cx.shadowColor='rgba(70,50,30,.25)';cx.shadowBlur=6;cx.shadowOffsetY=2;Book.rr(cx,px,py,pw,ph,8);cx.fillStyle='#f8f2e4';cx.fill();cx.restore();
   cx.save();Book.rr(cx,px,py,pw,ph,8);cx.clip();cx.globalAlpha=.4;cx.globalCompositeOperation='multiply';cx.fillStyle=Book.paperPattern(cx);cx.fillRect(px,py,pw,ph);cx.restore();

@@ -96,7 +96,7 @@ function update(dt){for(const f of flashes)f.t+=dt;flashes=flashes.filter(f=>f.t
 // ---------- drawing ----------
 function typeBlock(x,y,s,cell,alpha=1){cx.save();cx.globalAlpha=alpha;const m=Math.max(1.5,s*.05),q=s-m*2;
   const im=Book.pi('katsuji_block_'+WN[cell.wood]);
-  if(im){cx.save();cx.shadowColor='rgba(60,40,25,.35)';cx.shadowBlur=s*.08;cx.shadowOffsetX=1;cx.shadowOffsetY=s*.06;cx.drawImage(im,x+m*.4,y+m*.4,s-m*.8,s-m*.8);cx.restore();
+  if(im){Book.drawSh(cx,im,x+m*.4,y+m*.4,s-m*.8,s-m*.8,{c:'60,40,25',a:.35,b:s*.08,x:1,y:s*.06});
     cx.save();cx.translate(x+s/2,y+s/2+1);cx.fillStyle='rgba(255,248,232,.32)';cx.font=`800 ${Math.round(s*.4)}px ${MINCHO}`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText(GLYPHS[cell.g],0,0);cx.restore();
     cx.restore();return}
   cx.fillStyle='rgba(60,40,25,.28)';Book.rr(cx,x+m+1,y+m+2,q,q,s*.1);cx.fill();
@@ -125,7 +125,7 @@ function draw(){Book.sheetBegin(cx,L,'paper',t);
   for(let r=0;r<N;r++)for(let c=0;c<N;c++){const cell=grid[r][c];if(cell)typeBlock(gx+c*cs,gy+r*cs,cs,cell)}
   for(const f of flashes){const a=1-f.t/.5;cx.fillStyle=`rgba(255,250,230,${a*.85})`;if(f.r>=0)cx.fillRect(gx,gy+f.r*cs,cs*N,cs);else cx.fillRect(gx+f.c*cs,gy,cs,cs*N)}
   // tray: a ruled card
-  {const tim=Book.pi('katsuji_tray_card');if(tim){cx.save();cx.shadowColor='rgba(70,50,30,.25)';cx.shadowBlur=5;cx.shadowOffsetY=2;cx.drawImage(tim,trayBox.x,trayBox.y,trayBox.w,trayBox.h);cx.restore()}else card(trayBox.x,trayBox.y,trayBox.w,trayBox.h,true)}
+  {const tim=Book.pi('katsuji_tray_card');if(tim){Book.drawSh(cx,tim,trayBox.x,trayBox.y,trayBox.w,trayBox.h,{c:'70,50,30',a:.25,b:5,x:0,y:2})}else card(trayBox.x,trayBox.y,trayBox.w,trayBox.h,true)}
   const tsFor=(h,w)=>Math.min(cs*.86,((trayBox.w-24)/3-14)/Math.max(h,w),(trayBox.h-30)/Math.max(h,w));
   tray.forEach((p,i)=>{if(!p||(drag&&drag.i===i))return;const q=trayPos(i),[h,w]=pieceSize(p.sh),ts=tsFor(h,w);const can=fitsAnywhere(p.sh);drawPiece(p,q.x-w*ts/2,q.y-h*ts/2,ts,can?1:.35)});
   Book.sheetEnd(cx,L,'paper');

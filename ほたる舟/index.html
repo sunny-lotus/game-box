@@ -209,7 +209,7 @@ function drawBoat(b,sx=0){
   cx.save();cx.translate(b.px+sx,b.py);cx.rotate(b.ang);
   const bim=Book.pi(`hotaru_boat${b.len}_${CN[b.color]}`);
   if(bim){cx.save();cx.rotate(Math.PI/2);const dw=Wd*1.12,dh=L*1.04;
-    cx.save();cx.shadowColor='rgba(5,25,30,.45)';cx.shadowBlur=5;cx.shadowOffsetX=2;cx.shadowOffsetY=3;cx.drawImage(bim,-dw/2,-dh/2,dw,dh);cx.restore();cx.restore()}
+    const ra=-(b.ang+Math.PI/2),ca=Math.cos(ra),sa=Math.sin(ra),hx=Math.round((2*ca-3*sa)*2)/2,hy=Math.round((2*sa+3*ca)*2)/2;Book.drawSh(cx,bim,-dw/2,-dh/2,dw,dh,{c:'5,25,30',a:.45,b:5,x:hx,y:hy});cx.restore()}
   else{
   cx.fillStyle='rgba(5,25,30,.38)';cx.save();cx.translate(2,3);boatShape(L,Wd);cx.fill();cx.restore();  // folded paper: lighter top half, darker bottom half along the keel
   cx.fillStyle=COL[b.color];boatShape(L,Wd);cx.fill();
@@ -234,7 +234,7 @@ function drawBoat(b,sx=0){
 function drawPerson(x,y,c,s,glow){
   if(glow){cx.fillStyle='rgba(255,220,120,.18)';cx.beginPath();cx.arc(x,y,s*1.6,0,6.28);cx.fill()}
   const pim=Book.pi('hotaru_person_'+CN[c]);
-  if(pim){cx.save();cx.shadowColor='rgba(60,40,20,.3)';cx.shadowBlur=2;cx.shadowOffsetX=1;cx.shadowOffsetY=1.5;cx.drawImage(pim,x-s*.85,y-s*1.05,s*1.7,s*2.27);cx.restore();return}
+  if(pim){Book.drawSh(cx,pim,x-s*.85,y-s*1.05,s*1.7,s*2.27,{c:'60,40,20',a:.3,b:2,x:1,y:1.5});return}
   cx.fillStyle=COLD[c];cx.beginPath();cx.ellipse(x,y+s*.35,s*.62,s*.5,0,0,6.28);cx.fill();
   cx.fillStyle=COL[c];cx.beginPath();cx.ellipse(x,y+s*.3,s*.55,s*.45,0,0,6.28);cx.fill();
   cx.beginPath();cx.arc(x,y-s*.35,s*.4,0,6.28);cx.fill();
@@ -302,7 +302,7 @@ function frame(now){
   // dock: a wooden frame with five berths
   const dx0=W/2-slotW*SLOTS/2-8,dy0=dockY-qDockL()/2-12,dw=slotW*SLOTS+16,dh=qDockL()+24;
   const dim=Book.pi('hotaru_dock');
-  if(dim){const ww=slotW/.1876,hh=(qDockL()+14)/.75;cx.save();cx.shadowColor='rgba(0,0,0,.4)';cx.shadowBlur=6;cx.shadowOffsetX=2;cx.shadowOffsetY=3;cx.drawImage(dim,W/2-ww/2,dockY-qDockL()/2-7,ww,hh);cx.restore()}
+  if(dim){const ww=slotW/.1876,hh=(qDockL()+14)/.75;Book.drawSh(cx,dim,W/2-ww/2,dockY-qDockL()/2-7,ww,hh,{c:'0,0,0',a:.4,b:6,x:2,y:3})}
   else{
   cx.save();cx.shadowColor='rgba(0,0,0,.35)';cx.shadowBlur=6;cx.shadowOffsetY=3;rr(dx0,dy0,dw,dh,8);cx.fillStyle='#7a5a3e';cx.fill();cx.restore();
   cx.save();rr(dx0,dy0,dw,dh,8);cx.clip();cx.globalAlpha=.5;cx.globalCompositeOperation='multiply';cx.fillStyle=Book.paperPattern(cx);cx.fillRect(dx0,dy0,dw,dh);cx.restore();
