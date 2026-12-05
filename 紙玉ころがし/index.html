@@ -10,11 +10,11 @@
 <link rel="stylesheet" href="../common/book.css">
 <script src="../common/book.js"></script>
 <style>
-  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  html,body{margin:0;height:100%;overflow:hidden;background:#f4eddd;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
   canvas{display:block;position:fixed;left:0;top:0}
 </style>
 </head>
-<body>
+<body class="v2">
 <canvas id="c"></canvas>
 <a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
 <div id="panel" class="bk-panel"><div class="bk-card">
@@ -27,12 +27,13 @@
 </div></div>
 <script>
 (()=>{
+let SH,SHK='paper';
 const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
 const MUTE=/[?&]mute=1/.test(location.search);
 const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
 let W,H,DPR,win,F,K;
 function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
-  win={x:16,y:16,w:W-32,h:H-32,r:16};const fw=Math.min(win.w-24,440),fh=Math.min(win.h-130,fw*1.75);F={x:W/2-fw/2,y:win.y+92,w:fw,h:fh};K=fw/360}
+  SH=Book.sheet(W,H,{pills:1});win=Book.gameWin(SH,78);const fw=Math.min(win.w-24,440),fh=Math.min(win.h-130,fw*1.75);F={x:W/2-fw/2,y:win.y+92,w:fw,h:fh};K=fw/360}
 addEventListener('resize',resize);resize();
 let ac=null;
 function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
@@ -87,8 +88,7 @@ function update(dt){bumpT-=dt;
   if(mode==='sink'){sinkT+=dt;if(sinkT>1.1){hole++;makeHole();mode='run'}}
   if(mode==='lose'){endT+=dt;if(endT>1)showEnd()}}
 // ---------- drawing ----------
-function draw(){Book.windowBegin(cx,W,H,win);
-  cx.fillStyle='#5a3a24';cx.fillRect(win.x,win.y,win.w,win.h);
+function draw(){Book.sheetBegin(cx,SH,SHK,performance.now()/1000);
   cx.save();cx.globalAlpha=.25;cx.strokeStyle='#2a160c';cx.lineWidth=1;for(let y=win.y;y<win.y+win.h;y+=7){cx.beginPath();cx.moveTo(win.x,y+Math.sin(y)*2);cx.bezierCurveTo(win.x+win.w*.3,y+4,win.x+win.w*.6,y-3,win.x+win.w,y+2);cx.stroke()}cx.restore();
   const s=S();cx.save();cx.translate(OX(),F.y);cx.scale(s,s);
   // the blotter sheet the game is played on
@@ -113,10 +113,8 @@ function draw(){Book.windowBegin(cx,W,H,win);
     cx.fillStyle='#f6ecd6';cx.beginPath();for(let i=0;i<10;i++){const a=i/10*6.28,r=BR*(.86+.14*Math.sin(i*2.7));cx.lineTo(Math.cos(a)*r,Math.sin(a)*r)}cx.closePath();cx.fill();
     cx.strokeStyle='rgba(120,90,50,.55)';cx.lineWidth=.8;cx.beginPath();cx.moveTo(-BR*.5,-BR*.2);cx.lineTo(BR*.1,BR*.1);cx.lineTo(BR*.5,-BR*.3);cx.moveTo(-BR*.2,BR*.5);cx.lineTo(BR*.2,BR*.15);cx.stroke();cx.restore()}
   cx.restore();
-  Book.windowEnd(cx,win);
-  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 26px ${MINCHO}`;cx.fillStyle='#fff3d0';cx.fillText(`${hole} 番`,W/2,win.y+34);
-  // strokes left, as little paper balls
-  for(let i=0;i<limit;i++){const x=W/2-(limit-1)*11+i*22,y=win.y+64;cx.fillStyle=i<limit-strokes?'#f6ecd6':'rgba(246,236,214,.2)';cx.beginPath();cx.arc(x,y,6,0,6.28);cx.fill()}}
+  Book.sheetEnd(cx,SH,SHK);
+  Book.hud(cx,SH,{title:`紙玉ころがし　${hole}番`,main:['のこり',Math.max(0,limit-strokes),'打']})}
 function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
 makeHole();requestAnimationFrame(frame);
 window.__game={start,shoot,step:update,get ball(){return ball},get cup(){return cup},get obs(){return obs},get mode(){return mode},get hole(){return hole},set hole(v){hole=v;makeHole();mode="run";$("panel").classList.add("hide")},get strokes(){return strokes},get limit(){return limit},moving};

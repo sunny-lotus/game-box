@@ -10,11 +10,11 @@
 <link rel="stylesheet" href="../common/book.css">
 <script src="../common/book.js"></script>
 <style>
-  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  html,body{margin:0;height:100%;overflow:hidden;background:#f4eddd;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
   canvas{display:block;position:fixed;left:0;top:0}
 </style>
 </head>
-<body>
+<body class="v2">
 <canvas id="c"></canvas>
 <a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
 <div id="panel" class="bk-panel"><div class="bk-card">
@@ -27,6 +27,7 @@
 </div></div>
 <script>
 (()=>{
+let SH,SHK='paper';
 const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
 const MUTE=/[?&]mute=1/.test(location.search);
 const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
@@ -34,7 +35,7 @@ const TEXT='ほしのしずくをあつめてよるのページにひかりの�
 const COLS=12;
 let W,H,DPR,win,cs,ROWS,gx,gy;
 function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
-  win={x:16,y:16,w:W-32,h:H-32,r:16};cs=Math.floor(Math.min((win.w-28)/COLS,40));ROWS=Math.max(12,Math.min(20,Math.floor((win.h-120)/cs)));gx=Math.round(W/2-cs*COLS/2);gy=Math.round(win.y+84+((win.h-100)-cs*ROWS)/2*.6)}
+  SH=Book.sheet(W,H,{});win=Book.gameWin(SH,70);cs=Math.floor(Math.min((win.w-28)/COLS,40));ROWS=Math.max(12,Math.min(20,Math.floor((win.h-120)/cs)));gx=Math.round(W/2-cs*COLS/2);gy=Math.round(win.y+84+((win.h-100)-cs*ROWS)/2*.6)}
 addEventListener('resize',resize);resize();
 let ac=null;
 function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
@@ -73,7 +74,7 @@ function update(dt){if(food)food.t+=dt;for(const p of pops)p.t+=dt;pops=pops.fil
   if(mode==='lose'){endT+=dt;if(endT>1)showEnd()}}
 // ---------- drawing ----------
 function cellC(x,y){return[gx+x*cs+cs/2,gy+y*cs+cs/2]}
-function draw(){Book.windowBegin(cx,W,H,win);
+function draw(){Book.sheetBegin(cx,SH,SHK,performance.now()/1000);
   // the manuscript page (原稿用紙)
   cx.fillStyle='#f6ecd2';cx.fillRect(win.x,win.y,win.w,win.h);cx.save();cx.globalAlpha=.5;cx.globalCompositeOperation='multiply';cx.fillStyle=Book.paperPattern(cx);cx.fillRect(win.x,win.y,win.w,win.h);cx.restore();
   cx.strokeStyle='rgba(190,80,70,.45)';cx.lineWidth=1;for(let x=0;x<COLS;x++)for(let y=0;y<ROWS;y++){cx.strokeRect(gx+x*cs+2.5,gy+y*cs+2.5,cs-5,cs-5)}
@@ -97,9 +98,8 @@ function draw(){Book.windowBegin(cx,W,H,win);
   // head: a gold tassel bead
   if(pts.length){const[hx,hy]=pts[0];cx.fillStyle='#c9a24a';cx.beginPath();cx.arc(hx,hy,cs*.3,0,6.28);cx.fill();cx.fillStyle='#f6d98a';cx.beginPath();cx.arc(hx-cs*.08,hy-cs*.08,cs*.12,0,6.28);cx.fill()}
   for(const p of pops){const[x,y]=cellC(p.x,p.y);cx.globalAlpha=1-p.t/.9;cx.fillStyle='#8a4a10';cx.font=`800 ${Math.round(cs*.7)}px ${MINCHO}`;cx.textAlign='center';cx.fillText(p.ch,x,y-p.t*cs*1.5);cx.globalAlpha=1}
-  Book.windowEnd(cx,win);
-  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 26px ${MINCHO}`;cx.fillStyle='#3a2a1c';cx.fillText(`${eaten} 字`,W/2,win.y+34);
-  cx.font=`600 14px ${MINCHO}`;cx.fillStyle='#6b5238';cx.fillText(written.slice(-10).join('')||' ',W/2,win.y+60)}
+  Book.sheetEnd(cx,SH,SHK);
+  Book.hud(cx,SH,{title:written.slice(-10).join('')||'しおりひも',main:['',eaten,'字'],sub:['さいこう',best,'字']})}
 function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
 reset();requestAnimationFrame(frame);
 window.__game={start,turn,step:update,get body(){return body},get food(){return food},get blots(){return blots},get dir(){return dir},get mode(){return mode},get eaten(){return eaten},COLS,get ROWS(){return ROWS},interval};

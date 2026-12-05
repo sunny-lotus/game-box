@@ -10,11 +10,11 @@
 <link rel="stylesheet" href="../common/book.css">
 <script src="../common/book.js"></script>
 <style>
-  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  html,body{margin:0;height:100%;overflow:hidden;background:#f4eddd;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
   canvas{display:block;position:fixed;left:0;top:0}
 </style>
 </head>
-<body>
+<body class="v2">
 <canvas id="c"></canvas>
 <a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
 <div id="panel" class="bk-panel"><div class="bk-card">
@@ -27,13 +27,14 @@
 </div></div>
 <script>
 (()=>{
+let SH,SHK='paper';
 const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
 const MUTE=/[?&]mute=1/.test(location.search);
 const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
 const TIME=45,LIFE=5;
 let W,H,DPR,win,holes=[],HR;
 function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
-  win={x:16,y:16,w:W-32,h:H-32,r:16};const gw=Math.min(win.w-30,420),gh=Math.min(win.h-190,gw*1.6);HR=Math.min(gw/3,gh/3)*.42;
+  SH=Book.sheet(W,H,{});win=Book.gameWin(SH,100);const gw=Math.min(win.w-30,420),gh=Math.min(win.h-190,gw*1.6);HR=Math.min(gw/3,gh/3)*.42;
   const old=holes;holes=[];for(let r=0;r<3;r++)for(let c=0;c<3;c++){const o=old[r*3+c]||{who:null,up:0,t:0,state:'idle',bite:0};o.x=W/2+(c-1)*gw/3;o.y=win.y+110+Math.max(0,(win.h-130-gh)/2)+gh/6+r*gh/3;holes.push(o)}}
 addEventListener('resize',resize);resize();
 let ac=null;
@@ -83,8 +84,7 @@ function drawSei(x,y,s,hit){cx.save();cx.translate(x,y);const g=cx.createRadialG
   // a tiny open book held up in front
   cx.fillStyle='#fff6e0';cx.beginPath();cx.moveTo(0,-s*.05);cx.lineTo(-s*.42,-s*.18);cx.lineTo(-s*.42,s*.22);cx.lineTo(0,s*.32);cx.lineTo(s*.42,s*.22);cx.lineTo(s*.42,-s*.18);cx.closePath();cx.fill();cx.strokeStyle='#c9a24a';cx.lineWidth=1;cx.stroke();
   cx.fillStyle='#5a3a22';cx.beginPath();cx.arc(-s*.2,-s*.5,s*.07,0,6.28);cx.arc(s*.2,-s*.5,s*.07,0,6.28);cx.fill();cx.restore()}
-function draw(){Book.windowBegin(cx,W,H,win);
-  cx.fillStyle='#efe2c4';cx.fillRect(win.x,win.y,win.w,win.h);cx.save();cx.globalAlpha=.55;cx.globalCompositeOperation='multiply';cx.fillStyle=Book.paperPattern(cx);cx.fillRect(win.x,win.y,win.w,win.h);cx.restore();
+function draw(){Book.sheetBegin(cx,SH,SHK,performance.now()/1000);
   // faint printed lines of text on the page
   cx.fillStyle="rgba(90,70,50,.08)";for(let y=win.y+118;y<win.y+win.h-20;y+=22)for(let x=win.x+24;x<win.x+win.w-24;x+=13)if(Math.sin(x*.7+y*.3)>-.5)cx.fillRect(x,y,9,3);
   for(const h of holes){const r=HR;
@@ -99,11 +99,8 @@ function draw(){Book.windowBegin(cx,W,H,win);
     cx.strokeStyle='rgba(239,226,196,.9)';cx.lineWidth=3;cx.beginPath();cx.ellipse(h.x,h.y,br,br*.55,0,.15,Math.PI-.15);cx.stroke()}
   for(const s of stars){cx.fillStyle=`rgba(255,220,120,${1-s.t/.5})`;cx.beginPath();cx.arc(s.x,s.y,3,0,6.28);cx.fill()}
   for(const p of pops){cx.globalAlpha=1-p.t/.8;cx.fillStyle=p.c;cx.strokeStyle='rgba(60,30,10,.7)';cx.lineWidth=3;cx.font=`800 18px ${MINCHO}`;cx.textAlign='center';cx.strokeText(p.txt,p.x,p.y-p.t*30);cx.fillText(p.txt,p.x,p.y-p.t*30);cx.globalAlpha=1}
-  Book.windowEnd(cx,win);
-  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 28px ${MINCHO}`;cx.fillStyle='#3a2a1c';cx.fillText(score,W/2,win.y+36);
-  // time as a burning candle bar, pages left as little paper leaves
-  const bw=Math.min(240,win.w*.6),bx=W/2-bw/2,by=win.y+62;cx.fillStyle='rgba(60,40,20,.2)';Book.rr(cx,bx,by,bw,8,4);cx.fill();cx.fillStyle='#c9a24a';Book.rr(cx,bx,by,bw*left/TIME,8,4);cx.fill();
-  for(let i=0;i<LIFE;i++){const x=W/2-(LIFE-1)*13+i*26,y=win.y+90;cx.fillStyle=i<life?'#fff8e6':'rgba(120,90,60,.25)';cx.strokeStyle='#8a6a40';cx.lineWidth=1;cx.beginPath();cx.moveTo(x-8,y-6);cx.lineTo(x+6,y-6);cx.lineTo(x+8,y-3);cx.lineTo(x+8,y+7);cx.lineTo(x-8,y+7);cx.closePath();cx.fill();cx.stroke()}}
+  Book.sheetEnd(cx,SH,SHK);
+  Book.hud(cx,SH,{title:'紙魚たたき',prog:left/TIME,main:['',score,'点'],sub:['のこり頁',life,'/'+LIFE]})}
 function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
 window.__game={start,whack,step:update,get holes(){return holes},get mode(){return mode},get score(){return score},get life(){return life},get left(){return left}};

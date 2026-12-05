@@ -10,11 +10,11 @@
 <link rel="stylesheet" href="../common/book.css">
 <script src="../common/book.js"></script>
 <style>
-  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  html,body{margin:0;height:100%;overflow:hidden;background:#f4eddd;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
   canvas{display:block;position:fixed;left:0;top:0}
 </style>
 </head>
-<body>
+<body class="v2">
 <canvas id="c"></canvas>
 <a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
 <div id="panel" class="bk-panel"><div class="bk-card">
@@ -27,6 +27,7 @@
 </div></div>
 <script>
 (()=>{
+let SH,SHK='night';
 const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
 const MUTE=/[?&]mute=1/.test(location.search);
 const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
@@ -34,7 +35,7 @@ const PAPERS=['#e8a0a8','#f0c070','#a8d08a','#8cc0e0','#b8a0e0','#f0a878'];
 const COLS=8;
 let W,H,DPR,K,F,win;
 function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
-  win={x:16,y:16,w:W-32,h:H-32,r:16};const fw=Math.min(win.w-20,480);F={x:W/2-fw/2,w:fw,y:win.y+80,h:win.y+win.h-(win.y+80)};K=fw/360;layoutBricks()}
+  SH=Book.sheet(W,H,{});win=Book.gameWin(SH,70);const fw=Math.min(win.w-20,480);F={x:W/2-fw/2,w:fw,y:win.y+80,h:win.y+win.h-(win.y+80)};K=fw/360;layoutBricks()}
 let ac=null;
 function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
   const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
@@ -95,8 +96,8 @@ function update(dt){
   if(mode==='clear'){clearT+=dt;if(clearT>1.2){level++;makeLevel();newBall();drops=[];mode='run'}}
   if(mode==='lose'){endT+=dt;if(endT>1)showEnd()}}
 // ---------- drawing ----------
-function draw(){Book.windowBegin(cx,W,H,win);
-  const bg=cx.createLinearGradient(0,win.y,0,win.y+win.h);bg.addColorStop(0,'#2a3050');bg.addColorStop(1,'#4a3a5a');cx.fillStyle=bg;cx.fillRect(win.x,win.y,win.w,win.h);
+function draw(){Book.sheetBegin(cx,SH,SHK,performance.now()/1000);
+  const bg=cx.createLinearGradient(0,win.y,0,win.y+win.h);bg.addColorStop(0,'#1f1e36');bg.addColorStop(1,'#34314f');cx.fillStyle=bg;cx.fillRect(win.x,win.y,win.w,win.h);
   cx.save();cx.globalAlpha=.35;cx.globalCompositeOperation='multiply';cx.fillStyle=Book.paperPattern(cx);cx.fillRect(win.x,win.y,win.w,win.h);cx.restore();
   // the backing sheet the paper cuts are pinned to
   cx.strokeStyle='rgba(201,162,74,.5)';cx.lineWidth=1.5;cx.strokeRect(F.x,F.y,F.w,F.h);
@@ -121,10 +122,8 @@ function draw(){Book.windowBegin(cx,W,H,win);
   for(const p of bits){cx.save();cx.globalAlpha=1-p.t/1.4;cx.translate(p.x,p.y);cx.rotate(p.rot);cx.fillStyle=p.c;cx.fillRect(-p.s/2,-p.s/3,p.s,p.s*.66);cx.restore()}
   if(mode==='run'&&held){cx.fillStyle='rgba(255,240,200,.8)';cx.font=`600 14px ${MINCHO}`;cx.textAlign='center';cx.fillText('タップで玉をはなつ',W/2,py+34*K)}
   if(mode==='clear'){cx.fillStyle='#fff3d0';cx.font=`800 28px ${MINCHO}`;cx.textAlign='center';cx.fillText(`${level} 枚目 はがしきった！`,W/2,F.y+F.h*.45)}
-  Book.windowEnd(cx,win);
-  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 28px ${MINCHO}`;cx.fillStyle='#fff3d0';cx.fillText(score,W/2,win.y+36);
-  cx.font=`600 13px ${MINCHO}`;cx.fillStyle='rgba(255,240,200,.85)';cx.fillText(`${level} 枚目`,W/2,win.y+62);
-  for(let i=0;i<lives;i++){cx.fillStyle='#ffd76a';cx.beginPath();cx.arc(win.x+win.w-20-i*18,win.y+30,6,0,6.28);cx.fill()}}
+  Book.sheetEnd(cx,SH,SHK);
+  Book.hud(cx,SH,{title:`切り紙くずし　${level}枚目`,main:['',score,'点'],sub:['のこり',lives,'玉']})}
 function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
 reset();requestAnimationFrame(frame);
 window.__game={start,launch,step:update,set padX(v){pad.x=v},get balls(){return balls},get bricks(){return bricks},get mode(){return mode},get level(){return level},get lives(){return lives},get score(){return score}};

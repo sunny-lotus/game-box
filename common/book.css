@@ -61,3 +61,4 @@
   background-color:#f6efdf;background-image:linear-gradient(rgba(255,255,255,.45),rgba(255,255,255,0) 50%,rgba(120,90,50,.1)),var(--paper-tex,none);background-size:auto,256px 256px;
   box-shadow:0 2px 5px rgba(70,50,30,.28),inset 0 0 0 3px #f6efdf,inset 0 0 0 4px rgba(181,149,85,.55);cursor:pointer}
 .bk-foot button:active{transform:translateY(1px);box-shadow:0 1px 2px rgba(70,50,30,.28),inset 0 0 0 3px #f6efdf,inset 0 0 0 4px rgba(181,149,85,.55)}
+.bk-foot button.on{background:#ad5040;background-image:none;color:#f6efdf;box-shadow:0 2px 5px rgba(70,50,30,.28),inset 0 0 0 3px #ad5040,inset 0 0 0 4px rgba(246,239,223,.6)}

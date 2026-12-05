@@ -10,16 +10,15 @@
 <link rel="stylesheet" href="../common/book.css">
 <script src="../common/book.js"></script>
 <style>
-  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  html,body{margin:0;height:100%;overflow:hidden;background:#f4eddd;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
   canvas{display:block;position:fixed;left:0;top:0}
-  #tools{position:fixed;left:0;right:0;bottom:30px;display:flex;justify-content:center;z-index:5}
   #tools .bk-btn.sub{background:#f3e7cc;margin:0}
 </style>
 </head>
-<body>
+<body class="v2">
 <canvas id="c"></canvas>
 <a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
-<div id="tools"><button id="redo" class="bk-btn sub">はじめから</button></div>
+<div id="tools" class="bk-foot"><button id="redo">はじめから</button></div>
 <div id="panel" class="bk-panel"><div class="bk-card">
   <p class="chap">第 十 二 頁</p>
   <h1>ひかりの回路</h1>
@@ -30,6 +29,7 @@
 </div></div>
 <script>
 (()=>{
+let SH,SHK='night';
 const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
 const MUTE=/[?&]mute=1/.test(location.search);
 const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
@@ -38,7 +38,7 @@ const DIRS=[[0,-1,1,4],[1,0,2,8],[0,1,4,1],[-1,0,8,2]];
 const rot=m=>((m<<1)|(m>>3))&15;
 let W,H,DPR,win,n=4,cs,gx,gy;
 function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
-  win={x:16,y:16,w:W-32,h:H-32,r:16};layout()}
+  SH=Book.sheet(W,H,{foot:true,pills:1});win=Book.gameWin(SH,80);layout()}
 function layout(){cs=Math.floor(Math.min((win.w-30)/n,(win.h-230)/n,84));gx=Math.round(W/2-cs*n/2);gy=Math.round(win.y+100+Math.max(0,((win.h-200)-cs*n)/2))}
 let ac=null;
 function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
@@ -94,17 +94,13 @@ function drawTile(x,y,tl,on,k){const X=gx+x*cs,Y=gy+y*cs,c=cs/2,isSrc=x===src[0]
   else if(isLeaf(tl.m)){const r=cs*.2;if(on){const g=cx.createRadialGradient(X+c,Y+c,0,X+c,Y+c,cs*.6);g.addColorStop(0,`rgba(255,240,170,${.6+.2*Math.sin(glowT*4+k)})`);g.addColorStop(1,'rgba(255,240,170,0)');cx.fillStyle=g;cx.beginPath();cx.arc(X+c,Y+c,cs*.6,0,6.28);cx.fill()}
     cx.fillStyle=on?'#fff3b0':'#5a5070';cx.beginPath();for(let i=0;i<10;i++){const a=i*Math.PI/5-Math.PI/2,q=i%2?r*.45:r;cx.lineTo(X+c+Math.cos(a)*q,Y+c+Math.sin(a)*q)}cx.closePath();cx.fill();
     cx.strokeStyle=on?'#e0a030':'#3a3050';cx.lineWidth=1.5;cx.stroke()}}
-function draw(){Book.windowBegin(cx,W,H,win);
-  const bg=cx.createLinearGradient(0,win.y,0,win.y+win.h);bg.addColorStop(0,'#141a36');bg.addColorStop(1,'#2c2450');cx.fillStyle=bg;cx.fillRect(win.x,win.y,win.w,win.h);
+function draw(){Book.sheetBegin(cx,SH,SHK,performance.now()/1000);
+  const bg=cx.createLinearGradient(0,win.y,0,win.y+win.h);bg.addColorStop(0,'#1f1e36');bg.addColorStop(1,'#2e2b4c');cx.fillStyle=bg;cx.fillRect(win.x,win.y,win.w,win.h);
   for(let i=0;i<40;i++){cx.fillStyle=`rgba(255,250,220,${.15+.35*Math.abs(Math.sin(t*.6+i*1.9))})`;cx.fillRect(win.x+(i*137.5)%win.w,win.y+(i*71.3)%win.h,1.6,1.6)}
   if(tiles.length){Book.cutout(cx,p=>Book.rr(p,gx-10,gy-10,cs*n+20,cs*n+20,10),'#3a2c5a',{shadow:5,grain:.4,edge:'#c9a24a',edgeW:1.5});
     for(let y=0;y<n;y++)for(let x=0;x<n;x++){const k=y*n+x;drawTile(x,y,tiles[k],lit.has(k),k)}}
-  Book.windowEnd(cx,win);
-  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 26px ${MINCHO}`;cx.fillStyle='#fff3d0';cx.fillText(`${level} 頁目`,W/2,win.y+36);
-  // oil lamp gauge
-  if(tiles.length){const bw=Math.min(220,win.w*.55),bx=W/2-bw/2,by=win.y+62;cx.fillStyle='rgba(0,0,0,.35)';Book.rr(cx,bx,by,bw,10,5);cx.fill();
-    cx.fillStyle=oil/oil0<.25?'#e07050':'#f4c24a';Book.rr(cx,bx,by,bw*Math.max(0,oil/oil0),10,5);cx.fill();cx.strokeStyle='#c9a24a';cx.lineWidth=1;Book.rr(cx,bx,by,bw,10,5);cx.stroke();
-    cx.font=`600 12px ${MINCHO}`;cx.fillStyle='rgba(255,240,200,.85)';cx.fillText(`灯りの油 ${oil}`,W/2,by+24)}}
+  Book.sheetEnd(cx,SH,SHK);
+  Book.hud(cx,SH,{title:`ひかりの回路　${level}頁目`,prog:oil0?Math.max(0,oil/oil0):0,main:['灯りの油',oil,'']})}
 function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
 $('start').textContent=`はじめる（${level}頁目）`;requestAnimationFrame(frame);
 window.__game={begin,tap,step:update,get tiles(){return tiles},get n(){return n},get mode(){return mode},get oil(){return oil},get lit(){return lit},get level(){return level},set level(v){level=v}};

@@ -10,11 +10,11 @@
 <link rel="stylesheet" href="../common/book.css">
 <script src="../common/book.js"></script>
 <style>
-  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  html,body{margin:0;height:100%;overflow:hidden;background:#f4eddd;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
   canvas{display:block;position:fixed;left:0;top:0}
 </style>
 </head>
-<body>
+<body class="v2">
 <canvas id="c"></canvas>
 <a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
 <div id="panel" class="bk-panel"><div class="bk-card">
@@ -27,13 +27,14 @@
 </div></div>
 <script>
 (()=>{
+let SH,SHK='night';
 const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
 const MUTE=/[?&]mute=1/.test(location.search);
 const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
 const BELLS=[{c:'#e8b84a',n:523.25,name:'金'},{c:'#e07a8a',n:659.25,name:'紅'},{c:'#6aa0d8',n:783.99,name:'藍'},{c:'#7ac08a',n:1046.5,name:'若葉'}];
 let W,H,DPR,win,pos=[],R;
 function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
-  win={x:16,y:16,w:W-32,h:H-32,r:16};R=Math.min(win.w*.17,win.h*.1,70);const cxm=W/2,cy=win.y+win.h*.5,rx=Math.min(win.w*.3,170),ry=Math.min(win.h*.2,170);
+  SH=Book.sheet(W,H,{});win=Book.gameWin(SH,0);R=Math.min(win.w*.17,win.h*.1,70);const cxm=W/2,cy=win.y+win.h*.5,rx=Math.min(win.w*.3,170),ry=Math.min(win.h*.2,170);
   pos=[[cxm-rx,cy-ry*.35],[cxm+rx,cy-ry*.35],[cxm-rx*.55,cy+ry*.75],[cxm+rx*.55,cy+ry*.75]].map(([x,y])=>({x,y}))}
 addEventListener('resize',resize);resize();
 let ac=null;
@@ -77,8 +78,8 @@ function drawBell(i){const p=pos[i],b=BELLS[i],s=R,sw=Math.sin(t*14)*swing[i]*.3
   cx.fillStyle='#c9a24a';cx.beginPath();cx.arc(0,-s*.92,s*.1,0,6.28);cx.fill();
   cx.restore();
   cx.fillStyle='rgba(255,240,200,.7)';cx.font=`600 ${Math.round(s*.24)}px ${MINCHO}`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText(b.name,p.x,p.y+s*.95)}
-function draw(){Book.windowBegin(cx,W,H,win);
-  const bg=cx.createLinearGradient(0,win.y,0,win.y+win.h);bg.addColorStop(0,'#141c3a');bg.addColorStop(1,'#243a3e');cx.fillStyle=bg;cx.fillRect(win.x,win.y,win.w,win.h);
+function draw(){Book.sheetBegin(cx,SH,SHK,performance.now()/1000);
+  const bg=cx.createLinearGradient(0,win.y,0,win.y+win.h);bg.addColorStop(0,'#1f1e36');bg.addColorStop(1,'#26344a');cx.fillStyle=bg;cx.fillRect(win.x,win.y,win.w,win.h);
   // moon and the pop-up branch the bells hang from
   const mr=Math.min(win.w,win.h)*.06;Book.cutout(cx,p=>{p.beginPath();p.arc(win.x+win.w*.82,win.y+win.h*.1,mr,0,6.28)},'#f3e2b0',{shadow:3,grain:.4,edge:false});
   const by=win.y+win.h*.2;Book.cutout(cx,p=>{p.beginPath();p.moveTo(win.x-10,by-14);p.quadraticCurveTo(W/2,by-34,win.x+win.w+10,by-6);p.lineTo(win.x+win.w+10,by+8);p.quadraticCurveTo(W/2,by-16,win.x-10,by);p.closePath()},'#4a3424',{shadow:5,grain:.5,edge:'rgba(255,220,170,.3)'});
@@ -89,9 +90,9 @@ function draw(){Book.windowBegin(cx,W,H,win);
   for(let i=0;i<4;i++)drawBell(i);
   // progress beads: one per note to remember
   const n=seq.length,bw=Math.min(16,(win.w-40)/Math.max(1,n));for(let k=0;k<n;k++){const x=W/2-(n-1)*bw/2+k*bw,y=win.y+win.h*.92;const done=mode==='show'?k<showI:k<idx;cx.fillStyle=done?'#ffe58a':'rgba(255,240,200,.25)';cx.beginPath();cx.arc(x,y,Math.min(5,bw*.35),0,6.28);cx.fill()}
-  Book.windowEnd(cx,win);
-  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 26px ${MINCHO}`;cx.fillStyle='#fff3d0';cx.fillText(seq.length?`${seq.length} こ目`:'',W/2,win.y+36);
-  if(msg&&mode!=='title'){cx.globalAlpha=Math.min(1,msgT*4);cx.font=`600 16px ${MINCHO}`;cx.fillStyle='rgba(255,240,200,.95)';cx.fillText(msg,W/2,win.y+64);cx.globalAlpha=1}}
+  Book.sheetEnd(cx,SH,SHK);
+  Book.hud(cx,SH,{title:'鈴のきおく',main:['',seq.length,'こ目'],sub:['さいこう',best,'こ']});cx.textAlign='center';cx.textBaseline='middle';
+  if(msg&&mode!=='title'){cx.globalAlpha=Math.min(1,msgT*4);cx.font=`700 17px ${MINCHO}`;cx.fillStyle='rgba(255,240,200,.95)';cx.fillText(msg,W/2,win.y+34);cx.globalAlpha=1}}
 function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
 window.__game={start,press,step:update,get seq(){return seq},get mode(){return mode},get idx(){return idx}};

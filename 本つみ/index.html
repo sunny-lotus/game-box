@@ -10,11 +10,11 @@
 <link rel="stylesheet" href="../common/book.css">
 <script src="../common/book.js"></script>
 <style>
-  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  html,body{margin:0;height:100%;overflow:hidden;background:#f4eddd;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
   canvas{display:block;position:fixed;left:0;top:0}
 </style>
 </head>
-<body>
+<body class="v2">
 <canvas id="c"></canvas>
 <a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
 <div id="panel" class="bk-panel"><div class="bk-card">
@@ -27,12 +27,13 @@
 </div></div>
 <script>
 (()=>{
+let SH,SHK='night';
 const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
 const MUTE=/[?&]mute=1/.test(location.search);
 const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
 let W,H,DPR,S,BH,START_W,win;
 function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
-  S=Math.max(.7,Math.min(1.4,Math.min(W/400,H/760)));BH=30*S;win={x:16,y:16,w:W-32,h:H-32,r:16};START_W=Math.min(win.w*.6,230*S)}
+  S=Math.max(.7,Math.min(1.4,Math.min(W/400,H/760)));BH=30*S;SH=Book.sheet(W,H,{});win=Book.gameWin(SH,0);START_W=Math.min(win.w*.6,230*S)}
 addEventListener('resize',resize);resize();
 let ac=null;
 function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
@@ -92,7 +93,7 @@ function drawBook(x,y,w,col,seed,glow){const h=BH;
 function drawScene(){
   const gy=groundY()-camY;
   // a warm library seen through the window
-  const bg=cx.createLinearGradient(0,win.y,0,win.y+win.h);bg.addColorStop(0,'#2b1c2e');bg.addColorStop(.6,'#5a3a36');bg.addColorStop(1,'#7a5040');cx.fillStyle=bg;cx.fillRect(win.x,win.y,win.w,win.h);
+  const bg=cx.createLinearGradient(0,win.y,0,win.y+win.h);bg.addColorStop(0,'#1f1e36');bg.addColorStop(.6,'#2f2d4c');bg.addColorStop(1,'#4a4260');cx.fillStyle=bg;cx.fillRect(win.x,win.y,win.w,win.h);
   // far shelves (parallax)
   const sh=120*S,off=((-camY*.35)%sh+sh)%sh;
   for(let y=win.y-sh+off;y<win.y+win.h;y+=sh){cx.fillStyle='rgba(20,10,10,.35)';cx.fillRect(win.x,y+sh-10*S,win.w,8*S);
@@ -114,11 +115,9 @@ function drawScene(){
   cx.restore();
 }
 function draw(){
-  Book.windowBegin(cx,W,H,win);drawScene();Book.windowEnd(cx,win);
+  Book.sheetBegin(cx,SH,SHK,performance.now()/1000);drawScene();Book.sheetEnd(cx,SH,SHK);
   // score label on paper
-  if(mode!=='title'||score>0){const tx=W/2,ty=win.y+48*S;cx.textAlign='center';cx.textBaseline='middle';
-    cx.font=`800 ${Math.round(44*S)}px ${MINCHO}`;cx.fillStyle='rgba(0,0,0,.35)';cx.fillText(score,tx+2,ty+3);cx.fillStyle='#fff3d0';cx.fillText(score,tx,ty);
-    cx.font=`600 ${Math.round(13*S)}px ${MINCHO}`;cx.fillStyle='rgba(255,240,200,.8)';cx.fillText(combo>=2?`ぴったり ${combo} れんぞく`:'さつ',tx,ty+32*S)}
+  Book.hud(cx,SH,{title:combo>=2?`ぴったり ${combo} れんぞく`:'本つみ',main:['',score,'さつ'],sub:['さいこう',best,'さつ']})
 }
 function frame(now){const dt=Math.min(.04,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
 reset();requestAnimationFrame(frame);

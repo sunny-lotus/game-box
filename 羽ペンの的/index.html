@@ -10,11 +10,11 @@
 <link rel="stylesheet" href="../common/book.css">
 <script src="../common/book.js"></script>
 <style>
-  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  html,body{margin:0;height:100%;overflow:hidden;background:#f4eddd;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
   canvas{display:block;position:fixed;left:0;top:0}
 </style>
 </head>
-<body>
+<body class="v2">
 <canvas id="c"></canvas>
 <a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
 <div id="panel" class="bk-panel"><div class="bk-card">
@@ -27,12 +27,13 @@
 </div></div>
 <script>
 (()=>{
+let SH,SHK='night';
 const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
 const MUTE=/[?&]mute=1/.test(location.search);
 const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
 let W,H,DPR,win,WC,RW,PL,launchY;
 function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
-  win={x:16,y:16,w:W-32,h:H-32,r:16};RW=Math.min(W*.3,H*.17,150);WC={x:W/2,y:win.y+win.h*.36};PL=RW*.72;launchY=win.y+win.h*.84}
+  SH=Book.sheet(W,H,{});win=Book.gameWin(SH,0);RW=Math.min(W*.3,H*.17,150);WC={x:W/2,y:win.y+win.h*.36};PL=RW*.72;launchY=win.y+win.h*.84}
 addEventListener('resize',resize);resize();
 let ac=null;
 function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
@@ -104,8 +105,8 @@ function drawWheel(a,cxp,cyp){const r=RW;
 function drawPensOn(a,cxp,cyp,list,preN){list.forEach((p,i)=>{cx.save();cx.translate(cxp,cyp);cx.rotate(a+p-Math.PI/2);cx.translate(0,RW*.88);quill(PL,i<preN?PRE:PEN);cx.restore()})}
 let preCount=0;
 function draw(){
-  Book.windowBegin(cx,W,H,win);
-  const bg=cx.createLinearGradient(0,win.y,0,win.y+win.h);bg.addColorStop(0,'#14263a');bg.addColorStop(1,'#2e4a52');cx.fillStyle=bg;cx.fillRect(win.x,win.y,win.w,win.h);
+  Book.sheetBegin(cx,SH,SHK,performance.now()/1000);
+  const bg=cx.createLinearGradient(0,win.y,0,win.y+win.h);bg.addColorStop(0,'#1f1e36');bg.addColorStop(1,'#2f3a52');cx.fillStyle=bg;cx.fillRect(win.x,win.y,win.w,win.h);
   for(let i=0;i<34;i++){cx.fillStyle=`rgba(255,250,220,${.2+.35*Math.abs(Math.sin(t*.6+i*1.7))})`;cx.fillRect(win.x+(i*137.5)%win.w,win.y+(i*71.3)%win.h,1.6,1.6)}
   const sx=shake?(Math.random()-.5)*10*shake/.3:0,sy=shake?(Math.random()-.5)*10*shake/.3:0;
   if(mode!=='clear'){
@@ -116,11 +117,10 @@ function draw(){
   if(fly){cx.save();cx.translate(WC.x,fly.y);quill(PL,PEN);cx.restore()}
   else if(mode==='run'&&left>0){cx.save();cx.translate(WC.x,launchY);quill(PL,PEN);cx.restore()}
   for(const f of falls){cx.save();cx.translate(f.x,f.y);cx.rotate(f.rot);quill(PL,PEN);cx.restore()}
-  Book.windowEnd(cx,win);
+  Book.sheetEnd(cx,SH,SHK);
   // pens left, as small marks on the paper margin
   const n=left+(fly?0:0);for(let i=0;i<n;i++){cx.save();cx.translate(win.x+22,win.y+win.h-22-i*18);cx.rotate(-Math.PI/2);cx.fillStyle='#f6ecd6';cx.fillRect(-2,-7,16,6);cx.restore()}
-  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 30px ${MINCHO}`;cx.fillStyle='#fff3d0';cx.fillText(score,W/2,win.y+36);
-  cx.font=`600 14px ${MINCHO}`;cx.fillStyle='rgba(255,240,200,.85)';cx.fillText(stage%5===0?`第 ${stage} 的　大きな星図`:`第 ${stage} 的`,W/2,win.y+64);
+  Book.hud(cx,SH,{title:stage%5===0?`第${stage}的　大きな星図`:`羽ペンの的　第${stage}的`,main:['',score,'点'],sub:['のこり',left,'本']});
 }
 function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;if(mode!=='title')update(dt);draw();requestAnimationFrame(frame)}
 const _setup=setupStage;setupStage=function(){_setup();preCount=pens.length};

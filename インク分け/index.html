@@ -10,16 +10,15 @@
 <link rel="stylesheet" href="../common/book.css">
 <script src="../common/book.js"></script>
 <style>
-  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  html,body{margin:0;height:100%;overflow:hidden;background:#f4eddd;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
   canvas{display:block;position:fixed;left:0;top:0}
-  #tools{position:fixed;left:0;right:0;bottom:30px;display:flex;justify-content:center;gap:12px;z-index:5}
   #tools .bk-btn.sub{background:#f3e7cc;margin:0}
 </style>
 </head>
-<body>
+<body class="v2">
 <canvas id="c"></canvas>
 <a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
-<div id="tools"><button id="undo" class="bk-btn sub">ひとつもどす</button><button id="redo" class="bk-btn sub">はじめから</button></div>
+<div id="tools" class="bk-foot"><button id="undo">ひとつもどす</button><button id="redo">はじめから</button></div>
 <div id="panel" class="bk-panel"><div class="bk-card">
   <p class="chap">第 八 頁</p>
   <h1>インク分け</h1>
@@ -30,6 +29,7 @@
 </div></div>
 <script>
 (()=>{
+let SH,SHK='night';
 const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
 const MUTE=/[?&]mute=1/.test(location.search);
 const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
@@ -37,7 +37,7 @@ const INKS=['#2f5d9a','#a8322c','#4c7a48','#d8a93a','#6b3f7a','#d9774a','#2f7a7a
 const CAP=4;
 let W,H,DPR,win,lay=[];
 function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
-  win={x:16,y:16,w:W-32,h:H-32,r:16};layout()}
+  SH=Book.sheet(W,H,{foot:true,pills:1});win=Book.gameWin(SH,90);layout()}
 let ac=null;
 function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
   const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
@@ -69,7 +69,7 @@ function gen(lv){const R=rngFor(lv);const nc=Math.min(9,3+Math.floor((lv-1)/2)),
 // ---------- layout ----------
 function layout(){const n=tubes.length||5;const perRow=n<=5?n:Math.ceil(n/2);const rows=n<=5?1:2;
   const bw=Math.min(66,(win.w-24)/perRow*.62),bh=bw*2.9,gapX=(win.w-perRow*bw)/(perRow+1);
-  const areaTop=win.y+110,areaH=win.y+win.h-120-areaTop,rowH=bh+40;const y0=areaTop+Math.max(0,(areaH-rows*rowH)/2)+20;
+  const areaTop=win.y+110,areaH=win.y+win.h-40-areaTop,rowH=bh+40;const y0=areaTop+Math.max(0,(areaH-rows*rowH)/2)+20;
   lay=[];for(let i=0;i<n;i++){const r=rows===1?0:(i<perRow?0:1),k=r===0?i:i-perRow,inRow=r===0?Math.min(perRow,n):n-perRow;
     const gx=(win.w-inRow*bw)/(inRow+1);lay.push({x:win.x+gx+k*(bw+gx),y:y0+r*rowH,w:bw,h:bh})}}
 addEventListener('resize',resize);resize();
@@ -130,8 +130,8 @@ function drawBottle(i){const L=lay[i];if(!L)return;const tb=tubes[i];let x=L.x,y
     // paper label
     Book.cutout(cx,p=>Book.rr(p,x+L.w*.12,y+L.h*.42,L.w*.76,L.h*.18,3),'#f3e7cc',{shadow:1,grain:.4,edge:false});cx.fillStyle=INKS[tb[0]];cx.beginPath();cx.arc(x+L.w/2,y+L.h*.51,L.w*.12,0,6.28);cx.fill()}
 }
-function draw(){Book.windowBegin(cx,W,H,win);
-  const bg=cx.createLinearGradient(0,win.y,0,win.y+win.h);bg.addColorStop(0,'#3a2a3e');bg.addColorStop(1,'#6a4a3a');cx.fillStyle=bg;cx.fillRect(win.x,win.y,win.w,win.h);
+function draw(){Book.sheetBegin(cx,SH,SHK,performance.now()/1000);
+  const bg=cx.createLinearGradient(0,win.y,0,win.y+win.h);bg.addColorStop(0,'#24233c');bg.addColorStop(1,'#3a3656');cx.fillStyle=bg;cx.fillRect(win.x,win.y,win.w,win.h);
   const lg=cx.createRadialGradient(W*.7,win.y+40,0,W*.7,win.y+40,win.h*.8);lg.addColorStop(0,'rgba(255,214,140,.3)');lg.addColorStop(1,'rgba(255,214,140,0)');cx.fillStyle=lg;cx.fillRect(win.x,win.y,win.w,win.h);
   // shelves under each row
   const rowsY=[...new Set(lay.map(L=>L.y+L.h))];for(const y of rowsY)Book.cutout(cx,p=>{p.beginPath();p.rect(win.x-10,y+4,win.w+20,14)},'#6a3e22',{shadow:4,grain:.5,edge:'rgba(255,220,170,.35)'});
@@ -140,9 +140,8 @@ function draw(){Book.windowBegin(cx,W,H,win);
     cx.moveTo(sx,sy);cx.quadraticCurveTo((sx+ex)/2,Math.min(sy,ey)-60,ex,ey);cx.globalAlpha=1-anim.t/.35;cx.stroke();cx.globalAlpha=1}
   for(let i=0;i<tubes.length;i++)drawBottle(i);
   for(const s of sparks){cx.globalAlpha=1-s.t/.8;cx.fillStyle=s.c;cx.fillRect(s.x-2,s.y-2,4,4);cx.globalAlpha=1}
-  Book.windowEnd(cx,win);
-  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 26px ${MINCHO}`;cx.fillStyle='#fff3d0';cx.fillText(`${level} 頁目`,W/2,win.y+40);
-  cx.font=`600 13px ${MINCHO}`;cx.fillStyle='rgba(255,240,200,.8)';cx.fillText(`${moves} 回`,W/2,win.y+68)}
+  Book.sheetEnd(cx,SH,SHK);
+  Book.hud(cx,SH,{title:`インク分け　${level}頁目`,main:['うごかした',moves,'回']})}
 function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
 load();showStart();requestAnimationFrame(frame);
 window.__game={begin,pourMove,step:update,solve:()=>solve(tubes),get tubes(){return tubes},get mode(){return mode},get level(){return level},set level(v){level=v;load();showStart()}};

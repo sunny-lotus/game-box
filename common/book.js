@@ -57,7 +57,7 @@
   // layout in CSS px. o.foot: reserve a footer row; o.top: window top
   B.sheet=(W,H,o={})=>{const col=Math.min(W,520),ox=Math.round((W-col)/2),pw=Math.min(150,(col-100)/2),footH=o.foot?64:10,top=o.top??116;
     return{W,H,ox,col,title:{x:ox+48,y:8,w:col-56,h:48,r:10},
-      main:{x:ox+col/2-6-pw,y:66,w:pw,h:38,r:19},sub:{x:ox+col/2+6,y:66,w:pw,h:38,r:19},
+      main:o.pills===1?{x:ox+col/2-pw*.7,y:66,w:pw*1.4,h:38,r:19}:{x:ox+col/2-6-pw,y:66,w:pw,h:38,r:19},sub:o.pills===1?null:{x:ox+col/2+6,y:66,w:pw,h:38,r:19},
       win:{x:ox+8,y:top,w:col-16,h:H-top-footH,r:14},foot:o.foot?{y:H-footH+10,h:footH-18}:null}};
   const plateShadow=(g,r)=>{g.save();g.shadowColor='rgba(70,50,30,.28)';g.shadowBlur=5;g.shadowOffsetY=2;B.rr(g,r.x,r.y,r.w,r.h,r.r);g.fillStyle='#f6efdf';g.fill();g.restore()};
   B.plate=(g,r,o={})=>{plateShadow(g,r);
@@ -94,7 +94,7 @@
     g.save();p();g.clip();g.lineWidth=2;g.strokeStyle=edge;g.translate(0,1.5);p();g.stroke();g.restore()};
   // begin: sheet, header plates, stacked page edges, window lip; then clip to the window and fill it
   B.sheetBegin=(g,L,kind='paper',t=0,o={})=>{B.sheetPaper(g,L);
-    if(o.hud!==false){B.plate(g,L.title);if(o.main!==false)B.plate(g,L.main);if(o.sub!==false)B.plate(g,L.sub)}
+    if(o.hud!==false){B.plate(g,L.title);if(o.main!==false)B.plate(g,L.main);if(o.sub!==false&&L.sub)B.plate(g,L.sub)}
     const w=L.win;
     // two thin page edges peeking above the window: "a sheet in a book"
     [[10,8],[5,4]].forEach(([d,ins])=>{const r={x:w.x+ins,y:w.y-d,w:w.w-ins*2,h:w.h,r:w.r};g.save();g.shadowColor='rgba(70,50,30,.18)';g.shadowBlur=3;g.shadowOffsetY=1;B.rr(g,r.x,r.y,r.w,r.h,r.r);g.fillStyle='#f3ebda';g.fill();g.restore();
@@ -109,9 +109,11 @@
     B.rr(g,ix-4,iy-4,iw+8,ih+8,ir+4);g.stroke();g.restore();
     g.save();g.lineWidth=1.25;g.strokeStyle='#b59555';B.rr(g,ix-.5,iy-.5,iw+1,ih+1,ir+.5);g.stroke();
     g.lineWidth=1;g.strokeStyle='rgba(160,130,90,.5)';B.rr(g,w.x-.5,w.y-.5,w.w+1,w.h+1,w.r+.5);g.stroke();g.restore()};
+  // for older pages: a window rect whose top R px (the page's own old header room) sit above the visible window
+  B.gameWin=(L,R=0)=>{const I=B.inner(L);return{x:I.x,y:I.y-R,w:I.w,h:I.h+R,r:I.r}};
   B.inner=L=>({x:L.win.x+7,y:L.win.y+7,w:L.win.w-14,h:L.win.h-14,r:Math.max(4,L.win.r-6)});
   // text on the plates. h:{title, main:[label,value,unit], sub:[label,value,unit], prog:0..1}
-  const pillText=(g,r,it)=>{if(!it)return;const[lab,val,unit]=it;g.save();g.textBaseline='alphabetic';
+  const pillText=(g,r,it)=>{if(!it||!r)return;const[lab,val,unit]=it;g.save();g.textBaseline='alphabetic';
     const fl=`600 13px ${B.GOTH}`,fv=`700 22px ${B.GOTH}`;g.font=fl;const wl=lab?g.measureText(lab).width+6:0,wu=unit?g.measureText(unit).width+3:0;g.font=fv;const wv=g.measureText(String(val)).width;
     let x=r.x+r.w/2-(wl+wv+wu)/2;const by=r.y+r.h/2+7.5;
     if(lab){g.font=fl;g.fillStyle=B.C.ink2;g.textAlign='left';g.fillText(lab,x,by-1);x+=wl}
