@@ -500,11 +500,19 @@
     g.lineWidth=Math.max(2,r*.03);g.strokeStyle='#c9a24a';g.beginPath();g.arc(cx0,cy0,r,0,6.28);g.stroke();
     g.lineWidth=1;g.beginPath();g.arc(cx0,cy0,r+6,0,6.28);g.stroke();
   }
+  // the painted 目次 picture of a chapter (common/toc/toc_icon_NN.webp), used on its title page; null until loaded or if there is none
+  const CROOT=((document.currentScript&&document.currentScript.src)||'').replace(/book\.js[^/]*$/,'');
+  const icoSrc=key=>{const n=Object.keys(B.chapters).indexOf(key);return n>0?CROOT+'toc/toc_icon_'+String(n).padStart(2,'0')+'.webp':null};
+  const icoWait=key=>{const src=icoSrc(key);if(!src)return Promise.resolve();B.img(src);const i=B.IMG[src];
+    return i.complete?Promise.resolve():Promise.race([new Promise(r=>{i.addEventListener('load',r);i.addEventListener('error',r)}),new Promise(r=>setTimeout(r,500))])};
   // a full title page for a chapter, as an image
   B.titlePage=(key,W,H)=>{const ch=B.chapters[key]||B.chapters.toc;const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');
     B.paper(g,0,0,W,H);const v=g.createRadialGradient(W/2,H/2,Math.min(W,H)*.3,W/2,H/2,Math.max(W,H)*.75);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(110,70,20,.25)');g.fillStyle=v;g.fillRect(0,0,W,H);
     g.strokeStyle='#c9a24a';g.lineWidth=1.5;B.rr(g,14,14,W-28,H-28,6);g.stroke();g.lineWidth=.8;B.rr(g,20,20,W-40,H-40,4);g.stroke();
-    const s=Math.min(W,H*.62),r=s*.24,cy=H*.36;drawArt(g,ch.art,W/2,cy,r);
+    const s=Math.min(W,H*.62),r=s*.24,cy=H*.36,src=icoSrc(key),ico=src&&B.img(src);
+    if(ico){g.save();g.beginPath();g.arc(W/2,cy,r,0,6.28);g.clip();g.drawImage(ico,W/2-r*1.08,cy-r*1.08,r*2.16,r*2.16);g.restore();
+      g.lineWidth=Math.max(2,r*.03);g.strokeStyle='#c9a24a';g.beginPath();g.arc(W/2,cy,r,0,6.28);g.stroke();g.lineWidth=1;g.beginPath();g.arc(W/2,cy,r+6,0,6.28);g.stroke()}
+    else drawArt(g,ch.art,W/2,cy,r);
     const M='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';g.textAlign='center';
     const f1=Math.round(s*.035)+8,f2=Math.round(s*.1)+12,f3=Math.round(s*.03)+8;
     let y=cy+r+28+f1;g.fillStyle='#6b5238';g.font=`600 ${f1}px ${M}`;g.fillText(ch.no.split('').join(' '),W/2,y);
@@ -538,15 +546,16 @@
   const ease=k=>k<.5?4*k*k*k:1-((-2*k+2)**3)/2;
   let busy=false;
   // leave this page: a title page sweeps in from the right, curling, and covers the screen
-  B.turnTo=(url,key)=>{if(busy)return;busy=true;B.sfx&&B.sfx((key||'toc')==='toc'?'common_page_close':'common_page_open');
+  B.turnTo=(url,key)=>{if(busy)return;busy=true;icoWait(key).then(()=>turn(url,key))};
+  function turn(url,key){B.sfx&&B.sfx((key||'toc')==='toc'?'common_page_close':'common_page_open');
     const L=Leaf('right',B.titlePage(key,innerWidth,innerHeight));L.set(178,0);document.documentElement.appendChild(L.wrap);
-    run(680,k=>{const e=ease(k);L.set(178*(1-e),-90*Math.sin(Math.PI*e))},()=>{try{sessionStorage.setItem('bk-turn',key||'toc')}catch(e){}location.href=url})};
+    run(680,k=>{const e=ease(k);L.set(178*(1-e),-90*Math.sin(Math.PI*e))},()=>{try{sessionStorage.setItem('bk-turn',key||'toc')}catch(e){}location.href=url})}
   // arrive: the title page lies on top; after a moment it lifts from the right edge and turns away
   let arriving=null;try{arriving=sessionStorage.getItem('bk-turn');sessionStorage.removeItem('bk-turn')}catch(e){}
   if(arriving&&!/[?&]noturn=1/.test(location.search)){
     const L=Leaf('left',B.titlePage(arriving,innerWidth,innerHeight));L.set(0,0);document.documentElement.appendChild(L.wrap);
-    const go=()=>{try{L.setFace(B.titlePage(arriving,innerWidth,innerHeight))}catch(e){}
-      setTimeout(()=>run(900,k=>{const e=ease(k);L.set(-178*e,-100*Math.sin(Math.PI*e))},()=>L.wrap.remove()),450)};
+    const go=()=>icoWait(arriving).then(()=>{try{L.setFace(B.titlePage(arriving,innerWidth,innerHeight))}catch(e){}
+      setTimeout(()=>run(900,k=>{const e=ease(k);L.set(-178*e,-100*Math.sin(Math.PI*e))},()=>L.wrap.remove()),450)});
     (document.fonts&&document.fonts.load?Promise.race([document.fonts.load('800 40px "Shippori Mincho"'),new Promise(r=>setTimeout(r,600))]):Promise.resolve()).then(go,go);
   }
   B.turnIn=()=>{};
