@@ -47,18 +47,18 @@
 .bk-turn::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.18),rgba(0,0,0,0) 12%,rgba(0,0,0,0) 85%,rgba(0,0,0,.12))}
 
 /* 見た目の約束 v01 — only pages with <body class="v2"> */
-.v2 .bk-ribbon{left:10px;top:0;width:30px;height:60px;padding:0 0 10px;font-size:12px;letter-spacing:.08em;background:linear-gradient(90deg,#9a4338,#ad5040 50%,#9a4338);
-  clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 9px),0 100%)}
+.v2 .bk-ribbon{left:10px;top:0;width:30px;height:65px;padding:0 0 14px;font-size:12px;letter-spacing:.08em;background:url(img/common_ribbon.webp) center/100% 100% no-repeat,#ad5040;
+  clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 11px),0 100%)}
 .v2 .bk-ribbon::after{content:"";position:absolute;left:-8px;right:-8px;top:0;bottom:-8px}
 .v2 .bk-panel{background:rgba(40,34,44,.45)}
-.v2 .bk-card{background-color:#f6efdf;border-radius:12px;box-shadow:0 2px 0 #e2d6bd,0 14px 30px rgba(30,20,30,.35),inset 0 0 30px rgba(150,120,70,.12)}
-.v2 .bk-card::before{border:1.25px solid #b59555;border-radius:8px}
+.v2 .bk-card{background:none;border:22px solid transparent;border-image:url(img/common_panel.webp) 44 fill / 22px stretch;padding:12px 6px 8px;box-shadow:none;filter:drop-shadow(0 12px 18px rgba(30,20,30,.38))}
+.v2 .bk-card::before{display:none}
 .v2 .bk-card h1{color:#302c36}
-.v2 .bk-btn{background:linear-gradient(#b65446,#9a4338);border:1.5px solid #c9a86a;box-shadow:0 3px 0 #6e2e26}
-.v2 .bk-btn.sub{background:transparent;color:#5a5060;border-color:#a89a8a;box-shadow:none}
+.v2 .bk-btn{background:none;border:0 solid transparent;border-width:0 24px;border-image:url(img/common_button_on.webp) 0 44 fill / 0 24px stretch;box-shadow:none;filter:drop-shadow(0 2px 3px rgba(70,40,30,.35))}
+.v2 .bk-btn.sub{border-image-source:url(img/common_button.webp);color:#5a5060}
 .bk-foot{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:12px;padding:0 16px 10px;z-index:12;pointer-events:none}
-.bk-foot button{pointer-events:auto;flex:0 1 170px;height:44px;border-radius:22px;border:1px solid rgba(150,120,80,.55);font-family:var(--mincho);font-weight:700;font-size:16px;letter-spacing:.12em;color:#302c36;
-  background-color:#f6efdf;background-image:linear-gradient(rgba(255,255,255,.45),rgba(255,255,255,0) 50%,rgba(120,90,50,.1)),var(--paper-tex,none);background-size:auto,256px 256px;
-  box-shadow:0 2px 5px rgba(70,50,30,.28),inset 0 0 0 3px #f6efdf,inset 0 0 0 4px rgba(181,149,85,.55);cursor:pointer}
-.bk-foot button:active{transform:translateY(1px);box-shadow:0 1px 2px rgba(70,50,30,.28),inset 0 0 0 3px #f6efdf,inset 0 0 0 4px rgba(181,149,85,.55)}
-.bk-foot button.on{background:#ad5040;background-image:none;color:#f6efdf;box-shadow:0 2px 5px rgba(70,50,30,.28),inset 0 0 0 3px #ad5040,inset 0 0 0 4px rgba(246,239,223,.6)}
+.bk-foot button{pointer-events:auto;flex:0 1 170px;height:44px;font-family:var(--mincho);font-weight:700;font-size:16px;letter-spacing:.12em;color:#302c36;
+  background:none;border:0 solid transparent;border-width:0 22px;border-image:url(img/common_button.webp) 0 44 fill / 0 22px stretch;padding:0;
+  filter:drop-shadow(0 2px 3px rgba(70,50,30,.3));cursor:pointer}
+.bk-foot button:active{transform:translateY(1px);filter:drop-shadow(0 1px 1px rgba(70,50,30,.3))}
+.bk-foot button.on{border-image-source:url(img/common_button_on.webp);color:#f6efdf}

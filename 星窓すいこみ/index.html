@@ -43,6 +43,11 @@ function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac
 // kinds of things on the desk: size is a radius in base units
 const KINDS=[['kuzu',6,26],['button',7,16],['eraser',10,12],['stamp',12,10],['ink',16,6],['cup',21,4],['book',29,3],['bigbook',40,2],['lamp',50,1]];
 const COLORS=['#b2483e','#3f5f9a','#5c8a50','#c99a3e','#7a5a92','#3d7d7c'];
+const CNM={'#b2483e':'red','#3f5f9a':'blue','#5c8a50':'green','#c99a3e':'gold','#7a5a92':'purple','#3d7d7c':'teal'};
+// painted parts: [image name, draw width, draw height] in units of o.s
+const ART={kuzu:o=>['suikomi_boat',2.7,2.7],button:o=>['suikomi_button_'+CNM[o.c],2.15,2.15],eraser:o=>['suikomi_eraser_'+CNM[o.c],2.1,1.26],stamp:o=>['suikomi_stamp_'+CNM[o.c],2.15,2.15],
+  ink:o=>['suikomi_inkpot',2.3,2.3],cup:o=>['suikomi_cup_'+CNM[o.c],2.25,2.25],book:o=>['suikomi_book_'+CNM[o.c],1.58,2.04],bigbook:o=>['suikomi_bigbook_'+CNM[o.c],1.58,2.06],lamp:o=>['suikomi_lamp',2.4,2.4]};
+Book.preload(['suikomi_boat','suikomi_inkpot','suikomi_lamp','suikomi_hole_rim','suikomi_hole_sky',...Object.values(CNM).flatMap(c=>['button','eraser','stamp','cup','book','bigbook'].map(k=>`suikomi_${k}_${c}`))]);
 function rnd(a,b){return a+Math.random()*(b-a)}
 function setup(){objs=[];falling=[];pops=[];const sc=Math.max(.8,Math.min(1.2,AR.w*AR.h/(344*700*U*U)));
   const list=[];for(const[k,s,n]of KINDS)for(let i=0;i<Math.round(n*sc*(k==='lamp'||k==='bigbook'?1:1));i++)list.push([k,s]);list.sort((a,b)=>b[1]-a[1]);
@@ -80,6 +85,7 @@ function update(dt){t+=dt;for(const p of pops)p.t+=dt;pops=pops.filter(p=>p.t<.9
 // ---- drawing
 function shadowed(fn,o){cx.save();cx.translate(o.x+2,o.y+3);cx.rotate(o.a);cx.globalAlpha*=.25;cx.fillStyle='#3a2a1a';fn(true);cx.restore();cx.save();cx.translate(o.x,o.y);cx.rotate(o.a);fn(false);cx.restore()}
 function drawObj(o){const s=o.s,k=o.k;
+  {const[n,fw,fh]=ART[k](o),im=Book.pi(n);if(im){const w=s*fw,h=s*fh;cx.save();cx.translate(o.x,o.y);cx.rotate(o.a);cx.shadowColor='rgba(58,42,26,.32)';cx.shadowBlur=Math.max(2,s*.18);cx.shadowOffsetX=1.5;cx.shadowOffsetY=2.5;cx.drawImage(im,-w/2,-h/2,w,h);cx.restore();return}}
   shadowed(sh=>{const F=(c)=>{cx.fillStyle=sh?'#3a2a1a':c};
     if(k==='kuzu'){F('#f6f1e4');cx.beginPath();cx.moveTo(-s*1.1,-s*.1);cx.lineTo(s*1.1,-s*.1);cx.lineTo(s*.65,s*.55);cx.lineTo(-s*.65,s*.55);cx.closePath();cx.moveTo(-s*.45,-s*.1);cx.lineTo(0,-s*.95);cx.lineTo(s*.45,-s*.1);cx.fill();
       if(!sh){cx.fillStyle='rgba(160,140,110,.35)';cx.beginPath();cx.moveTo(0,-s*.95);cx.lineTo(s*.45,-s*.1);cx.lineTo(0,-s*.1);cx.fill();cx.strokeStyle='rgba(48,44,54,.45)';cx.lineWidth=.8;cx.beginPath();cx.moveTo(-s*1.1,-s*.1);cx.lineTo(s*1.1,-s*.1);cx.lineTo(s*.65,s*.55);cx.lineTo(-s*.65,s*.55);cx.closePath();cx.stroke()}}
@@ -95,13 +101,15 @@ function drawObj(o){const s=o.s,k=o.k;
 function drawHole(){const r=hole.r;cx.save();
   cx.fillStyle='rgba(60,40,20,.25)';cx.beginPath();cx.arc(hole.x,hole.y+2,r+4,0,6.28);cx.fill();
   cx.beginPath();cx.arc(hole.x,hole.y,r,0,6.28);cx.clip();
-  const g=cx.createRadialGradient(hole.x,hole.y,0,hole.x,hole.y,r);g.addColorStop(0,'#3a3768');g.addColorStop(.7,'#25243d');g.addColorStop(1,'#15142a');cx.fillStyle=g;cx.fillRect(hole.x-r,hole.y-r,2*r,2*r);
+  const sky=Book.pi('suikomi_hole_sky'),rim=Book.pi('suikomi_hole_rim'),Z=r/.406*1.04;
+  if(sky&&rim)cx.drawImage(sky,hole.x-Z/2,hole.y-Z/2,Z,Z);else{const g=cx.createRadialGradient(hole.x,hole.y,0,hole.x,hole.y,r);g.addColorStop(0,'#3a3768');g.addColorStop(.7,'#25243d');g.addColorStop(1,'#15142a');cx.fillStyle=g;cx.fillRect(hole.x-r,hole.y-r,2*r,2*r);}
   for(const s of stars){const a=s.a+t*.15*s.z,d=s.d*r;const x=hole.x+Math.cos(a)*d,y=hole.y+Math.sin(a)*d;cx.globalAlpha=.5+.5*Math.sin(t*3+s.p);cx.fillStyle='#fff3c4';cx.beginPath();cx.arc(x,y,Math.max(.8,r*.03*s.z),0,6.28);cx.fill()}cx.globalAlpha=1;
   for(const f of falling){const e=f.f*f.f,o=f.o;cx.save();cx.globalAlpha=1-f.f*.6;const x=f.x0+(hole.x-f.x0)*Math.min(1,f.f*2),y=f.y0+(hole.y-f.y0)*Math.min(1,f.f*2);
     cx.translate(x,y);cx.rotate(f.f*3);cx.scale(1-e*.9,1-e*.9);drawObj({...o,x:0,y:0});cx.restore()}
   // inner shadow of the cut (light from top-left)
   cx.lineWidth=r*.25;cx.strokeStyle='rgba(0,0,0,.35)';cx.beginPath();cx.arc(hole.x+r*.06,hole.y+r*.08,r+r*.1,0,6.28);cx.stroke();
   cx.restore();
+  if(sky&&rim){cx.save();cx.shadowColor='rgba(60,40,20,.3)';cx.shadowBlur=4;cx.shadowOffsetX=1;cx.shadowOffsetY=2;cx.drawImage(rim,hole.x-Z/2,hole.y-Z/2,Z,Z);cx.restore();return}
   // the paper edge of the window: torn edge with gold thread
   cx.strokeStyle='#efe3c4';cx.lineWidth=3;cx.beginPath();for(let i=0;i<=40;i++){const a=i/40*6.28,rr=r+1.5+Math.sin(i*7.3)*1.2;i?cx.lineTo(hole.x+Math.cos(a)*rr,hole.y+Math.sin(a)*rr):cx.moveTo(hole.x+Math.cos(a)*rr,hole.y+Math.sin(a)*rr)}cx.closePath();cx.stroke();
   cx.strokeStyle='rgba(120,100,70,.45)';cx.lineWidth=1;cx.beginPath();for(let i=0;i<=40;i++){const a=i/40*6.28,rr=r+3+Math.sin(i*7.3)*1.2;i?cx.lineTo(hole.x+Math.cos(a)*rr,hole.y+Math.sin(a)*rr):cx.moveTo(hole.x+Math.cos(a)*rr,hole.y+Math.sin(a)*rr)}cx.closePath();cx.stroke()}

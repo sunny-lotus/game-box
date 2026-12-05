@@ -95,7 +95,11 @@ function showEnd(won){$('rules').classList.add('hide');$('result').classList.rem
   if(won){try{localStorage.setItem('tourou-level',level+1)}catch(e){}$('result').innerHTML=`星の高さにとどいた！<br><span style="font-size:15px">灯籠は ${Math.round(goal/100)} 段のぼった</span>`;level++;$('start').textContent=`つぎの夜へ（${level}夜目）`}
   else{$('result').innerHTML=`灯籠にあたってしまった…<br><span style="font-size:15px">${Math.round(cam/goal*100)}% までのぼった。手鏡は灯籠の少し上で待とう</span>`;$('start').textContent='もう一度'}
   $('panel').classList.remove('hide');mode='title'}
+Book.preload(['tourou_lantern','tourou_mirror','tourou_paperball_1','tourou_paperball_2','tourou_paperball_3','tourou_paperball_mover','tourou_inkball','tourou_cloud_1','tourou_cloud_2','tourou_cloud_3','tourou_goal_star']);
 function paperBall(o,x,y){const r=o.r;
+  {if(o.v==null)o.v=1+Math.floor(Math.random()*3);const im=Book.pi(o.kind==='ink'?'tourou_inkball':o.mover?'tourou_paperball_mover':'tourou_paperball_'+o.v);
+   if(im){if(o.comet){cx.strokeStyle='rgba(255,215,160,.28)';cx.lineWidth=r*.9;cx.lineCap='round';cx.beginPath();cx.moveTo(x,y);cx.lineTo(x-o.vx*.06,y-(o.vy+speed)*.06);cx.stroke();cx.lineCap='butt'}
+     const z=r*2.35;cx.save();cx.shadowColor='rgba(8,6,20,.55)';cx.shadowBlur=4;cx.shadowOffsetX=2;cx.shadowOffsetY=3;cx.translate(x,y);cx.rotate(o.rot);cx.drawImage(im,-z/2,-z/2,z,z);cx.restore();return}}
   const shape=()=>{cx.beginPath();for(let k=0;k<=12;k++){const a=k/12*6.283+o.rot,rr=r*(1+.08*Math.sin(k*2.3+o.rot*3));k?cx.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr):cx.moveTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr)}cx.closePath()};
   if(o.comet){cx.strokeStyle='rgba(255,215,160,.28)';cx.lineWidth=r*.9;cx.lineCap='round';cx.beginPath();cx.moveTo(x,y);cx.lineTo(x-o.vx*.06,y-(o.vy+speed)*.06);cx.stroke();cx.lineCap='butt'}
   cx.save();cx.translate(1.5,2.5);shape();cx.fillStyle='rgba(8,6,20,.45)';cx.fill();cx.restore();
@@ -107,21 +111,24 @@ function paperBall(o,x,y){const r=o.r;
   shape();cx.strokeStyle='rgba(230,225,250,.5)';cx.lineWidth=1.2;cx.stroke()}
 function lantern(x,y){const fl=.85+.15*Math.sin(t*9)+.05*Math.sin(t*23);
   const gl=cx.createRadialGradient(x,y,4,x,y,RL*3.2);gl.addColorStop(0,`rgba(255,190,100,${.45*fl})`);gl.addColorStop(1,'rgba(255,190,100,0)');cx.fillStyle=gl;cx.beginPath();cx.arc(x,y,RL*3.2,0,6.28);cx.fill();
+  {const im=Book.pi('tourou_lantern');if(im){const h=RL*3.3,w=h*.8;cx.drawImage(im,x-w/2,y-h*.56,w,h);
+    cx.save();cx.globalCompositeOperation='lighter';const ig=cx.createRadialGradient(x,y+RL*.1,1,x,y,RL*1.1);ig.addColorStop(0,`rgba(255,220,150,${.35*fl})`);ig.addColorStop(1,'rgba(255,200,120,0)');cx.fillStyle=ig;cx.beginPath();cx.arc(x,y,RL*1.1,0,6.28);cx.fill();cx.restore();return}}
   cx.fillStyle='#f0a052';cx.beginPath();cx.moveTo(x-RL*.8,y-RL*1.05);cx.lineTo(x+RL*.8,y-RL*1.05);cx.quadraticCurveTo(x+RL*1.15,y,x+RL*.7,y+RL*.95);cx.lineTo(x-RL*.7,y+RL*.95);cx.quadraticCurveTo(x-RL*1.15,y,x-RL*.8,y-RL*1.05);cx.fill();
   const ig=cx.createRadialGradient(x,y+RL*.4,1,x,y+RL*.3,RL);ig.addColorStop(0,`rgba(255,250,200,${fl})`);ig.addColorStop(1,'rgba(255,200,120,0)');cx.fillStyle=ig;cx.fill();
   cx.strokeStyle='rgba(150,70,30,.5)';cx.lineWidth=1;for(const k of[-.4,0,.4]){cx.beginPath();cx.moveTo(x+RL*k*1.6,y-RL*1.05);cx.lineTo(x+RL*k*1.4,y+RL*.95);cx.stroke()}
   cx.fillStyle='#7a4a2a';cx.fillRect(x-RL*.75,y+RL*.92,RL*1.5,3);cx.fillStyle='#fff3c0';cx.beginPath();cx.ellipse(x,y+RL*.62,2.5,4.5*fl,0,0,6.28);cx.fill()}
 function mirror(x,y){cx.fillStyle='rgba(255,230,150,.18)';cx.beginPath();cx.arc(x,y,RS*1.35,0,6.28);cx.fill();
+  {const im=Book.pi('tourou_mirror');if(im){const z=RS/.31;cx.save();cx.shadowColor='rgba(8,6,20,.5)';cx.shadowBlur=4;cx.shadowOffsetX=2;cx.shadowOffsetY=3;cx.drawImage(im,x-z*.58,y-z*.36,z,z);cx.restore();return}}
   const g=cx.createRadialGradient(x-RS*.3,y-RS*.3,2,x,y,RS);g.addColorStop(0,'#fff8dc');g.addColorStop(.6,'#e8c46a');g.addColorStop(1,'#a87a28');cx.fillStyle=g;cx.beginPath();cx.arc(x,y,RS,0,6.28);cx.fill();
   cx.strokeStyle='#6a4a18';cx.lineWidth=2;cx.stroke();cx.strokeStyle='rgba(255,250,230,.8)';cx.lineWidth=1.3;cx.beginPath();cx.arc(x,y,RS*.68,0,6.28);cx.stroke();
   cx.beginPath();for(let k=0;k<5;k++){const a=-Math.PI/2+k*Math.PI*4/5,rr=RS*.38;k?cx.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr):cx.moveTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr)}cx.closePath();cx.stroke()}
 function draw(){Book.sheetBegin(cx,L,'night',t);
   // slow-scrolling cut-paper clouds (behind play)
-  for(const c of clouds){const x=win.x+c.x*win.w,y=win.y+((c.y*win.h*1.6+cam*c.d)%(win.h*1.6))-win.h*.3;Book.cloud(cx,x,y,34*c.s,c.d>.3?'#34315a':'#2d2a4f','rgba(130,120,180,.28)')}
+  clouds.forEach((c,ci)=>{const x=win.x+c.x*win.w,y=win.y+((c.y*win.h*1.6+cam*c.d)%(win.h*1.6))-win.h*.3;const cim=Book.pi('tourou_cloud_'+(ci%3+1));if(cim){const w=34*c.s*2.9,h=w*200/480;cx.globalAlpha=c.d>.3?.5:.36;cx.drawImage(cim,x-w/2,y-h/2,w,h);cx.globalAlpha=1}else Book.cloud(cx,x,y,34*c.s,c.d>.3?'#34315a':'#2d2a4f','rgba(130,120,180,.28)')});
   {const hy=Math.min(cam*.25,win.h*.5);cx.save();cx.translate(0,hy);Book.nightHills(cx,win,0);cx.restore()}
   // the goal: a ribbon of stars
   const gy=LY-(goal-cam);if(gy>win.y-20){cx.strokeStyle='rgba(240,210,130,.7)';cx.setLineDash([6,6]);cx.lineWidth=2;cx.beginPath();cx.moveTo(win.x,gy);cx.lineTo(win.x+win.w,gy);cx.stroke();cx.setLineDash([]);
-    for(let i=0;i<6;i++){const x=win.x+win.w*(i+.5)/6;cx.fillStyle='#f3d27a';cx.beginPath();for(let q=0;q<10;q++){const a=-Math.PI/2+q*Math.PI/5,rr=q%2?4:9;q?cx.lineTo(x+Math.cos(a)*rr,gy+Math.sin(a)*rr):cx.moveTo(x+Math.cos(a)*rr,gy+Math.sin(a)*rr)}cx.fill()}}
+    const gsi=Book.pi('tourou_goal_star');for(let i=0;i<6;i++){const x=win.x+win.w*(i+.5)/6;if(gsi){cx.drawImage(gsi,x-11,gy-11,22,22);continue}cx.fillStyle='#f3d27a';cx.beginPath();for(let q=0;q<10;q++){const a=-Math.PI/2+q*Math.PI/5,rr=q%2?4:9;q?cx.lineTo(x+Math.cos(a)*rr,gy+Math.sin(a)*rr):cx.moveTo(x+Math.cos(a)*rr,gy+Math.sin(a)*rr)}cx.fill()}}
   for(const o of objs){const y=o.wy+cam;if(y<win.y-40)continue;paperBall(o,o.x,y)}
   if(warn&&mode==='run'){const x=warn.side<0?win.x+10:win.x+win.w-10,a=.5+.5*Math.sin(t*20);cx.fillStyle=`rgba(255,200,120,${a})`;cx.beginPath();cx.moveTo(x,warn.y-10);cx.lineTo(x-warn.side*14,warn.y);cx.lineTo(x,warn.y+10);cx.fill()}
   if(mode!=='lose'||Math.floor(endT*8)%2===0)lantern(LX,LY-(mode==='win'?endT*endT*60:0));

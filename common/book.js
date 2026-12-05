@@ -125,6 +125,50 @@
       const k=Math.max(0,Math.min(1,h.prog));if(k>0){B.rr(g,bx,by,Math.max(5,bw*k),5,2.5);g.fillStyle=B.C.brass;g.fill()}}
     g.restore();pillText(g,L.main,h.main);pillText(g,L.sub,h.sub)};
 
+  // ---- 美術室の素材 v01 (2026-12-05): painted parts replace the code-drawn sheet when loaded; code art stays as the fallback ----
+  B.IMG={};
+  B.img=src=>{let i=B.IMG[src];if(!i){i=new Image();i.decoding='async';i.src=src;B.IMG[src]=i}return i.complete&&i.naturalWidth?i:null};
+  B.ci=n=>B.img('../common/img/'+n+'.webp');
+  B.pi=n=>B.img('img/'+n+'.webp');
+  B.preload=list=>list.forEach(B.pi);
+  // horizontal 3-slice: caps keep their shape, the middle stretches
+  B.slice3=(g,im,x,y,w,h)=>{const sh=im.height,sw=im.width,c=Math.min(sw/2-1,sh*.62),dc=Math.min(w/2,c*h/sh);
+    g.drawImage(im,0,0,c,sh,x,y,dc,h);g.drawImage(im,c,0,sw-2*c,sh,x+dc,y,w-2*dc,h);g.drawImage(im,sw-c,0,c,sh,x+w-dc,y,dc,h)};
+  // 9-slice: s = source corner px, d = drawn corner px
+  B.slice9=(g,im,x,y,w,h,s,d)=>{const W=im.width,H=im.height,sx=[0,s,W-s,W],sy=[0,s,H-s,H],dx=[x,x+d,x+w-d,x+w],dy=[y,y+d,y+h-d,y+h];
+    for(let i=0;i<3;i++)for(let j=0;j<3;j++){if(i===1&&j===1)continue;g.drawImage(im,sx[i],sy[j],sx[i+1]-sx[i],sy[j+1]-sy[j],dx[i],dy[j],dx[i+1]-dx[i],dy[j+1]-dy[j])}};
+  const drop=(g,f,a=.28,b=5,oy=2)=>{g.save();g.shadowColor=`rgba(70,50,30,${a})`;g.shadowBlur=b;g.shadowOffsetY=oy;f();g.restore()};
+  const codePlate=B.plate,codePaper=B.sheetPaper,codeFill=B.winFill,codeHills=B.nightHills,codeBegin=B.sheetBegin,codeEnd=B.sheetEnd;
+  B.plate=(g,r,o={})=>{const pill=r.h<44,im=B.ci(pill?'common_pill':'common_title_plate');if(!im)return codePlate(g,r,o);
+    drop(g,()=>g.drawImage(im,r.x,r.y,r.w,r.h))};
+  B.sheetPaper=(g,L)=>{const im=B.ci('common_paper');if(!im)return codePaper(g,L);
+    const p=g.createPattern(im,'repeat');p.setTransform(new DOMMatrix().scale(.5));g.fillStyle=p;g.fillRect(0,0,L.W,L.H);
+    const v=g.createRadialGradient(L.W/2,L.H*.45,Math.min(L.W,L.H)*.35,L.W/2,L.H/2,Math.max(L.W,L.H)*.8);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(120,95,60,.14)');
+    g.fillStyle=v;g.fillRect(0,0,L.W,L.H)};
+  const BG={night:'bg_night',water:'bg_water',dusk:'bg_dusk',paper:'bg_desk'};
+  B.winFill=(g,w,kind,t=0)=>{const im=B.ci(BG[kind]||'bg_desk');if(!im)return codeFill(g,w,kind,t);
+    const k=Math.max(w.w/im.width,w.h/im.height),dw=im.width*k,dh=im.height*k;
+    g.drawImage(im,w.x+(w.w-dw)/2,w.y+(w.h-dh)/2,dw,dh);
+    if(kind==='night'){let s=11;const r=()=>((s=(s*16807)%2147483647)/2147483647);
+      for(let i=0;i<Math.round(w.w*w.h/9000);i++){const sx=w.x+r()*w.w,sy=w.y+r()*w.h,a=.2+.3*(.5+.5*Math.sin(t*1.3+i*2.1)),rad=r()<.12?1.3:.7;g.fillStyle=`rgba(255,246,220,${a})`;g.beginPath();g.arc(sx,sy,rad,0,6.28);g.fill()}}};
+  B.nightHills=(g,w,off=0)=>{const im=B.ci('bg_hills_night');if(!im)return codeHills(g,w,off);
+    const h=Math.min(w.h*.2,150),tw=im.width*h/im.height;let x0=w.x-((off*.6)%tw+tw)%tw;
+    for(let x=x0;x<w.x+w.w;x+=tw)g.drawImage(im,x,w.y+w.h-h,tw+.5,h)};
+  B.sheetBegin=(g,L,kind='paper',t=0,o={})=>{const fr=B.ci('common_window_frame'),ed=B.ci('common_page_edges');if(!fr||!ed)return codeBegin(g,L,kind,t,o);
+    B.sheetPaper(g,L);
+    if(o.hud!==false){B.plate(g,L.title);if(o.main!==false)B.plate(g,L.main);if(o.sub!==false&&L.sub)B.plate(g,L.sub)}
+    const w=L.win;
+    drop(g,()=>g.drawImage(ed,w.x+6,w.y-12,w.w-12,16),.16,3,1);
+    drop(g,()=>{B.rr(g,w.x,w.y,w.w,w.h,w.r);g.fillStyle='#efe6d3';g.fill()},.32,7,3);
+    g.save();B.rr(g,w.x+7,w.y+7,w.w-14,w.h-14,Math.max(4,w.r-6));g.clip();
+    B.winFill(g,{x:w.x+7,y:w.y+7,w:w.w-14,h:w.h-14},kind,t)};
+  B.sheetEnd=(g,L,kind='paper')=>{const fr=B.ci('common_window_frame');if(!fr||!B.ci('common_page_edges'))return codeEnd(g,L,kind);
+    const w=L.win,ix=w.x+7,iy=w.y+7,iw=w.w-14,ih=w.h-14,ir=Math.max(4,w.r-6);
+    g.lineWidth=8;g.strokeStyle=kind==='paper'?'rgba(90,70,40,.14)':'rgba(0,0,0,.32)';g.shadowColor=kind==='paper'?'rgba(90,70,40,.28)':'rgba(0,0,0,.55)';g.shadowBlur=8;g.shadowOffsetX=2;g.shadowOffsetY=3;
+    B.rr(g,ix-4,iy-4,iw+8,ih+8,ir+4);g.stroke();g.restore();
+    B.slice9(g,fr,w.x-3,w.y-3,w.w+6,w.h+6,36,20)};
+  ['common_paper','common_title_plate','common_pill','common_window_frame','common_page_edges','bg_night','bg_water','bg_dusk','bg_desk','bg_hills_night'].forEach(B.ci);
+
   // ---- chapters (used for the title page printed on the turning leaf) ----
   B.chapters={
     toc:{no:'シュテルネンリングの本棚から',title:'頁あそび',sub:'ひらいた頁のなかで遊ぶ、ちいさな遊びの本',art:'book'},
