@@ -10,11 +10,11 @@
 <link rel="stylesheet" href="../common/book.css">
 <script src="../common/book.js"></script>
 <style>
-  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  html,body{margin:0;height:100%;overflow:hidden;background:#e8d9b8;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
   canvas{display:block;position:fixed;left:0;top:0}
 </style>
 </head>
-<body>
+<body class="v2">
 <canvas id="c"></canvas>
 <a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
 <div id="panel" class="bk-panel"><div class="bk-card">
@@ -30,9 +30,9 @@
 const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
 const MUTE=/[?&]mute=1/.test(location.search);
 const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
-let W,H,DPR,win,K;
+let SH,W,H,DPR,win,K;
 function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
-  win={x:16,y:16,w:W-32,h:H-32,r:16};K=Math.max(.8,Math.min(1.25,Math.min(W/400,H/760)))}
+  SH=Book.sheet(W,H,{});win=Book.gameWin(SH,0);K=Math.max(.8,Math.min(1.25,Math.min(W/400,H/760)))}
 addEventListener('resize',resize);resize();
 let ac=null;
 function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
@@ -47,9 +47,10 @@ function spawnWave(){wave++;const n=Math.min(16,5+wave*2),big=wave%5===0;const r
 function reset(){lamp={x:W/2};shots=[];moths=[];dust=[];drops=[];lives=3;score=0;wave=0;fireT=0;power=1;powerT=0;hurt=0;endT=0;spawnWave()}
 cv.addEventListener('pointerdown',e=>{target=e.clientX});addEventListener('pointermove',e=>{if(target!==null||e.pointerType==='mouse')target=e.clientX});addEventListener('pointerup',e=>{if(e.pointerType!=='mouse')target=null});
 addEventListener('keydown',e=>{keys[e.code]=1});addEventListener('keyup',e=>{keys[e.code]=0});
-function start(){reset();mode='run';$('panel').classList.add('hide');tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
+function start(){reset();mode='run';$('panel').classList.add('hide');Book.sfx('common_start')}
 $('start').onclick=start;
 function showEnd(){const nb=score>best;if(nb){best=score;try{localStorage.setItem('akarimamori-best',best)}catch(e){}}
+  Book.sfx(nb?'common_best':'common_clear');
   $('rules').classList.add('hide');$('result').innerHTML=`${score} 点<br><span style="font-size:15px">${wave} 番目のむれまで　${nb?'新記録！':'さいこう '+best+' 点'}</span>`;$('result').classList.remove('hide');
   $('start').textContent='もう一度';$('panel').classList.remove('hide');mode='title'}
 function loseLife(){lives--;hurt=.6;tone(200,.3,'sawtooth',.05,0,.6);if(lives<=0){mode='lose';endT=0;tone(150,.7,'sine',.08,0,.5)}}
@@ -77,8 +78,7 @@ function moth(m){const s=(m.big?30:14)*K,fl=Math.sin(t*16+m.ph*3)*.35;cx.save();
   cx.fillStyle='#1a1424';cx.beginPath();cx.ellipse(0,s*.1,s*.13,s*.45,0,0,6.28);cx.fill();cx.strokeStyle='#1a1424';cx.lineWidth=1.2;cx.beginPath();cx.moveTo(-2,-s*.3);cx.quadraticCurveTo(-s*.3,-s*.8,-s*.45,-s*.75);cx.moveTo(2,-s*.3);cx.quadraticCurveTo(s*.3,-s*.8,s*.45,-s*.75);cx.stroke();
   if(m.big){cx.fillStyle='rgba(255,240,200,.85)';cx.fillRect(-s*.6,-s*1.25,s*1.2*m.hp/m.max,4)}
   cx.restore()}
-function draw(){Book.windowBegin(cx,W,H,win);
-  const bg=cx.createLinearGradient(0,win.y,0,win.y+win.h);bg.addColorStop(0,'#12142a');bg.addColorStop(1,'#2a2034');cx.fillStyle=bg;cx.fillRect(win.x,win.y,win.w,win.h);
+function draw(){Book.sheetBegin(cx,SH,'night',t);
   // tall study window with moonlight
   cx.fillStyle='rgba(120,140,200,.12)';Book.rr(cx,W/2-70*K,win.y+40,140*K,220*K,70*K);cx.fill();cx.strokeStyle='rgba(201,162,74,.25)';cx.lineWidth=3;cx.stroke();cx.beginPath();cx.moveTo(W/2,win.y+40);cx.lineTo(W/2,win.y+40+220*K);cx.stroke();
   for(let i=0;i<26;i++){cx.fillStyle=`rgba(255,250,220,${.15+.3*Math.abs(Math.sin(t*.6+i))})`;cx.fillRect(win.x+(i*137.5)%win.w,win.y+(i*71.3)%(win.h*.7),1.6,1.6)}
@@ -94,10 +94,10 @@ function draw(){Book.windowBegin(cx,W,H,win);
     cx.fillStyle='#b08a3a';cx.beginPath();cx.ellipse(x,ly+22*s,22*s,7*s,0,0,6.28);cx.fill();cx.fillRect(x-6*s,ly+4*s,12*s,18*s);cx.fillStyle='#c9a24a';cx.beginPath();cx.ellipse(x,ly+4*s,16*s,8*s,0,0,6.28);cx.fill();
     cx.fillStyle='rgba(220,235,255,.25)';cx.beginPath();cx.moveTo(x-9*s,ly+2*s);cx.quadraticCurveTo(x-14*s,ly-14*s,x-6*s,ly-28*s);cx.lineTo(x+6*s,ly-28*s);cx.quadraticCurveTo(x+14*s,ly-14*s,x+9*s,ly+2*s);cx.closePath();cx.fill();cx.strokeStyle='rgba(230,240,255,.6)';cx.lineWidth=1.5;cx.stroke();
     const f=1+.1*Math.sin(t*20);cx.fillStyle='#ffd27a';cx.beginPath();cx.moveTo(x,ly-18*s*f);cx.quadraticCurveTo(x+6*s,ly-6*s,x,ly-2*s);cx.quadraticCurveTo(x-6*s,ly-6*s,x,ly-18*s*f);cx.fill();cx.restore()}
-  Book.windowEnd(cx,win);
-  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 28px ${MINCHO}`;cx.fillStyle='#fff3d0';cx.fillText(score,W/2,win.y+36);
-  cx.font=`600 13px ${MINCHO}`;cx.fillStyle='rgba(255,240,200,.85)';cx.fillText(`${wave} 番目のむれ${power>1?'　光が'+power+'すじ':''}`,W/2,win.y+62);
-  for(let i=0;i<3;i++){const x=win.x+win.w-24-i*22,y=win.y+30;cx.fillStyle=i<lives?'#ffd27a':'rgba(255,210,122,.2)';cx.beginPath();cx.moveTo(x,y-9);cx.quadraticCurveTo(x+6,y,x,y+5);cx.quadraticCurveTo(x-6,y,x,y-9);cx.fill()}}
+    if(wave){cx.textAlign='left';cx.textBaseline='middle';cx.font=`600 13px ${MINCHO}`;cx.fillStyle='rgba(255,240,200,.85)';cx.fillText(`${wave} 番目のむれ${power>1?'　光が'+power+'すじ':''}`,win.x+12,win.y+20)}
+  for(let i=0;i<3;i++){const x=win.x+win.w-20-i*22,y=win.y+22;cx.fillStyle=i<lives?'#ffd27a':'rgba(255,210,122,.2)';cx.beginPath();cx.moveTo(x,y-9);cx.quadraticCurveTo(x+6,y,x,y+5);cx.quadraticCurveTo(x-6,y,x,y-9);cx.fill()}
+  Book.sheetEnd(cx,SH,'night');
+  Book.hud(cx,SH,{title:'灯りまもり',main:['',score,'点'],sub:['のこり灯り',lives,'']})}
 function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
 reset();requestAnimationFrame(frame);
 window.__game={start,step:update,set target(v){target=v},get lamp(){return lamp},get moths(){return moths},get mode(){return mode},get score(){return score},get wave(){return wave},get lives(){return lives}};

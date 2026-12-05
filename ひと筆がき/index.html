@@ -10,16 +10,15 @@
 <link rel="stylesheet" href="../common/book.css">
 <script src="../common/book.js"></script>
 <style>
-  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  html,body{margin:0;height:100%;overflow:hidden;background:#e8d9b8;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
   canvas{display:block;position:fixed;left:0;top:0}
-  #tools{position:fixed;left:0;right:0;bottom:28px;display:flex;justify-content:center;z-index:5}
   #tools .bk-btn.sub{background:#f3e7cc;margin:0}
 </style>
 </head>
-<body>
+<body class="v2">
 <canvas id="c"></canvas>
 <a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
-<div id="tools"><button id="redo" class="bk-btn sub">はじめから</button></div>
+<div id="tools" class="bk-foot"><button id="redo">はじめから</button></div>
 <div id="panel" class="bk-panel"><div class="bk-card">
   <p class="chap">第 三 十 頁</p>
   <h1>ひと筆がき</h1>
@@ -33,10 +32,10 @@
 const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
 const MUTE=/[?&]mute=1/.test(location.search);
 const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
-let W,H,DPR,win,N=5,cs,gx,gy;
+let SH,W,H,DPR,win,N=5,cs,gx,gy;
 function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
-  win={x:16,y:16,w:W-32,h:H-32,r:16};layout()}
-function layout(){cs=Math.floor(Math.min((win.w-30)/N,(win.h-220)/N,70));gx=Math.round(W/2-cs*N/2);gy=Math.round(win.y+110+Math.max(0,(win.h-220-cs*N)/2))}
+  SH=Book.sheet(W,H,{foot:true});win=Book.gameWin(SH,0);layout()}
+function layout(){cs=Math.floor(Math.min((win.w-30)/N,(win.h-40)/N,70));gx=Math.round(W/2-cs*N/2);gy=Math.round(win.y+20+Math.max(0,(win.h-40-cs*N)/2))}
 let ac=null;
 function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
   const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
@@ -62,9 +61,9 @@ cv.addEventListener('pointerdown',e=>{if(mode!=='run')return;const i=cellAt(e.cl
 addEventListener('pointermove',e=>{if(!drawing)return;stepTo(cellAt(e.clientX,e.clientY))});
 addEventListener('pointerup',()=>drawing=false);
 $('redo').onclick=()=>{if(mode==='run'){path=[start0]}};
-function begin(){gen();mode='run';$('panel').classList.add('hide');tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
+function begin(){gen();mode='run';$('panel').classList.add('hide');Book.sfx('common_start')}
 $('start').onclick=begin;
-function showEnd(win){$('rules').classList.add('hide');$('result').classList.remove('hide');
+function showEnd(win){Book.sfx(win?'common_clear':'common_fail');$('rules').classList.add('hide');$('result').classList.remove('hide');
   if(win){try{localStorage.setItem('hitofude-level',level+1)}catch(e){}$('result').innerHTML=`${level} 頁目 かきあげた！<br><span style="font-size:15px">のこり ${Math.ceil(timeLeft)} びょう</span>`;level++;$('start').textContent=`つぎへ（${level}頁目）`}
   else{$('result').innerHTML=`砂時計がおちきった…<br><span style="font-size:15px">${path.length} / ${N*N-blots.size} マス</span>`;$('start').textContent='もう一度'}
   $('panel').classList.remove('hide');mode='title'}
@@ -72,7 +71,7 @@ function update(dt){if(mode==='run'){timeLeft-=dt;if(timeLeft<=0){timeLeft=0;mod
   if(mode==='win'||mode==='lose'){endT+=dt;if(endT>1.2)showEnd(mode==='win')}}
 // ---------- drawing ----------
 const C=i=>[gx+(i%N)*cs+cs/2,gy+Math.floor(i/N)*cs+cs/2];
-function draw(){Book.windowBegin(cx,W,H,win);cx.fillStyle='#4a2e22';cx.fillRect(win.x,win.y,win.w,win.h);
+function draw(){Book.sheetBegin(cx,SH,'paper',t);
   if(sol.length){Book.cutout(cx,p=>Book.rr(p,gx-10,gy-10,cs*N+20,cs*N+20,8),'#efe2c4',{shadow:6,grain:.5,edge:'#c9a24a',edgeW:1.5});
     for(let i=0;i<N*N;i++){const[x,y]=C(i);if(blots.has(i)){cx.fillStyle='#221c2c';cx.beginPath();for(let k=0;k<12;k++){const a=k/12*6.28,r=cs*(.36+.06*Math.sin(k*2.7+i));cx.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r)}cx.closePath();cx.fill()}
       else{cx.fillStyle=path.includes(i)?'rgba(201,162,74,.18)':'rgba(120,90,60,.18)';cx.beginPath();cx.arc(x,y,cs*.12,0,6.28);cx.fill()}}
@@ -82,10 +81,8 @@ function draw(){Book.windowBegin(cx,W,H,win);cx.fillStyle='#4a2e22';cx.fillRect(
       cx.strokeStyle='rgba(255,255,255,.12)';cx.lineWidth=cs*.08;cx.stroke()}
     const[sx,sy]=C(start0);cx.fillStyle='#c9a24a';cx.beginPath();cx.arc(sx,sy,cs*.26,0,6.28);cx.fill();cx.strokeStyle='#fff3d0';cx.lineWidth=2;cx.stroke();
     const[ex,ey]=C(path[path.length-1]);cx.fillStyle='#f3e7cc';cx.beginPath();cx.arc(ex,ey,cs*.14,0,6.28);cx.fill();cx.strokeStyle='#8e2f2a';cx.lineWidth=2;cx.stroke()}
-  Book.windowEnd(cx,win);
-  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 24px ${MINCHO}`;cx.fillStyle='#fff3d0';cx.fillText(`${level} 頁目`,W/2,win.y+32);
-  if(time0){const bw=Math.min(220,win.w*.55),bx=W/2-bw/2,by=win.y+56;cx.fillStyle='rgba(0,0,0,.35)';Book.rr(cx,bx,by,bw,10,5);cx.fill();cx.fillStyle=timeLeft/time0<.25?'#e07050':'#e8c890';Book.rr(cx,bx,by,bw*timeLeft/time0,10,5);cx.fill();
-    cx.font=`600 13px ${MINCHO}`;cx.fillStyle='rgba(255,240,200,.9)';cx.fillText(`砂時計 ${Math.ceil(timeLeft)} びょう　${path.length} / ${N*N-blots.size} マス`,W/2,by+26)}}
+  Book.sheetEnd(cx,SH,'paper');
+  Book.hud(cx,SH,{title:'ひと筆がき',prog:time0?timeLeft/time0:0,main:['',level,'頁目'],sub:['のこり',time0?Math.ceil(timeLeft):'-','秒']})}
 function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
 addEventListener('resize',resize);resize();$('start').textContent=`はじめる（${level}頁目）`;requestAnimationFrame(frame);
 window.__game={begin,stepTo,step:update,get sol(){return sol},get path(){return path},get mode(){return mode},get N(){return N},set level(v){level=v},get level(){return level},get blots(){return blots}};

@@ -10,16 +10,15 @@
 <link rel="stylesheet" href="../common/book.css">
 <script src="../common/book.js"></script>
 <style>
-  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a12;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
+  html,body{margin:0;height:100%;overflow:hidden;background:#e8d9b8;touch-action:none;font-family:var(--maru);user-select:none;-webkit-user-select:none}
   canvas{display:block;position:fixed;left:0;top:0}
-  #tools{position:fixed;left:0;right:0;bottom:28px;display:flex;justify-content:center;gap:10px;z-index:5}
   #tools .bk-btn.sub{background:#f3e7cc;margin:0}
 </style>
 </head>
-<body>
+<body class="v2">
 <canvas id="c"></canvas>
 <a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
-<div id="tools"><button id="peek" class="bk-btn sub">お手本を見る</button></div>
+<div id="tools" class="bk-foot"><button id="peek">お手本を見る</button></div>
 <div id="panel" class="bk-panel"><div class="bk-card">
   <p class="chap">第 三 十 一 頁</p>
   <h1>絵はがきならべ</h1>
@@ -33,9 +32,9 @@
 const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
 const MUTE=/[?&]mute=1/.test(location.search);
 const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
-let W,H,DPR,win,N=3,size,cs,gx,gy,pic=null;
+let SH,W,H,DPR,win,N=3,size,cs,gx,gy,pic=null;
 function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
-  win={x:16,y:16,w:W-32,h:H-32,r:16};size=Math.floor(Math.min(win.w-36,win.h-230,440));cs=size/N;gx=Math.round(W/2-size/2);gy=Math.round(win.y+110+Math.max(0,(win.h-230-size)/2));if(pic)makePic()}
+  SH=Book.sheet(W,H,{foot:true});win=Book.gameWin(SH,0);size=Math.floor(Math.min(win.w-36,win.h-44,440));cs=size/N;gx=Math.round(W/2-size/2);gy=Math.round(win.y+22+Math.max(0,(win.h-44-size)/2));if(pic)makePic()}
 let ac=null;
 function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
   const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
@@ -68,23 +67,22 @@ function slide(p){if(mode!=='run'||anim)return false;if(!nbrs(gap).includes(p))r
   if(solved()){mode='win';endT=0;tone(523,.15,'triangle',.08,.1);tone(659,.15,'triangle',.08,.22);tone(784,.3,'triangle',.08,.34)}else if(moves>=limit){mode='lose';endT=0;tone(300,.5,'sine',.08,0,.5)}return true}
 cv.addEventListener('pointerdown',e=>{const c=Math.floor((e.clientX-gx)/cs),r=Math.floor((e.clientY-gy)/cs);if(r<0||c<0||r>=N||c>=N)return;slide(r*N+c)});
 $('peek').onclick=()=>{if(mode==='run')peekT=1.6};
-function begin(){setup();mode='run';$('panel').classList.add('hide');tone(523,.15,'triangle',.08);tone(784,.2,'triangle',.08,.1)}
+function begin(){setup();mode='run';$('panel').classList.add('hide');Book.sfx('common_start')}
 $('start').onclick=begin;
-function showEnd(win){$('rules').classList.add('hide');$('result').classList.remove('hide');
+function showEnd(win){Book.sfx(win?'common_clear':'common_fail');$('rules').classList.add('hide');$('result').classList.remove('hide');
   if(win){try{localStorage.setItem('ehagaki-level',level+1)}catch(e){}$('result').innerHTML=`「${SCENES[scene]}」がもどった！<br><span style="font-size:15px">${moves} 手</span>`;level++;$('start').textContent=`つぎへ（${level}頁目）`}
   else{$('result').innerHTML=`手数がなくなってしまった…<br><span style="font-size:15px">もう一度ためしてみよう</span>`;$('start').textContent='もう一度'}
   $('panel').classList.remove('hide');mode='title'}
 function update(dt){if(anim){anim.t+=dt*10;if(anim.t>=1)anim=null}peekT=Math.max(0,peekT-dt);if(mode==='win'||mode==='lose'){endT+=dt;if(endT>1.5)showEnd(mode==='win')}}
-function draw(){Book.windowBegin(cx,W,H,win);cx.fillStyle='#4a2e22';cx.fillRect(win.x,win.y,win.w,win.h);
+function draw(){Book.sheetBegin(cx,SH,'paper',t);
   if(pic){Book.cutout(cx,p=>Book.rr(p,gx-12,gy-12,size+24,size+24,6),'#f3e7cc',{shadow:6,grain:.5,edge:'#c9a24a',edgeW:1.5});
     if(mode==='win'||peekT>0){cx.drawImage(pic,gx,gy,size,size);if(peekT>0){cx.fillStyle='rgba(0,0,0,.0)'}}
     else{cx.fillStyle='rgba(40,25,15,.5)';cx.fillRect(gx,gy,size,size);
       board.forEach((v,p)=>{if(v<0)return;let x=gx+(p%N)*cs,y=gy+Math.floor(p/N)*cs;if(anim&&anim.tile===v){const k=Math.min(1,anim.t),e=1-(1-k)**2;const fx=gx+(anim.from%N)*cs,fy=gy+Math.floor(anim.from/N)*cs,tx=gx+(anim.to%N)*cs,ty=gy+Math.floor(anim.to/N)*cs;x=fx+(tx-fx)*e;y=fy+(ty-fy)*e}
         const sx=(v%N)*cs*DPR,sy=Math.floor(v/N)*cs*DPR;cx.save();cx.fillStyle='rgba(20,10,5,.35)';cx.fillRect(x+3,y+4,cs-4,cs-4);cx.drawImage(pic,sx,sy,cs*DPR,cs*DPR,x+1,y+1,cs-2,cs-2);
         cx.strokeStyle=v===p?'rgba(255,220,140,.9)':'rgba(243,231,204,.85)';cx.lineWidth=v===p?2.5:1.5;cx.strokeRect(x+1.5,y+1.5,cs-3,cs-3);cx.restore()})}}
-  Book.windowEnd(cx,win);
-  cx.textAlign='center';cx.textBaseline='middle';cx.font=`800 24px ${MINCHO}`;cx.fillStyle='#fff3d0';cx.fillText(`${level} 頁目　${SCENES[scene]}`,W/2,win.y+32);
-  if(limit){cx.font=`600 13px ${MINCHO}`;cx.fillStyle='rgba(255,240,200,.9)';cx.fillText(`のこり ${Math.max(0,limit-moves)} 手`,W/2,win.y+60)}}
+  Book.sheetEnd(cx,SH,'paper');
+  Book.hud(cx,SH,{title:limit?SCENES[scene]:'絵はがきならべ',main:['',level,'頁目'],sub:['のこり',limit?Math.max(0,limit-moves):'-','手']})}
 function frame(now){const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;update(dt);draw();requestAnimationFrame(frame)}
 addEventListener('resize',resize);resize();$('start').textContent=`はじめる（${level}頁目）`;requestAnimationFrame(frame);
 window.__game={begin,slide,step:update,get board(){return board},get gap(){return gap},get mode(){return mode},get N(){return N},get limit(){return limit},get shufHist(){return shufHist},set level(v){level=v},nbrs};
