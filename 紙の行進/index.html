@@ -25,7 +25,7 @@
   <h1>紙の行進</h1>
   <span class="orn-slot"></span>
   <p id="story">こぼれたインクから、墨のけものがあふれだした。<br>紙の兵隊をふやして、頁のおくまで進もう。</p>
-  <p id="rules">左右に<b>ドラッグ</b>（←→キー）でうごかす。<br><b>青い門</b>で兵隊がふえる。<b>赤い門</b>はへる。<br>けものとぶつかると、同じ数だけへる。</p>
+  <p id="rules">左右に<b>ドラッグ</b>（←→キー）でうごかす。<br><b>緑の門</b>で兵隊がふえる。<b>赤い門</b>はへる。<br>けものとぶつかると、同じ数だけへる。</p>
   <p id="result" class="big hide"></p>
   <button id="start" class="bk-btn">はじめる</button>
 </div></div>
@@ -111,12 +111,12 @@ addEventListener('pointermove',e=>{if(!drag)return;const a=proj(-RW,tz),b=proj(R
 addEventListener('pointerup',()=>drag=null);addEventListener('pointercancel',()=>drag=null);
 addEventListener('keydown',e=>{keys[e.code]=1;if(e.code.startsWith('Arrow'))e.preventDefault()});addEventListener('keyup',e=>{keys[e.code]=0});
 
-function start(){reset();mode='run';$('panel').classList.add('hide');tone(523,.15,'triangle',.08);tone(659,.15,'triangle',.08,.1);tone(784,.25,'triangle',.08,.2)}
+function start(){reset();mode='run';$('panel').classList.add('hide');Book.sfx('common_start')}
 $('start').onclick=start;
 function showTitle(){$('start').textContent=`はじめる（${level}面）`;$('lvn').textContent=level}
 function finish(win){mode=win?'win':'lose';endT=0;
-  if(win){try{localStorage.setItem('kaminokoushin-level',level+1)}catch(e){}tone(523,.2,'triangle',.1);tone(659,.2,'triangle',.1,.15);tone(784,.2,'triangle',.1,.3);tone(1046,.5,'triangle',.1,.45)}
-  else tone(300,.6,'sine',.1,0,.5)}
+  if(win){try{localStorage.setItem('kaminokoushin-level',level+1)}catch(e){}Book.sfx('common_clear')}
+  else Book.sfx('common_fail')}
 function showEnd(){const win=mode==='win';$('story').classList.add('hide');$('rules').classList.add('hide');
   $('result').innerHTML=win?`${level}面 クリア！<br><span style="font-size:16px">のこった兵隊　${n}</span>`:`${level}面<br><span style="font-size:16px">墨にのまれてしまった…</span>`;
   $('result').classList.remove('hide');if(win)level++;$('start').textContent=win?`つぎの面へ（${level}面）`:'もう一度';$('panel').classList.remove('hide');mode='title'}
@@ -139,15 +139,15 @@ function update(dt){
   if(mode==='win')tz+=SPEED*.6*dt;
   // gates
   if(mode==='run')for(const g of ev)if(g.k==='gate'&&!g.used&&tz>=g.z){g.used=true;const side=lx<0?0:1,o=g.ops[side];g.pick=o?side:-2;
-    if(o){const b=n;n=Math.min(999,apply(o,n));if(good(o)){tone(660,.12,'triangle',.09);tone(990,.18,'triangle',.08,.08)}else tone(330,.25,'sawtooth',.06,0,.6);
+    if(o){const b=n;n=Math.min(999,apply(o,n));if(good(o))Book.sfx('common_combo_3');else Book.sfx('common_tap',{rate:.6});
       const p=proj(side?RW/2:-RW/2,g.z,1.1);if(p)burst(p.x,p.y,good(o)?'#7fb6ff':'#ff8a80',12);if(n<=0)finish(false)}}
   for(const g of ev)if(g.k==='gate'&&g.used)g.t+=dt;
   // fight
   if(fight&&mode==='run'){const isB=fight.k==='boss',m=isB?fight.hp:fight.m;const rate=8+1.2*Math.min(n,m);fightAcc+=rate*dt;
     while(fightAcc>=1&&n>0&&(isB?fight.hp:fight.m)>0){fightAcc--;n--;if(isB){fight.hp--;fight.hit=.15}else fight.m--;
       if(Math.random()<.5){const ep=enemyPos(fight,Math.floor(Math.random()*disp(isB?1:fight.m+1))),p=proj(ep.x,ep.z,ep.y);if(p)burst(p.x,p.y,'#1f1a30',2)}}
-    clinkT-=dt;if(clinkT<=0){clinkT=.11;tone(900+Math.random()*500,.05,'square',.025)}
-    if((isB?fight.hp:fight.m)<=0){fight=null;fightAcc=0;if(isB)finish(true);else{tone(784,.15,'triangle',.08)}}
+    clinkT-=dt;if(clinkT<=0){clinkT=.14;Book.sfx('common_tap',{vol:.35,rate:1.2+Math.random()*.4})}
+    if((isB?fight.hp:fight.m)<=0){fight=null;fightAcc=0;if(isB)finish(true);else{Book.sfx('common_point')}}
     else if(n<=0)finish(false)}
   syncUnits(false);
   // shooting at what is ahead
@@ -155,7 +155,7 @@ function update(dt){
       if(d>-.6&&d<11&&(o.k==='boss'||Math.abs(lx-o.cx)<=o.hw+1.2)){if(!tgt||o.z<tgt.z)tgt=o}}
     if(tgt){shootAcc+=Math.min(14,1+n*.06)*dt;while(shootAcc>=1){shootAcc--;const u=units[Math.floor(Math.random()*units.length)];if(!u)break;
       const live=tgt.k==='boss'?1:Math.max(1,disp(tgt.m));const e=enemyPos(tgt,Math.floor(Math.random()*live));
-      arrows.push({x0:unitX(u),z0:tz+u.oz,x1:e.x,z1:e.z,y1:e.y,t:0,dur:.28+(e.z-tz)*.025,tgt});if(Math.random()<.35)tone(1500+Math.random()*400,.04,'triangle',.02)}}else shootAcc=0}
+      arrows.push({x0:unitX(u),z0:tz+u.oz,x1:e.x,z1:e.z,y1:e.y,t:0,dur:.28+(e.z-tz)*.025,tgt});}}else shootAcc=0}
   for(const a of arrows){a.t+=dt;if(a.t>=a.dur&&!a.done){a.done=true;const o=a.tgt;if(o.k==='boss'&&o.hp>0){o.hp--;o.hit=.12;if(o.hp<=0&&mode==='run'){fight=null;finish(true)}}
       else if(o.k==='sq'&&o.m>0){o.m--;if(o.m<=0&&fight===o)fight=null}
       const p=proj(a.x1,a.z1,a.y1);if(p)burst(p.x,p.y,'#1f1a30',3)}}
@@ -174,18 +174,23 @@ function tag(x,y,text,kind,size){cx.save();cx.font=`800 ${size}px ${MINCHO}`;con
   cx.fillStyle=kind==='troop'?'#2f4f86':'#fff3d0';cx.textAlign='center';cx.textBaseline='middle';cx.fillText(text,x,y-h/2+1);cx.restore()}
 const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
 
-function drawSky(){const sk=cx.createLinearGradient(0,0,0,yH);sk.addColorStop(0,'#1c1838');sk.addColorStop(1,'#56477e');cx.fillStyle=sk;cx.fillRect(0,0,W,yH+2);
+Book.preload(['koushin_soldier','koushin_beast','koushin_boss','koushin_gate_good','koushin_gate_bad','koushin_road_tile','koushin_sea']);
+const PI_=Book.pi;
+function drawSky(){const sea=PI_('koushin_sea');if(sea){const sc=Math.max(W/720,(H-yH)/262,yH/120),dw=720*sc;cx.drawImage(sea,W/2-dw/2,yH-128*sc,dw,400*sc)}
+  else{const sk=cx.createLinearGradient(0,0,0,yH);sk.addColorStop(0,'#1c1838');sk.addColorStop(1,'#56477e');cx.fillStyle=sk;cx.fillRect(0,0,W,yH+2)}
   const mr=Math.min(W,H)*.045;cx.fillStyle='rgba(255,240,200,.18)';cx.beginPath();cx.arc(W*.8,yH*.5,mr*1.8,0,6.28);cx.fill();
   Book.cutout(cx,p=>{p.beginPath();p.arc(W*.8,yH*.5,mr,0,6.28)},'#fff0c8',{shadow:3,shadowColor:'rgba(0,0,0,.3)',edge:false});
   for(let i=0;i<24;i++){cx.fillStyle=`rgba(255,250,220,${.3+.4*Math.abs(Math.sin(t*.8+i))})`;cx.fillRect((i*137.5)%W,(i*53.3)%(yH*.8),1.6,1.6)}
   Book.cutout(cx,p=>{p.beginPath();p.moveTo(0,yH+1);for(let x=0;x<=W+20;x+=20)p.lineTo(x,yH-(14+10*Math.sin(x/90)+6*Math.sin(x/37))*(H/800));p.lineTo(W,yH+1);p.closePath()},'#2f2858',{shadow:2,shadowColor:'rgba(0,0,0,.2)',edge:'rgba(200,180,255,.35)'})}
-function drawSea(){const g=cx.createLinearGradient(0,yH,0,H);g.addColorStop(0,'#3a4f86');g.addColorStop(1,'#16224a');cx.fillStyle=g;cx.fillRect(0,yH,W,H-yH);
+function drawSea(){if(!PI_('koushin_sea')){const g=cx.createLinearGradient(0,yH,0,H);g.addColorStop(0,'#3a4f86');g.addColorStop(1,'#16224a');cx.fillStyle=g;cx.fillRect(0,yH,W,H-yH)}
   cx.lineCap='round';for(const w of waves){if(w.z<camZ+.6)w.z+=FAR;if(w.z>camZ+FAR)w.z-=FAR;const p=proj(w.x,w.z);if(!p)continue;const l=.45*p.s,a=Math.min(.5,.5*(1-(w.z-camZ)/FAR)+.05);
     cx.strokeStyle=`rgba(200,220,255,${a})`;cx.lineWidth=Math.max(.6,p.s*.035);cx.beginPath();cx.moveTo(p.x-l,p.y);cx.quadraticCurveTo(p.x,p.y-l*.35*Math.sin(t*2+w.ph),p.x+l,p.y);cx.stroke()}}
 function quad(a,b,c,d,col){if(!a||!b||!c||!d)return;cx.fillStyle=col;cx.beginPath();cx.moveTo(a.x,a.y);cx.lineTo(b.x,b.y);cx.lineTo(c.x,c.y);cx.lineTo(d.x,d.y);cx.closePath();cx.fill()}
+let roadPat=null;
 function drawRoad(){const zn=camZ+.5,zf=camZ+FAR;const a=proj(-RW,zf),b=proj(RW,zf),c=proj(RW,zn),d=proj(-RW,zn);
   cx.save();cx.beginPath();cx.moveTo(a.x,a.y);cx.lineTo(b.x,b.y);cx.lineTo(c.x,c.y);cx.lineTo(d.x,d.y);cx.closePath();cx.fillStyle='#efe3c6';cx.fill();cx.clip();
-  cx.globalAlpha=.6;cx.globalCompositeOperation='multiply';cx.fillStyle=Book.paperPattern(cx);cx.fillRect(0,yH,W,H);cx.globalAlpha=1;cx.globalCompositeOperation='source-over';
+  const rt=PI_('koushin_road_tile');if(rt){if(!roadPat){roadPat=cx.createPattern(rt,'repeat');roadPat.setTransform&&roadPat.setTransform(new DOMMatrix().scale(.7))}cx.fillStyle=roadPat;cx.fillRect(0,yH,W,H)}
+  else{cx.globalAlpha=.6;cx.globalCompositeOperation='multiply';cx.fillStyle=Book.paperPattern(cx);cx.fillRect(0,yH,W,H);cx.globalAlpha=1;cx.globalCompositeOperation='source-over'}
   // ruled lines like a notebook page, and a red margin line
   for(let z=Math.ceil((camZ+.6)/1.3)*1.3;z<zf;z+=1.3){const p=proj(-RW,z),q=proj(RW,z);if(!p)continue;cx.strokeStyle=`rgba(90,130,200,${.45*(1-(z-camZ)/FAR)})`;cx.lineWidth=Math.max(.5,p.s*.025);cx.beginPath();cx.moveTo(p.x,p.y);cx.lineTo(q.x,q.y);cx.stroke()}
   for(const mx of[-RW+.7,RW-.7]){const p=proj(mx,zn),q=proj(mx,zf);cx.strokeStyle='rgba(210,90,90,.4)';cx.lineWidth=2;cx.beginPath();cx.moveTo(p.x,p.y);cx.lineTo(q.x,q.y);cx.stroke()}
@@ -204,6 +209,10 @@ function drawRoad(){const zn=camZ+.5,zf=camZ+FAR;const a=proj(-RW,zf),b=proj(RW,
 function drawGate(g,side){const o=g.ops[side];if(!o)return;const c=side?RW/2:-RW/2,hw=RW/2-.22;let fade=1,lift=0;
   if(g.used){if(g.pick===side){fade=Math.max(0,1-g.t/.45);lift=g.t*2}else fade=Math.max(0,1-g.t/.25)}
   if(fade<=0)return;const p0=proj(c-hw,g.z,0),p1=proj(c-hw,g.z,1.65),q0=proj(c+hw,g.z,0),q1=proj(c+hw,g.z,1.65);if(!p0||!q0)return;
+  const gim=PI_(good(o)?'koushin_gate_good':'koushin_gate_bad');
+  if(gim){const DW=(q0.x-p0.x)/(170/256),DH=DW/2,gx=p0.x-43/256*DW,ly=lift*p0.s;cx.save();cx.globalAlpha=fade;cx.drawImage(gim,gx,p0.y-DH-ly,DW,DH);
+    const fy=p0.y-DH-ly+DH*24/128,fs=Math.max(11,DW*.16);cx.font=`800 ${Math.round(fs)}px ${MINCHO}`;cx.textAlign='center';cx.textBaseline='middle';cx.lineJoin='round';
+    cx.lineWidth=Math.max(2,fs*.18);cx.strokeStyle=good(o)?'#2a5a2a':'#7a2020';cx.strokeText(o[0]+o[1],(p0.x+q0.x)/2,fy);cx.fillStyle='#fff8e6';cx.fillText(o[0]+o[1],(p0.x+q0.x)/2,fy);cx.restore();return}
   cx.save();cx.globalAlpha=fade;const pw=Math.max(1.5,p0.s*.07);cx.strokeStyle='#6a3e22';cx.lineWidth=pw;cx.lineCap='round';cx.beginPath();cx.moveTo(p0.x,p0.y);cx.lineTo(p1.x,p1.y);cx.moveTo(q0.x,q0.y);cx.lineTo(q1.x,q1.y);cx.stroke();
   const top=proj(c,g.z,1.6+lift),bot=proj(c,g.z,.78+lift),bw=q0.x-p0.x-pw*1.4,bh=bot.y-top.y,bx=(p0.x+q0.x)/2-bw/2,by=top.y;
   Book.cutout(cx,p=>Book.rr(p,bx,by,bw,bh,bh*.12),good(o)?'#3f78c4':'#c4483f',{shadow:Math.max(1,bh*.06),grain:.4,edge:'rgba(255,255,255,.6)'});
@@ -212,6 +221,7 @@ function drawGate(g,side){const o=g.ops[side];if(!o)return;const c=side?RW/2:-RW
 function drawBoss(o){const p=proj(0,o.z,0);if(!p)return;const k=.75+.25*o.hp/o.hp0,sz=3.6*k*p.s,wob=Math.sin(t*3)*.04;const s=sz/80;
   cx.fillStyle='rgba(10,10,30,.35)';cx.beginPath();cx.ellipse(p.x,p.y,sz*.5,sz*.12,0,0,6.28);cx.fill();
   cx.save();cx.translate(p.x,p.y);cx.scale(1+wob,1-wob);if(o.hit)cx.translate((Math.random()-.5)*6,0);
+  const bim=PI_('koushin_boss');if(bim){const d=sz*1.25;if(o.hit)cx.filter='brightness(1.6)';cx.drawImage(bim,-d/2,-d*.95,d,d);cx.restore();const tp=proj(0,o.z,3.8*k);if(tp&&o.hp>0)tag(tp.x,tp.y,'大インク　'+o.hp,'boss',Math.max(13,Math.min(26,p.s*.3)));return}
   Book.cutout(cx,g=>inkPath(g,s,-32*s,-76*s),o.hit?'#4a2a50':'#1f1a30',{shadow:0,grain:.25,edge:'rgba(170,150,230,.6)',edgeW:2});
   // crown of drips
   cx.fillStyle='#c9a24a';cx.beginPath();cx.moveTo(-12*s,-66*s);cx.lineTo(-10*s,-80*s);cx.lineTo(-4*s,-72*s);cx.lineTo(0,-84*s);cx.lineTo(4*s,-72*s);cx.lineTo(10*s,-80*s);cx.lineTo(12*s,-66*s);cx.closePath();cx.fill();
@@ -224,12 +234,12 @@ function draw(){
   for(const g of ev){if(g.z<camZ+.5||g.z>camZ+FAR)continue;
     if(g.k==='gate'){list.push({z:g.z,f:()=>{drawGate(g,0);drawGate(g,1)}})}
     else if(g.k==='sq'&&g.m>0){const d=disp(g.m);for(let i=0;i<d;i++){const e=enemyPos(g,i);list.push({z:e.z,f:()=>{const p=proj(e.x,e.z,0);if(!p)return;const h=.6*p.s,w=h*64/82,b=fight===g?Math.abs(Math.sin(t*14+i))*h*.08:Math.abs(Math.sin(t*3+i))*h*.03;
-        cx.fillStyle='rgba(10,10,30,.3)';cx.beginPath();cx.ellipse(p.x,p.y,w*.38,w*.12,0,0,6.28);cx.fill();cx.drawImage(INK,p.x-w/2,p.y-h-b,w,h)}})}}
+        cx.fillStyle='rgba(10,10,30,.3)';cx.beginPath();cx.ellipse(p.x,p.y,w*.38,w*.12,0,0,6.28);cx.fill();const bi=PI_('koushin_beast');if(bi)cx.drawImage(bi,p.x-h*.55,p.y-h*1.05-b,h*1.1,h*1.1);else cx.drawImage(INK,p.x-w/2,p.y-h-b,w,h)}})}}
     else if(g.k==='boss'&&(g.hp>0||mode==='win'&&endT<.4))list.push({z:g.z+1,f:()=>drawBoss(g)})}
   const fighting=!!fight&&mode==='run';
   units.forEach((u,i)=>{const z=tz+u.oz;list.push({z,f:()=>{const x=unitX(u),p=proj(x,z,0);if(!p)return;const h=.62*p.s,w=h*2/3;
     const hop=(mode==='run'&&!fighting)||mode==='win'?Math.abs(Math.sin(t*9+u.ph))*h*.07:fighting?Math.abs(Math.sin(t*16+u.ph))*h*.05:0;
-    cx.fillStyle='rgba(60,40,20,.25)';cx.beginPath();cx.ellipse(p.x,p.y,w*.38,w*.12,0,0,6.28);cx.fill();cx.drawImage(SOL,p.x-w/2,p.y-h-hop,w,h)}})});
+    cx.fillStyle='rgba(60,40,20,.25)';cx.beginPath();cx.ellipse(p.x,p.y,w*.38,w*.12,0,0,6.28);cx.fill();const si=PI_('koushin_soldier');if(si)cx.drawImage(si,p.x-h*.375,p.y-h-hop,h*.75,h);else cx.drawImage(SOL,p.x-w/2,p.y-h-hop,w,h)}})});
   list.sort((a,b)=>b.z-a.z).forEach(o=>o.f());
   // arrows
   cx.lineCap='round';for(const a of arrows){const k=Math.min(1,a.t/a.dur),pos=kk=>{const x=a.x0+(a.x1-a.x0)*kk,z=a.z0+(a.z1-a.z0)*kk,y=.5+(a.y1-.5)*kk+Math.sin(Math.PI*kk)*1.3;return proj(x,z,y)};
@@ -244,7 +254,7 @@ function draw(){
   // progress strip
   const px0=W*.3,px1=W-24,py=22;cx.fillStyle='rgba(0,0,0,.3)';Book.rr(cx,px0,py-4,px1-px0,8,4);cx.fill();cx.fillStyle='#f3e7cc';Book.rr(cx,px0,py-3,(px1-px0)*Math.min(1,tz/bossZ),6,3);cx.fill();
   cx.strokeStyle='#c9a24a';cx.lineWidth=1;Book.rr(cx,px0,py-4,px1-px0,8,4);cx.stroke();
-  cx.drawImage(INK,px1-9,py-12,18,23);cx.fillStyle='#3d78c0';cx.beginPath();cx.arc(px0+(px1-px0)*Math.min(1,tz/bossZ),py,6,0,6.28);cx.fill();cx.strokeStyle='#fff';cx.lineWidth=1.5;cx.stroke();
+  const bi2=PI_('koushin_beast');if(bi2)cx.drawImage(bi2,px1-12,py-13,24,24);else cx.drawImage(INK,px1-9,py-12,18,23);cx.fillStyle='#3d78c0';cx.beginPath();cx.arc(px0+(px1-px0)*Math.min(1,tz/bossZ),py,6,0,6.28);cx.fill();cx.strokeStyle='#fff';cx.lineWidth=1.5;cx.stroke();
   // page frame
   const sp=cx.createLinearGradient(0,0,40,0);sp.addColorStop(0,'rgba(10,10,30,.45)');sp.addColorStop(1,'rgba(10,10,30,0)');cx.fillStyle=sp;cx.fillRect(0,0,40,H);
   cx.strokeStyle='rgba(201,162,74,.8)';cx.lineWidth=1.5;Book.rr(cx,7,7,W-14,H-14,10);cx.stroke();

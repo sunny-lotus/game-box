@@ -34,7 +34,14 @@ const MINCHO='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
 const COLS=7,ROWS=8;
 const SEALS=[{c:'#b3423b',m:'star'},{c:'#35609a',m:'moon'},{c:'#55864a',m:'leaf'},{c:'#c99a3e',m:'sun'},{c:'#7a5592',m:'drop'},{c:'#c8743a',m:'flower'}];
 const SIMG=['star_red','moon_blue','leaf_green','sun_gold','diamond_purple','flower_orange'].map(n=>'furou_seal_'+n);
-Book.preload([...SIMG,'furou_letter','furou_bits']);
+Book.preload([...SIMG,'furou_letter','furou_bits','furou_deco_envelope','furou_deco_waxstick','furou_deco_quill','furou_deco_stamp']);
+// desk things in the empty paper above and below the letter (only when there is room)
+function deco(n,x,y,w,h,rot){const im=Book.pi(n);if(!im)return;cx.save();cx.translate(x+w/2,y+h/2);cx.rotate(rot);const ra=-rot,c=Math.cos(ra),s_=Math.sin(ra),ox=1.5*c-3*s_,oy=1.5*s_+3*c;Book.drawSh(cx,im,-w/2,-h/2,w,h,{a:.3,b:5,x:Math.round(ox*2)/2,y:Math.round(oy*2)/2});cx.restore()}
+function drawDeco(px,py,pw,ph){const top=py-8-(win.y+6),bot=win.y+win.h-6-(py+ph+8);
+  if(top>50){const h=Math.min(top-14,pw*.36),ew=h*320/210;deco('furou_deco_envelope',px+pw*.04,py-8-h-4,ew,h,-.06);
+    const ww=Math.min(pw*.42,h*2.2),wh=ww*48/240;deco('furou_deco_waxstick',px+pw-ww-pw*.04,py-8-h*.55-wh/2,ww,wh,.18)}
+  if(bot>50){const h=Math.min(bot-14,pw*.3),qw=Math.min(pw*.55,h*2.6),qh=qw*100/320;deco('furou_deco_quill',px+pw*.03,py+ph+8+bot*.5-qh/2,qw,qh,-.12);
+    const sh=Math.min(h,pw*.3);deco('furou_deco_stamp',px+pw-sh-pw*.06,py+ph+8+bot*.5-sh/2,sh,sh,.1)}}
 let W,H,DPR,L,win,cs,gx,gy;
 function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0);
   L=Book.sheet(W,H);win=Book.inner(L);cs=Math.floor(Math.min((win.w-30)/COLS,(win.h-60)/ROWS,62));gx=Math.round(W/2-cs*COLS/2);gy=Math.round(win.y+Math.max(24,(win.h-cs*ROWS)*.46))}
@@ -110,6 +117,7 @@ function seal(x,y,k,sc=1){const s=SEALS[k],r=cs*.45*sc;cx.save();cx.translate(x,
 function draw(){Book.sheetBegin(cx,L,'paper',t);
   // a letter sheet under the seals
   const px=gx-12,py=gy-12,pw=cs*COLS+24,ph=cs*ROWS+24;
+  drawDeco(px,py,pw,ph);
   const lim=Book.pi('furou_letter');
   if(lim){Book.drawSh(cx,lim,px-6,py-8,pw+12,ph+16,{c:'70,50,30',a:.28,b:7,x:0,y:3})}
   else{

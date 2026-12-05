@@ -16,10 +16,9 @@
   #hud b{font-size:26px;font-weight:800;margin:0 2px}
 </style>
 </head>
-<body>
+<body class="v2">
 <canvas id="c"></canvas>
 <a class="bk-ribbon" href="../index.html" data-turn>目次へ</a>
-<div id="hud"><div>きょり <b id="dist">0</b> m</div><div>星 <b id="star">0</b></div></div>
 <div id="panel" class="bk-panel"><div class="bk-card">
   <p class="chap">第 二 頁</p>
   <h1>雲わたり</h1>
@@ -33,8 +32,12 @@
 (()=>{
 const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
 const MUTE=/[?&]mute=1/.test(location.search);
-let W,H,DPR,S;
-function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+"px";cv.style.height=H+"px";cx.setTransform(DPR,0,0,DPR,0,0);S=Math.min(1.3,Math.max(.7,H/700));}
+let W,H,CW,CH,DPR,S,SH,win;const SHK='dusk';
+// the game lives inside the page window: W,H are the window size, drawing is shifted to win.x,win.y
+function resize(){DPR=Math.min(2,devicePixelRatio||1);CW=innerWidth;CH=innerHeight;cv.width=CW*DPR;cv.height=CH*DPR;cv.style.width=CW+"px";cv.style.height=CH+"px";cx.setTransform(DPR,0,0,DPR,0,0);
+  SH=Book.sheet(CW,CH,{});win=Book.gameWin(SH,0);W=win.w;H=win.h;S=Math.min(1.3,Math.max(.7,H/620));}
+Book.preload(['kumo_cloud_s','kumo_cloud_m','kumo_cloud_l','kumo_kid_stand','kumo_kid_jump','kumo_far_hills','kumo_star','kumo_sun']);
+const CL={s:[240,100,.18],m:[360,120,.183],l:[480,130,.177]};
 addEventListener('resize',resize);resize();
 let ac=null;
 function tone(f,d=.15,type='sine',v=.1,delay=0,slide=0){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
@@ -49,7 +52,7 @@ for(let i=0;i<7;i++)far.push({x:i*260+Math.random()*80,y:.2+Math.random()*.25,w:
 for(let i=0;i<6;i++)mid.push({x:i*320,h:.18+Math.random()*.12});
 
 function reset(){
-  p={x:120,y:0,vy:0,jumps:0,onGround:false,sq:1};
+  p={x:Math.min(120,W*.3),y:0,vy:0,jumps:0,onGround:false,sq:1};
   clouds=[];stars=[];puffs=[];camX=0;speed=230;dist=0;starN=0;
   clouds.push({x:40,y:H*.62,w:420});
   p.y=clouds[0].y;
@@ -67,27 +70,34 @@ function addCloud(){
 function jump(){
   if(!playing)return;
   if(p.onGround||p.jumps<2){p.vy=(p.onGround?-780:-700)*S;p.jumps=p.onGround?1:2;p.onGround=false;p.sq=.7;
-    tone(p.jumps===1?520:700,.15,'triangle',.08,0,1.6);for(let i=0;i<6;i++)puffs.push({x:p.x,y:p.y,vx:(Math.random()-.5)*80,vy:Math.random()*40,t:0})}
+    Book.sfx('common_tap',{rate:p.jumps===1?1:1.3});for(let i=0;i<6;i++)puffs.push({x:p.x,y:p.y,vx:(Math.random()-.5)*80,vy:Math.random()*40,t:0})}
 }
 addEventListener('pointerdown',e=>{if(e.target.tagName==='CANVAS')jump()});
 addEventListener('keydown',e=>{if(e.code==='Space'||e.code==='ArrowUp'){e.preventDefault();jump()}});
-function start(){reset();playing=true;$('panel').classList.add('hide');tone(660,.2);tone(880,.25,'sine',.08,.1)}
+function start(){reset();playing=true;$('panel').classList.add('hide');Book.sfx('common_start')}
 function end(){
   playing=false;const sc=Math.floor(dist);const nb=sc>best;if(nb){best=sc;try{localStorage.setItem('kumowatari-best',best)}catch(e){}}
   $('result').innerHTML=`${sc} m　星 ${starN}<br>${nb?'新記録！':'さいこう記録 '+best+' m'}`;$('result').classList.remove('hide');
-  $('start').textContent='もう一度';$('panel').classList.remove('hide');tone(400,.5,'sine',.1,0,.4);
+  $('start').textContent='もう一度';$('panel').classList.remove('hide');Book.sfx(nb?'common_best':'common_fail');
 }
 $('start').onclick=start;
 
 function cloudPath(x,y,w){return g=>{const h=34*S,r=h/2;g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();
   const n=Math.max(2,Math.floor(w/(60*S)));for(let i=0;i<n;i++){const bx=x+w*(i+.5)/n,br=(20+((i*37)%17))*S;g.moveTo(bx-br,y+4*S);g.arc(bx,y+4*S,br,Math.PI,0);g.closePath()}}}
 function cloudShape(x,y,w,col,shade,far){
+  const k=w<170*S?'s':w<290*S?'m':'l',im=Book.pi('kumo_cloud_'+k);
+  if(im){const [iw,ih,tf]=CL[k],dw=w+10*S,dh=Math.min(dw*ih/iw*.8,(far?60:84)*S);
+    if(far){cx.save();cx.globalAlpha=.26;cx.drawImage(im,x,y,dw*.6,dh*.6);cx.restore()}
+    else Book.drawSh(cx,im,x-5*S,y-tf*dh,dw,dh,{c:'110,50,70',a:.3,b:6,x:2,y:5});return}
   Book.cutout(cx,cloudPath(x,y,w),col,{shadow:far?2:7*S,shadowColor:far?'rgba(120,60,90,.12)':'rgba(110,50,70,.28)',grain:far?.2:.45,edge:false});
 }
 function rr(x,y,w,h,r){cx.beginPath();cx.moveTo(x+r,y);cx.arcTo(x+w,y,x+w,y+h,r);cx.arcTo(x+w,y+h,x,y+h,r);cx.arcTo(x,y+h,x,y,r);cx.arcTo(x,y,x+w,y,r);cx.fill()}
 
 function drawKid(x,y){
-  const r=18*S,sq=p.sq;
+  const r=18*S,sq=p.sq;const kim=Book.pi(p.onGround||!playing?'kumo_kid_stand':'kumo_kid_jump');
+  if(kim){const d=r*2.9;cx.save();cx.translate(x,y);cx.scale(1/sq**.5,sq);
+    const g=cx.createRadialGradient(0,-d*.45,0,0,-d*.45,d*1.1);g.addColorStop(0,'rgba(255,220,140,.45)');g.addColorStop(1,'rgba(255,200,120,0)');cx.fillStyle=g;cx.beginPath();cx.arc(0,-d*.45,d*1.1,0,6.28);cx.fill();
+    cx.drawImage(kim,-d/2,-d*77/80,d,d);cx.restore();return}
   cx.save();cx.translate(x,y-r*sq);cx.scale(1/sq**.5,sq);
   const g=cx.createRadialGradient(0,0,0,0,0,r*3);g.addColorStop(0,'rgba(255,220,140,.6)');g.addColorStop(1,'rgba(255,200,120,0)');
   cx.fillStyle=g;cx.beginPath();cx.arc(0,0,r*3,0,6.28);cx.fill();
@@ -97,7 +107,8 @@ function drawKid(x,y){
   cx.fillStyle='rgba(255,130,120,.6)';cx.beginPath();cx.arc(-r*.55,r*.22,r*.12,0,6.28);cx.arc(r*.55,r*.22,r*.12,0,6.28);cx.fill();
   cx.restore();
 }
-function drawStar(x,y,r,rot){cx.save();cx.translate(x,y);cx.rotate(rot);cx.beginPath();for(let i=0;i<10;i++){const a=i*Math.PI/5-Math.PI/2,q=i%2?r*.45:r;cx.lineTo(Math.cos(a)*q,Math.sin(a)*q)}cx.closePath();
+function drawStar(x,y,r,rot){const sim=Book.pi('kumo_star');if(sim){cx.save();cx.translate(x,y);cx.rotate(Math.sin(rot)*.25);cx.drawImage(sim,-r*1.25,-r*1.25,r*2.5,r*2.5);cx.restore();return}
+  cx.save();cx.translate(x,y);cx.rotate(rot);cx.beginPath();for(let i=0;i<10;i++){const a=i*Math.PI/5-Math.PI/2,q=i%2?r*.45:r;cx.lineTo(Math.cos(a)*q,Math.sin(a)*q)}cx.closePath();
   cx.fillStyle='#fff6b0';cx.fill();cx.strokeStyle='#f0b040';cx.lineWidth=2;cx.stroke();cx.restore()}
 
 function frame(now){
@@ -109,39 +120,37 @@ function frame(now){
     p.vy+=G*S*dt;const oy=p.y;p.y+=p.vy*dt;p.onGround=false;
     const wx=p.x+camX;
     for(const c of clouds){if(wx>c.x+4&&wx<c.x+c.w-4&&p.vy>=0&&oy<=c.y+2&&p.y>=c.y){p.y=c.y;p.vy=0;if(!p.onGround&&p.jumps)p.sq=1.3;p.onGround=true;p.jumps=0}}
-    for(const s of stars)if(!s.got&&Math.hypot(s.x-wx,s.y-(p.y-18*S))<34*S){s.got=true;starN++;dist+=10;tone(1046,.12,'triangle',.08);tone(1568,.2,'triangle',.06,.06);
+    for(const s of stars)if(!s.got&&Math.hypot(s.x-wx,s.y-(p.y-18*S))<34*S){s.got=true;starN++;dist+=10;Book.sfx('common_point');
       for(let i=0;i<10;i++){const a=Math.random()*6.28;puffs.push({x:p.x,y:p.y-18*S,vx:Math.cos(a)*150,vy:Math.sin(a)*150,t:0,gold:1})}}
     if(p.y>H+80)end();
     while(clouds[clouds.length-1].x-camX<W*1.6)addCloud();
     clouds=clouds.filter(c=>c.x+c.w-camX>-100);stars=stars.filter(s=>s.x-camX>-60);
   }
   p.sq+=(1-p.sq)*Math.min(1,dt*12);
-  // sky
-  const sky=cx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#6c5b9e');sky.addColorStop(.45,'#e59aa6');sky.addColorStop(.8,'#fbcf9b');sky.addColorStop(1,'#ffe6b8');
-  cx.fillStyle=sky;cx.fillRect(0,0,W,H);
-  // the sky is printed on the back page: paper grain over it
-  cx.save();cx.globalCompositeOperation='multiply';cx.globalAlpha=.55;cx.fillStyle=Book.paperPattern(cx);cx.fillRect(0,0,W,H);cx.restore();
-  const sr=Math.min(W,H)*.12;
-  cx.fillStyle='rgba(255,240,200,.25)';cx.beginPath();cx.arc(W*.78,H*.72,sr*1.7,0,6.28);cx.fill();
-  Book.cutout(cx,g=>{g.beginPath();g.arc(W*.78,H*.72,sr,0,6.28)},'#fff0c8',{shadow:5*S,shadowColor:'rgba(160,80,60,.25)',edge:false});
+  // sky (the page's dusk window) — everything below is drawn in window coordinates
+  Book.sheetBegin(cx,SH,SHK,t);cx.save();cx.translate(win.x,win.y);
+  const sr=Math.min(W,H)*.12,sun=Book.pi('kumo_sun');
+  cx.fillStyle='rgba(255,240,200,.25)';cx.beginPath();cx.arc(W*.78,H*.62,sr*1.7,0,6.28);cx.fill();
+  if(sun)cx.drawImage(sun,W*.78-sr*1.06,H*.62-sr*1.06,sr*2.12,sr*2.12);else Book.cutout(cx,g=>{g.beginPath();g.arc(W*.78,H*.72,sr,0,6.28)},'#fff0c8',{shadow:5*S,shadowColor:'rgba(160,80,60,.25)',edge:false});
   for(const f of far){let x=((f.x-camX*.15)%(W+400)+W+400)%(W+400)-200;cloudShape(x,f.y*H,f.w*S*.7,'#f7d6dc','',true)}
   // pop-up tabs that hold the clouds up (behind the hills)
   for(const c of clouds){const x=c.x-camX;cx.fillStyle="#e2c4bc";cx.fillRect(x+c.w*.3,c.y+28*S,6*S,H);cx.fillRect(x+c.w*.7,c.y+28*S,6*S,H);cx.fillStyle="rgba(80,40,40,.2)";cx.fillRect(x+c.w*.3+6*S,c.y+28*S,3*S,H);cx.fillRect(x+c.w*.7+6*S,c.y+28*S,3*S,H)}
   // pop-up hills: paper layers standing in front of each other
-  Book.cutout(cx,g=>{g.beginPath();g.moveTo(0,H);for(let x=0;x<=W+20;x+=20){const wx=x+camX*.35;g.lineTo(x,H*(.86-.06*Math.sin(wx/170)-.03*Math.sin(wx/61)))}g.lineTo(W,H);g.closePath()},
+  const hil=Book.pi('kumo_far_hills');
+  if(hil){const lay=(par,top,hh,a)=>{const tw=hh*720/200,off=((camX*par)%tw+tw)%tw;cx.save();cx.globalAlpha=a;for(let x=-off;x<W;x+=tw)cx.drawImage(hil,x,top,tw+1,hh);cx.restore()};
+    lay(.35,H*.74,H*.28,1);cx.save();cx.filter='brightness(.8)';lay(.6,H*.86,H*.2,1);cx.restore()}
+  else{Book.cutout(cx,g=>{g.beginPath();g.moveTo(0,H);for(let x=0;x<=W+20;x+=20){const wx=x+camX*.35;g.lineTo(x,H*(.86-.06*Math.sin(wx/170)-.03*Math.sin(wx/61)))}g.lineTo(W,H);g.closePath()},
     '#b77ea0',{shadow:6*S,shadowColor:'rgba(70,30,60,.3)',edge:'rgba(255,220,235,.5)',edgeW:1.5});
   Book.cutout(cx,g=>{g.beginPath();g.moveTo(0,H);for(let x=0;x<=W+20;x+=20){const wx=x+camX*.6;g.lineTo(x,H*(.94-.04*Math.sin(wx/120+2)))}g.lineTo(W,H);g.closePath()},
-    '#8f5f86',{shadow:7*S,shadowColor:'rgba(50,20,40,.35)',edge:'rgba(255,210,230,.45)',edgeW:1.5});
+    '#8f5f86',{shadow:7*S,shadowColor:'rgba(50,20,40,.35)',edge:'rgba(255,210,230,.45)',edgeW:1.5})}
   for(const c of clouds)cloudShape(c.x-camX,c.y,c.w,'#fff8f2','#e6b8c4');
   for(const s of stars)if(!s.got){const y=s.y+Math.sin(t*3+s.ph)*6;cx.fillStyle='rgba(255,250,200,.35)';cx.beginPath();cx.arc(s.x-camX,y,22*S,0,6.28);cx.fill();drawStar(s.x-camX,y,13*S,t)}
   for(const q of puffs){q.t+=dt;q.x+=q.vx*dt-(playing?speed*dt*.3:0);q.y+=q.vy*dt;const a=1-q.t/.5;if(a<=0)continue;
     cx.fillStyle=q.gold?`rgba(255,230,120,${a})`:`rgba(255,255,255,${a*.8})`;cx.beginPath();cx.arc(q.x,q.y,(q.gold?3:6)*S*a+1,0,6.28);cx.fill()}
   puffs=puffs.filter(q=>q.t<.5);
   drawKid(p.x,p.y);
-  // book page edge: spine shadow on the left and a thin gold rule
-  const sp=cx.createLinearGradient(0,0,40,0);sp.addColorStop(0,"rgba(60,30,20,.35)");sp.addColorStop(1,"rgba(60,30,20,0)");cx.fillStyle=sp;cx.fillRect(0,0,40,H);
-  cx.strokeStyle="rgba(201,162,74,.8)";cx.lineWidth=1.5;Book.rr(cx,7,7,W-14,H-14,10);cx.stroke();
-  $('dist').textContent=Math.floor(dist);$('star').textContent=starN;
+  cx.restore();Book.sheetEnd(cx,SH,SHK,t);
+  Book.hud(cx,SH,{title:'雲わたり',main:['きょり',Math.floor(dist),'m'],sub:['星',starN,'']});
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
